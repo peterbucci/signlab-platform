@@ -1,0 +1,190 @@
+# SignLab Platform engineering guide
+
+Keep live recognition independent of research jobs. A smooth preview can still miss a gesture.
+Check which frames reach the detector and which decisions reach the user.
+
+## Working in this repository
+
+1. Read the issue, its prerequisites and acceptance criteria. Use the [roadmap](docs/ROADMAP.md)
+   for sequencing and [architecture](docs/ARCHITECTURE.md) for system boundaries. GitHub tracks
+   current work. [The original backlog](planning/backlog.json) is the tested planning snapshot.
+2. Check `git status --short --branch` and any instructions closer to the files you will change.
+   Preserve unrelated edits. Identify the owning component, one failure case and the test that
+   will demonstrate success.
+3. Keep each change focused on one behavior. Add directories when the first implementation or
+   test needs them. Avoid empty scaffolding and unrelated rewrites during a port.
+
+## Where code belongs
+
+Build the apps and services independently in one repository. The archive, planning files, docs,
+tools and root tests already exist. Add the remaining paths incrementally.
+
+| Path | Responsibility | Dependency rule |
+| --- | --- | --- |
+| `apps/demo/` | Static React, TypeScript and Vite camera demo | Runs without Studio, Python, PostgreSQL or a research API client |
+| `apps/studio/` | React workspace for experiments, sweeps and results | Talks to FastAPI through a typed client. Loads no ML runtimes |
+| `services/api/` | FastAPI routes, validation, queries, job submission and progress streams | May enqueue work. Never runs training or imports worker code |
+| `services/worker/` | Python jobs for extraction, training, evaluation and export | Claims durable jobs. Imports neither FastAPI routes nor UI code |
+| `packages/contracts/` | Cross-process schemas, generated types and public parity fixtures | Generated clients must not pull in server frameworks, storage or ML runtimes |
+| `packages/storage/` | Shared Python database operations and one `migrations/` history | API and worker may import it. It imports neither service |
+| `tests/` | Existing archive and plan tests, later cross-component integration tests | Keep component-specific tests with the owner |
+| `tools/` and `docs/` | Maintenance scripts, decisions, setup and benchmark evidence | Keep reusable product logic inside its owning package |
+
+Organize by capability within each component. Keep an implementation local until another
+consumer needs it. Share through a small public interface with tests. Avoid cross-app imports,
+cycles, catch-all `utils/` directories and runtime dependencies on a sibling checkout.
+
+**Check new paths before porting.** The root ignore rules match nested directories including
+`feedback/`, `runs/`, `models/`, `sweeps/` and `artifacts/`. Use descriptive source names such as
+`corrections/` or `runExplorer/`. Check suspicious paths with `git check-ignore -v -- <path>` and
+confirm intended files appear in the staged diff. Keep the data exclusions intact.
+
+## Browser demo
+
+Keep related code together under `apps/demo/src/`. Use these boundaries when adapting the
+[pinned SignLab web app](https://github.com/peterbucci/signlab/tree/c923c4ae82e87f558ca1196b4861b581de29fa13/apps/web).
+
+| Directory | Owns |
+| --- | --- |
+| `app/` | Routes, accessible controls and rendering of session state |
+| `camera/` | Permission, track ownership, video frame callbacks and source timestamps |
+| `live/` | Recognition session lifecycle, event orchestration and stale-result checks |
+| `landmarks/` | MediaPipe worker, messages, client, tracking and bounded frame scheduling |
+| `inference/` | Feature transforms, detector algorithms, ONNX worker, decision policy and typed client |
+| `modelBundle/` | Manifest validation, file hashes, staging, verified cache and rollback |
+| `network/` | Bounded reads of approved static assets during setup |
+| `corrections/` | Explicitly opted-in local feedback, isolated from recognition |
+
+Keep each worker with its protocol, client, implementation and tests. For example, a change
+to when a gesture ends belongs in `inference/candidateEvents.ts` and `candidateEvents.test.ts`.
+Exercise its effect on consecutive gestures in `live/liveRecognitionSession.test.ts`. The React
+view subscribes to session transitions. Algorithms must be testable without a camera or DOM.
+
+### Protect timing and detection
+
+- Require explicit camera start. Stop tracks, cancel callbacks, release images and shut down workers
+  on stop, navigation or partial startup failure. Make cleanup repeatable. Ignore old session replies.
+- Run MediaPipe and ONNX in separate workers. Carry frame IDs and source timestamps through
+  delays. Keep media, processing and presentation clocks distinct. Align them before comparing
+  elapsed times. Reset detector state on a source change.
+- Bound landmark work to one active frame and one replaceable pending frame. Transfer ownership,
+  close displaced bitmaps and count every loss, including frames lost during classification.
+  A gap beyond the detector contract must not silently join two gestures.
+- Keep raw frames and per-frame landmarks out of React state. Publish decisions immediately.
+  Limit diagnostic renders to four per second. Keep HTTP, telemetry, base64 encoding and storage
+  writes out of the recognition loop. Never transmit camera data or inference requests.
+- Follow [the performance protocol](docs/PERFORMANCE.md) for budgets, hardware and replay.
+  Report frame gaps, time from gesture end to visible result, misses, duplicates and false
+  activations under load. Compare the same input with and without training running.
+  Treat the budgets as proposed release gates. Use synthetic fixtures to check runtime parity.
+  Real detection quality requires approved, annotated sessions.
+
+### First implementation — issue #12
+
+Start with [S05](https://github.com/peterbucci/signlab-platform/issues/12) in `apps/demo/`.
+Preserve the pinned npm lockfile and tool versions as a starting point. Audit upstream imports
+of policies, feature plans, task locks, reports and fixtures outside `apps/web/`. Bring over only
+reviewed dependencies with provenance and license notices. Keep demo-only resources in the app.
+Move genuinely shared definitions to contracts when the second consumer arrives.
+
+Reuse the reference runner's temporary staging on loopback. Pin the expected manifest digest
+independently of the supplied bundle. Verify file sizes and hashes before activation. Keep the
+last verified version, reject corruption, test rollback and clean up even on failure. Show a
+distinct preview-only state when no valid bundle is available. Keep the development model out
+of Git and release outputs.
+
+Prove the real workers run with the API stopped. Test camera lifecycle with a synthetic camera and
+run the pinned synthetic event through inference. Check outbound traffic and the release contents.
+Track detailed instrumentation in [#13](https://github.com/peterbucci/signlab-platform/issues/13).
+The first demo must build without implementing Studio or the backend.
+
+## Studio, services and contracts
+
+- **Studio** — Use `src/app/` for routing, `src/api/` for transport and
+  `src/features/{runExplorer,comparison,sweepEditor,training}/` for feature-owned views, hooks
+  and tests. Fetch paginated summaries first. Load expensive panels on demand, cancel obsolete
+  requests and bound logs. A refresh or reconnect must never resubmit a job.
+- **API** — Use `src/signlab_api/` with thin routers and named use cases. Bind locally by default,
+  restrict origins, validate input and authorize writes. Resolve opaque artifact IDs within
+  approved roots. Return stable error codes and safe details. Stream persisted progress by
+  cursor with a polling fallback.
+- **Worker** — Use `src/signlab_worker/` with a runner and separate stage modules. Start with one
+  heavy job and bounded native threads. Store jobs, attempts and events in PostgreSQL. Use
+  idempotent submission, expiring leases, attempt tokens and bounded retries. Check cancellation
+  and verify outputs before recording success. Never silently fall back to inline work.
+- **Contracts** — Own HTTP request and response models in the API and generate the Studio client
+  from OpenAPI. For shared jobs, events and bundle metadata, define versioned Pydantic models in
+  `packages/contracts/` and generate JSON Schema and TypeScript. Preserve imported wire formats
+  and digest rules. Keep browser-only worker protocols beside their workers. Regenerate derived
+  files from their source and test compatibility in each consumer. Version breaking changes.
+
+For example, a new run metric starts in evaluation, crosses a versioned result contract, and
+appears in the API and Studio with a test for missing historical values. The demo stays unchanged
+unless the metric affects a live decision.
+
+## Coding conventions
+
+- Use UTF-8, LF, a final newline and spaces. Target 100 columns for code. Let the formatter handle
+  wrapping. Preserve generated files and avoid formatting unrelated lines.
+- **TypeScript** — Use two spaces, Prettier, double quotes, trailing commas and type-aware ESLint
+  with React Hooks rules. Enable strict mode and `noUncheckedIndexedAccess`. Use `PascalCase` for
+  components and classes, `camelCase` for functions and ordinary modules, `useX` for hooks and
+  `*.worker.ts` for worker entry points. Prefer named exports and type-only imports. Validate
+  `unknown` inputs. Use readonly discriminated unions for worker messages with protocol versions,
+  session and request IDs.
+- **React** — Keep components focused on presentation and interaction. Put external resource
+  lifetimes in hooks or session objects. Derive display values from state. Use semantic controls,
+  visible keyboard focus and accessible status messages without per-frame announcements.
+- **Python** — Use four spaces, `snake_case` modules and functions, `PascalCase` classes and
+  `UPPER_SNAKE_CASE` constants. Annotate function boundaries. Use Ruff and strict mypy for new
+  services. Keep routes and CLI entry points thin. Catch specific exceptions, preserve causes
+  and clean up resources with context managers.
+- Use explicit units such as `captureTimeUs` and `duration_ms`. Explain non-obvious timing,
+  ownership and compatibility constraints in comments. Keep thresholds in versioned policy files.
+- Pin toolchains and commit lockfiles. Use npm for browser builds and uv for new Python services.
+  Keep ML dependencies worker-only on the server. Preserve the archive tools' Python 3.10+
+  standard-library interface.
+
+## Experiments and privacy
+
+Keep `experiments.html`, `legacy/runs.js` and the [archive provenance](NOTICE.md) reproducible.
+Treat all 464 records as read-only development evidence. Preserve both record and source run IDs,
+including failures and the historical running row. Never enqueue archived work. Follow the
+[migration plan](docs/MIGRATION.md) for private artifact resolution and restore tests.
+
+Record dataset, grouped split, feature plan, label order, seed, code revision, environment and
+artifact digests for new runs. Test signer and session separation. Reject incompatible shapes
+such as legacy 30 × 126 versus candidate 64 × 126. Distinguish inactivity, other motion and
+abstention. Limit claims to the five target gestures.
+
+Keep recordings, participant-derived landmarks, individual feedback, weights, database snapshots,
+credentials and machine-specific paths out of Git, issues, logs and CI artifacts. Use synthetic
+public fixtures. Review rights and accuracy separately before promoting a model.
+
+## Verification and handoff
+
+Run the baseline checks from the repository root. They require no camera, network or private assets.
+
+```sh
+python -B -m unittest discover -s tests -v
+python -B tools/experiments.py
+git diff --check
+git diff --cached --check
+```
+
+The archive should report 464 runs, including 457 succeeded, six failed and one marked running.
+`tools/publish.py` is a one-time bootstrap tool. Leave it out of routine development and CI.
+
+Add checks with the component that introduces them. Record actual commands in its README.
+
+| Change | Evidence to provide once that component exists |
+| --- | --- |
+| Web app | Locked npm install, format, lint, typecheck, adjacent `*.test.ts` and `*.test.tsx` with Vitest and Testing Library, production build and Playwright checks in `browser/` |
+| Recognition | Deterministic replay, worker lifecycle, network isolation and bundle failure tests. Put the harness in `benchmark/` and publish sanitized summaries only |
+| Python service | Locked uv environment, Ruff, mypy and pytest in `tests/test_*.py` inside each service. Exercise database migrations, retries and crash recovery against PostgreSQL where relevant |
+| Shared format | Regenerate, check for drift and compare Python and browser results on identical versioned fixtures, including malformed inputs |
+
+Use a focused branch for implementation work. Link the issue in the pull request. Include the
+behavior change, commands and observed results, failure cases, and any checks still unverified.
+Update the owning docs when a boundary or contract changes. Close a story only when its acceptance
+criteria have evidence.
