@@ -1,0 +1,510 @@
+{
+  "version": 1,
+  "owner": "peterbucci",
+  "repository": "signlab-platform",
+  "project": "SignLab Platform",
+  "items": [
+    {
+      "id": "E1",
+      "kind": "Epic",
+      "title": "Preserve experiment history and connect private artifacts",
+      "priority": "P0",
+      "phase": "M0",
+      "effort": "L",
+      "status": "Backlog",
+      "parent": null,
+      "depends_on": [],
+      "body": "## Outcome\n\nReproduce the old experiment index on a clean machine and recover local artifacts without changing their source. Keep every historical result identifiable, caveated and out of release scoring.\n\n## Stories\n\n- **S01** Verify all 464 historical experiments on a clean checkout\n- **S02** Inventory the old workbench and the React prototype\n- **S03** Resolve old checkpoints and live segments from a local mount\n- **S04** Protect the source and rehearse recovery\n\n## Exit criteria\n\nReconcile all 464 run identities, recover the four desktop selections and check all stored segment links. Verify that publishing a clean checkout exposes only reviewed metadata.\n\nReview all child stories and link their evidence before closing this epic. See [docs/ROADMAP.md](https://github.com/peterbucci/signlab-platform/blob/main/docs/ROADMAP.md)."
+    },
+    {
+      "id": "E2",
+      "kind": "Epic",
+      "title": "Keep gesture recognition accurate under browser load",
+      "priority": "P0",
+      "phase": "M1",
+      "effort": "L",
+      "status": "Backlog",
+      "parent": null,
+      "depends_on": [],
+      "body": "## Outcome\n\nComplete a local gesture with the training service disconnected. Prove that rendering work, slow frames and back-to-back gestures do not silently change the outcome.\n\n## Stories\n\n- **S05** Bring up the existing on-device demo with a verified local model\n- **S06** Measure frame gaps and gesture-end to visible-result latency\n- **S07** Keep the video loop independent of React rendering\n- **S08** Replay missed gestures with controlled delays\n- **S09** Handle overload and back-to-back gestures safely\n- **S10** Qualify browser performance on representative devices\n\n## Exit criteria\n\nPass the capture, latency, event-quality and teardown checks in docs/PERFORMANCE.md on named hardware. Keep the signed-off benchmark and any outstanding device limits.\n\nReview all child stories and link their evidence before closing this epic. See [docs/ROADMAP.md](https://github.com/peterbucci/signlab-platform/blob/main/docs/ROADMAP.md)."
+    },
+    {
+      "id": "E3",
+      "kind": "Epic",
+      "title": "Separate the React workspace, API and training workers",
+      "priority": "P0",
+      "phase": "M2",
+      "effort": "L",
+      "status": "Backlog",
+      "parent": null,
+      "depends_on": [],
+      "body": "## Outcome\n\nLet researchers keep exploring results while jobs run, fail or restart. Give each job an auditable lifecycle and keep ML dependencies in workers.\n\n## Stories\n\n- **S11** Create independent Studio, API, worker and demo builds\n- **S12** Index runs and artifacts in PostgreSQL\n- **S13** Run jobs outside FastAPI with durable leases\n- **S14** Stream bounded progress and reconnect after interruptions\n- **S15** Open historical runs from the new React workspace\n\n## Exit criteria\n\nStart from a clean checkout, submit a synthetic job, disconnect, restart a worker and recover exactly one terminal record. The browser demo works with every backend service stopped.\n\nReview all child stories and link their evidence before closing this epic. See [docs/ROADMAP.md](https://github.com/peterbucci/signlab-platform/blob/main/docs/ROADMAP.md)."
+    },
+    {
+      "id": "E4",
+      "kind": "Epic",
+      "title": "Move extraction and preprocessing into reproducible jobs",
+      "priority": "P1",
+      "phase": "M3",
+      "effort": "L",
+      "status": "Backlog",
+      "parent": null,
+      "depends_on": [],
+      "body": "## Outcome\n\nReplace the Streamlit Extractor, plan builder and batch runner. Preserve the identities and quality evidence needed to repeat an experiment.\n\n## Stories\n\n- **S16** Ingest an authorized dataset and extract landmarks\n- **S17** Version preprocessing plans and verify feature parity\n- **S18** Prevent signer and session leakage in new experiments\n\n## Exit criteria\n\nRun an approved fixture from import through a versioned split and features. Show a repeatable digest, quality report, provenance and a demonstrated refusal for invalid input.\n\nReview all child stories and link their evidence before closing this epic. See [docs/ROADMAP.md](https://github.com/peterbucci/signlab-platform/blob/main/docs/ROADMAP.md)."
+    },
+    {
+      "id": "E5",
+      "kind": "Epic",
+      "title": "Restore model building, training and sweeps",
+      "priority": "P1",
+      "phase": "M3",
+      "effort": "L",
+      "status": "Backlog",
+      "parent": null,
+      "depends_on": [],
+      "body": "## Outcome\n\nBuild, submit, monitor and reproduce experiments without blocking the browser or losing unfinished work.\n\n## Stories\n\n- **S19** Build and validate versioned model configurations\n- **S20** Submit a reproducible reference run from Studio\n- **S21** Preview, budget and resume multi-seed sweeps\n\n## Exit criteria\n\nComplete a documented reference run and a multi-seed sweep from the UI. Verify retry and cancellation, immutable configuration and isolated resource use.\n\nReview all child stories and link their evidence before closing this epic. See [docs/ROADMAP.md](https://github.com/peterbucci/signlab-platform/blob/main/docs/ROADMAP.md)."
+    },
+    {
+      "id": "E6",
+      "kind": "Epic",
+      "title": "Bring back the Results Explorer, comparisons and feedback",
+      "priority": "P1",
+      "phase": "M4",
+      "effort": "L",
+      "status": "Backlog",
+      "parent": null,
+      "depends_on": [],
+      "body": "## Outcome\n\nExplore a historical or new run, compare results and diagnose missed gestures without paying for hidden panels.\n\n## Stories\n\n- **S22** Load individual run panels on demand\n- **S23** Compare selected runs and drill into sweeps\n- **S24** Review live feedback while keeping it local by default\n- **S25** Enforce dashboard responsiveness under load\n\n## Exit criteria\n\nExercise all original results sections, comparisons, sweeps and live feedback on fixtures. Show bounded requests, privacy checks and measured UI latency under training load.\n\nReview all child stories and link their evidence before closing this epic. See [docs/ROADMAP.md](https://github.com/peterbucci/signlab-platform/blob/main/docs/ROADMAP.md)."
+    },
+    {
+      "id": "E7",
+      "kind": "Epic",
+      "title": "Prove release readiness and rehearse rollback",
+      "priority": "P0",
+      "phase": "M5",
+      "effort": "L",
+      "status": "Backlog",
+      "parent": null,
+      "depends_on": [],
+      "body": "## Outcome\n\nSwitch workflows only when the new implementation preserves experiments and browser detection quality. Qualify a model separately from shipping the application.\n\n## Stories\n\n- **S26** Validate an export and its intended release scope\n- **S27** Prove recognition holds up during training and dashboard use\n- **S28** Rehearse cutover, restore and rollback\n- **S29** Publish the verified conversion guide and release record\n\n## Exit criteria\n\nDemonstrate clean installation, a full rehearsal, independent static deployment and rollback. Require explicit evidence for any released model and leave a working fallback.\n\nReview all child stories and link their evidence before closing this epic. See [docs/ROADMAP.md](https://github.com/peterbucci/signlab-platform/blob/main/docs/ROADMAP.md)."
+    },
+    {
+      "id": "S01",
+      "kind": "Story",
+      "title": "Verify all 464 historical experiments on a clean checkout",
+      "priority": "P0",
+      "phase": "M0",
+      "effort": "S",
+      "status": "Ready",
+      "parent": "E1",
+      "depends_on": [],
+      "body": "As a researcher, I want to trust the imported IDs, settings and historical metrics when the original workstation is unavailable.\n\n## Scope\n\nUse the bundled reader and the pinned SignLab v1 manifest to build a reproducible archive check.\n\n## Acceptance criteria\n\n- [ ] Regenerate the payload and compare SHA-256, unique source IDs, 457 successes, six failures and one historical running record.\n- [ ] Compare all four promoted IDs with upstream configuration and summary values. The TCN must reproduce 54/62 within rounding.\n- [ ] Run the check offline in CI. Corruption, personal paths, unreviewed fields or an eligible-for-test flag must fail.\n\n## Evidence\n\nLink the change, test command and observed result. Include failure cases and only sanitized evidence. See [docs/MIGRATION.md](https://github.com/peterbucci/signlab-platform/blob/main/docs/MIGRATION.md)."
+    },
+    {
+      "id": "S02",
+      "kind": "Story",
+      "title": "Inventory the old workbench and the React prototype",
+      "priority": "P0",
+      "phase": "M0",
+      "effort": "M",
+      "status": "Ready",
+      "parent": "E1",
+      "depends_on": [],
+      "body": "As a maintainer, I want to know exactly which workflows to port, replace or retire.\n\n## Scope\n\nTrace the December prototype and the January React prototype against the pinned SignLab revision. Begin with docs/MIGRATION.md.\n\n## Acceptance criteria\n\n- [ ] Record a click path, input, expected output and test fixture for every row of the migration map.\n- [ ] Audit source provenance, package licenses and dependencies before reusing code. Exclude environment files, archives, data and history.\n- [ ] Record the browser and worker behavior to replace, including frame uploads, inline training and process-local log streams.\n\n## Evidence\n\nLink the change, test command and observed result. Include failure cases and only sanitized evidence. See [docs/MIGRATION.md](https://github.com/peterbucci/signlab-platform/blob/main/docs/MIGRATION.md)."
+    },
+    {
+      "id": "S03",
+      "kind": "Story",
+      "title": "Resolve old checkpoints and live segments from a local mount",
+      "priority": "P0",
+      "phase": "M0",
+      "effort": "M",
+      "status": "Backlog",
+      "parent": "E1",
+      "depends_on": [
+        "S01"
+      ],
+      "body": "As a researcher, I want to open the historical artifacts I still own after moving the project folder.\n\n## Scope\n\nBuild a local read-only resolver with an explicit root and a dry-run audit. Never execute or deserialize weights during discovery.\n\n## Acceptance criteria\n\n- [ ] Map by source run ID and verified relative suffix, never by duplicate short name. Check four selected model hashes and all 525 stored segment references across 532 attempts.\n- [ ] Report matched, missing, ambiguous and altered separately. Demonstrate relocation without editing the SQLite databases.\n- [ ] Reject absolute escape paths, traversal and links outside the root. Keep reports containing private paths out of Git.\n\n## Evidence\n\nLink the change, test command and observed result. Include failure cases and only sanitized evidence. See [docs/MIGRATION.md](https://github.com/peterbucci/signlab-platform/blob/main/docs/MIGRATION.md)."
+    },
+    {
+      "id": "S04",
+      "kind": "Story",
+      "title": "Protect the source and rehearse recovery",
+      "priority": "P0",
+      "phase": "M0",
+      "effort": "M",
+      "status": "Backlog",
+      "parent": "E1",
+      "depends_on": [
+        "S01"
+      ],
+      "body": "As a project owner, I want to recover the original experiment evidence if a migration fails.\n\n## Scope\n\nDocument separate public metadata and private backup procedures. Verify on synthetic fixtures, with any real backup confined to an owner-approved private destination.\n\n## Acceptance criteria\n\n- [ ] Inventory Git commits, run databases, checkpoints, preprocessing plans and private evidence by logical ID. Record omissions.\n- [ ] Restore a synthetic archive to a different root and compare hashes. Simulate truncation and a missing artifact.\n- [ ] Add public-tree checks for local paths, secrets, participant data, weights and raw logs. Keep real recovery pending until independently verified.\n\n## Evidence\n\nLink the change, test command and observed result. Include failure cases and only sanitized evidence. See [docs/MIGRATION.md](https://github.com/peterbucci/signlab-platform/blob/main/docs/MIGRATION.md)."
+    },
+    {
+      "id": "S05",
+      "kind": "Story",
+      "title": "Bring up the existing on-device demo with a verified local model",
+      "priority": "P0",
+      "phase": "M1",
+      "effort": "M",
+      "status": "Ready",
+      "parent": "E2",
+      "depends_on": [],
+      "body": "As a demo user, I want to start recognition locally without running the research backend.\n\n## Scope\n\nAdapt SignLab apps/web at c923c4a as an independent build. Reuse the benchmark runner’s temporary staging for the existing development ONNX bundle.\n\n## Acceptance criteria\n\n- [ ] Select an ignored local bundle, verify manifest and file digests, then pass the pinned synthetic event through the real workers with the API offline.\n- [ ] Show a distinct preview-only state on missing assets. Reject corruption, retain a last-known-good verified cache and test rollback.\n- [ ] Require explicit camera start, release tracks on stop and navigation, and assert zero outbound frames, landmarks or inference requests. Exclude the local candidate from release builds.\n\n## Evidence\n\nLink the change, test command and observed result. Include failure cases and only sanitized evidence. See [docs/PERFORMANCE.md](https://github.com/peterbucci/signlab-platform/blob/main/docs/PERFORMANCE.md)."
+    },
+    {
+      "id": "S06",
+      "kind": "Story",
+      "title": "Measure frame gaps and gesture-end to visible-result latency",
+      "priority": "P0",
+      "phase": "M1",
+      "effort": "M",
+      "status": "Backlog",
+      "parent": "E2",
+      "depends_on": [
+        "S05"
+      ],
+      "body": "As a performance engineer, I want to see which part of recognition falls behind when frames arrive unevenly.\n\n## Scope\n\nExtend the pinned reference runner with the clock definitions and separate workloads in docs/PERFORMANCE.md.\n\n## Acceptance criteria\n\n- [ ] Log capture timestamps, queue wait, landmark completion, event finalization, inference and presentation estimate on aligned clocks. Show warm and cold percentiles.\n- [ ] Account for replaced, rejected, late and classification-time frames. Include long tasks, unusable frames and the longest gap.\n- [ ] Prove the accounting with a deterministic delay fixture. Reject impossible times and redact all frame content, coordinates, local paths and identifiers.\n\n## Evidence\n\nLink the change, test command and observed result. Include failure cases and only sanitized evidence. See [docs/PERFORMANCE.md](https://github.com/peterbucci/signlab-platform/blob/main/docs/PERFORMANCE.md)."
+    },
+    {
+      "id": "S07",
+      "kind": "Story",
+      "title": "Keep the video loop independent of React rendering",
+      "priority": "P0",
+      "phase": "M1",
+      "effort": "M",
+      "status": "Backlog",
+      "parent": "E2",
+      "depends_on": [
+        "S06"
+      ],
+      "body": "As a demo user, I want to keep moving naturally while the interface updates.\n\n## Scope\n\nRetain MediaPipe and ONNX in separate workers. Use the video frame clock, transferable frames and a bounded latest-frame queue.\n\n## Acceptance criteria\n\n- [ ] Cap landmark work at one active frame and one newest pending frame. Release replaced bitmaps and ignore late results from a previous session.\n- [ ] Publish state transitions immediately and throttle nonessential diagnostics to at most four updates per second. React never receives raw frames.\n- [ ] Stress a busy worker and rapid restart. Assert bounded queue depth, monotonic timestamps, frame accounting and no stale or duplicate results.\n\n## Evidence\n\nLink the change, test command and observed result. Include failure cases and only sanitized evidence. See [docs/PERFORMANCE.md](https://github.com/peterbucci/signlab-platform/blob/main/docs/PERFORMANCE.md)."
+    },
+    {
+      "id": "S08",
+      "kind": "Story",
+      "title": "Replay missed gestures with controlled delays",
+      "priority": "P0",
+      "phase": "M1",
+      "effort": "M",
+      "status": "Backlog",
+      "parent": "E2",
+      "depends_on": [
+        "S06"
+      ],
+      "body": "As a model developer, I want to tell a recognition failure from a timing failure.\n\n## Scope\n\nConnect the replay route to the same event detector and decision code as live mode. Keep post-landmark tests separate from full vision tests.\n\n## Acceptance criteria\n\n- [ ] Compare normal speed with seeded jitter, dropped frames, occlusion, 50/100/150/250 ms stalls and slow classification between two gestures.\n- [ ] Test the exact gap boundary and the next millisecond, invisible hands and close gestures. Report misses, doubles, changes of label and boundary drift by class.\n- [ ] Use frozen event matching, include inactive, other and abstain, and report false activations per hour on known-duration negative input. Never count unobserved gestures as correct.\n\n## Evidence\n\nLink the change, test command and observed result. Include failure cases and only sanitized evidence. See [docs/PERFORMANCE.md](https://github.com/peterbucci/signlab-platform/blob/main/docs/PERFORMANCE.md)."
+    },
+    {
+      "id": "S09",
+      "kind": "Story",
+      "title": "Handle overload and back-to-back gestures safely",
+      "priority": "P0",
+      "phase": "M1",
+      "effort": "M",
+      "status": "Backlog",
+      "parent": "E2",
+      "depends_on": [
+        "S07",
+        "S08"
+      ],
+      "body": "As a demo user, I want to know when the device has lost enough frames to invalidate a gesture.\n\n## Scope\n\nReplace silent classification-time discards with measured, bounded handling. Keep the input clock authoritative. Test optional speech off by default, at most once per finalized event, with cancellation on stop.\n\n## Acceptance criteria\n\n- [ ] For slow inference, preserve the next valid event within a tested bound or surface an explicit retry. Do not concatenate incomplete gestures.\n- [ ] Exercise delayed camera callbacks, long gaps, a background tab, permission revocation and camera switching. Clear stale state on restart.\n- [ ] Show a recoverable slow-device indicator and a tested fallback profile. Compare detection quality before enabling any resolution or rate change.\n\n## Evidence\n\nLink the change, test command and observed result. Include failure cases and only sanitized evidence. See [docs/PERFORMANCE.md](https://github.com/peterbucci/signlab-platform/blob/main/docs/PERFORMANCE.md)."
+    },
+    {
+      "id": "S10",
+      "kind": "Story",
+      "title": "Qualify browser performance on representative devices",
+      "priority": "P0",
+      "phase": "M1",
+      "effort": "M",
+      "status": "Backlog",
+      "parent": "E2",
+      "depends_on": [
+        "S09"
+      ],
+      "body": "As a release reviewer, I want to know which devices can reliably recognize the target gestures.\n\n## Scope\n\nRun the benchmark protocol with approved hand-containing input and a separate no-person baseline. Keep a versioned scorecard.\n\n## Acceptance criteria\n\n- [ ] Report frame-gap distributions, drop reasons, cold/warm startup, paint estimates, per-class outcomes and uncertainty against the same frozen reference.\n- [ ] Test the named reference laptop plus a slower device, Chromium, Firefox and WebKit. Document capability failures, fallback behavior and evidence gaps.\n- [ ] Enforce deterministic invariants in CI and review repeated hardware runs separately. A fast classifier alone cannot pass this gate.\n\n## Evidence\n\nLink the change, test command and observed result. Include failure cases and only sanitized evidence. See [docs/PERFORMANCE.md](https://github.com/peterbucci/signlab-platform/blob/main/docs/PERFORMANCE.md)."
+    },
+    {
+      "id": "S11",
+      "kind": "Story",
+      "title": "Create independent Studio, API, worker and demo builds",
+      "priority": "P0",
+      "phase": "M2",
+      "effort": "M",
+      "status": "Backlog",
+      "parent": "E3",
+      "depends_on": [
+        "S02"
+      ],
+      "body": "As a developer, I want to run one component without silently starting the entire stack.\n\n## Scope\n\nCreate apps/studio, services/api, services/worker and versioned contracts. Integrate the demo as a separate build with its own dependency graph.\n\n## Acceptance criteria\n\n- [ ] Provide one local start command for Studio with PostgreSQL and a queue consumer, plus a standalone demo command. Expose health checks.\n- [ ] Build the API image without TensorFlow, Keras or MediaPipe. Assert that startup, run listing and job submission do not import them.\n- [ ] Validate schema generation, lint, unit tests and an offline demo smoke test in CI. Keep secrets, private data and worker libraries out of the public bundle.\n\n## Evidence\n\nLink the change, test command and observed result. Include failure cases and only sanitized evidence. See [docs/ARCHITECTURE.md](https://github.com/peterbucci/signlab-platform/blob/main/docs/ARCHITECTURE.md)."
+    },
+    {
+      "id": "S12",
+      "kind": "Story",
+      "title": "Index runs and artifacts in PostgreSQL",
+      "priority": "P0",
+      "phase": "M2",
+      "effort": "M",
+      "status": "Backlog",
+      "parent": "E3",
+      "depends_on": [
+        "S11",
+        "S01"
+      ],
+      "body": "As a researcher, I want to search the full history without loading model files.\n\n## Scope\n\nVersion migrations for experiments, runs, attempts, datasets, configurations, sweeps and artifact digests. Use separate immutable IDs and display names.\n\n## Acceptance criteria\n\n- [ ] Import the 464 historical records twice with no duplicates or jobs scheduled from the historical running row. Reconcile each status.\n- [ ] Expose typed, paginated summary and detail endpoints with stable sorting and filters. Verify listing opens no model or segment files.\n- [ ] Reject unrelated artifact roots and invalid IDs. Test migration and restore on a fresh database, including absent artifact metadata.\n\n## Evidence\n\nLink the change, test command and observed result. Include failure cases and only sanitized evidence. See [docs/ARCHITECTURE.md](https://github.com/peterbucci/signlab-platform/blob/main/docs/ARCHITECTURE.md)."
+    },
+    {
+      "id": "S13",
+      "kind": "Story",
+      "title": "Run jobs outside FastAPI with durable leases",
+      "priority": "P0",
+      "phase": "M2",
+      "effort": "L",
+      "status": "Backlog",
+      "parent": "E3",
+      "depends_on": [
+        "S12"
+      ],
+      "body": "As a operator, I want to continue browsing when a worker crashes or a job is retried.\n\n## Scope\n\nUse a PostgreSQL job table as the initial durable queue. Define submit, claim, heartbeat, cancellation, retry and idempotent completion.\n\n## Acceptance criteria\n\n- [ ] Race two workers for one job. Prove one live lease, fenced writes, bounded retries and one committed result after a crash.\n- [ ] Exercise duplicate submits, cancellation before and after start, expired leases and partial artifact writes. Preserve prior successful results.\n- [ ] Default to one bounded heavy worker locally and expose CPU/thread limits. No inline fallback or unbounded log buffering.\n\n## Evidence\n\nLink the change, test command and observed result. Include failure cases and only sanitized evidence. See [docs/ARCHITECTURE.md](https://github.com/peterbucci/signlab-platform/blob/main/docs/ARCHITECTURE.md)."
+    },
+    {
+      "id": "S14",
+      "kind": "Story",
+      "title": "Stream bounded progress and reconnect after interruptions",
+      "priority": "P1",
+      "phase": "M2",
+      "effort": "M",
+      "status": "Backlog",
+      "parent": "E3",
+      "depends_on": [
+        "S13"
+      ],
+      "body": "As a researcher, I want to close the tab and return to the same running experiment.\n\n## Scope\n\nUse durable sequence numbers and an SSE endpoint backed by persisted job events. Keep the client log window bounded.\n\n## Acceptance criteria\n\n- [ ] Reconnect from the last cursor after network loss and an API restart. Test duplicate and missing cursor cases plus a polling fallback.\n- [ ] Batch progress updates and bound log retention, payload size and UI refresh frequency. Sanitize sensitive error details.\n- [ ] A second API process can read events produced by a separate worker and display the final status without relying on process-local memory.\n\n## Evidence\n\nLink the change, test command and observed result. Include failure cases and only sanitized evidence. See [docs/ARCHITECTURE.md](https://github.com/peterbucci/signlab-platform/blob/main/docs/ARCHITECTURE.md)."
+    },
+    {
+      "id": "S15",
+      "kind": "Story",
+      "title": "Open historical runs from the new React workspace",
+      "priority": "P0",
+      "phase": "M2",
+      "effort": "M",
+      "status": "Backlog",
+      "parent": "E3",
+      "depends_on": [
+        "S12",
+        "S03"
+      ],
+      "body": "As a researcher, I want to find an old run, compare its settings and locate its private evidence.\n\n## Scope\n\nPort the useful React result list, query state and pagination. Retain the standalone offline catalog for recovery.\n\n## Acceptance criteria\n\n- [ ] Search all 464 records by stable ID, family, sweep and status. Deep-link and compare the four desktop selections including unavailable values.\n- [ ] Display historical warnings, distinguish the dense surrogate from Mamba, and separate archived availability from current local verification.\n- [ ] Load only visible summaries. A missing private mount must leave metric browsing usable. Test zero requests for hidden charts or raw weights.\n\n## Evidence\n\nLink the change, test command and observed result. Include failure cases and only sanitized evidence. See [docs/ARCHITECTURE.md](https://github.com/peterbucci/signlab-platform/blob/main/docs/ARCHITECTURE.md)."
+    },
+    {
+      "id": "S16",
+      "kind": "Story",
+      "title": "Ingest an authorized dataset and extract landmarks",
+      "priority": "P1",
+      "phase": "M3",
+      "effort": "M",
+      "status": "Backlog",
+      "parent": "E4",
+      "depends_on": [
+        "S13",
+        "S14"
+      ],
+      "body": "As a data curator, I want to track what may be processed and retry failed extractions safely.\n\n## Scope\n\nPort the input screens to a local source registry and SignLab extraction contracts. Start with synthetic fixtures.\n\n## Acceptance criteria\n\n- [ ] Show provenance, permitted use, class counts and a dry run. Reject a source with missing authorization or a bad checksum.\n- [ ] Record timestamps, handedness, masks, body anchors, task digests and extraction quality. Isolate failed clips and retry only failed units.\n- [ ] Verify cancellation leaves no published partial output. Confirm the UI sees progress without receiving media or physical paths.\n\n## Evidence\n\nLink the change, test command and observed result. Include failure cases and only sanitized evidence. See [docs/MIGRATION.md](https://github.com/peterbucci/signlab-platform/blob/main/docs/MIGRATION.md)."
+    },
+    {
+      "id": "S17",
+      "kind": "Story",
+      "title": "Version preprocessing plans and verify feature parity",
+      "priority": "P1",
+      "phase": "M3",
+      "effort": "M",
+      "status": "Backlog",
+      "parent": "E4",
+      "depends_on": [
+        "S16"
+      ],
+      "body": "As a researcher, I want to preview and rerun an ordered transform plan without altering past runs.\n\n## Scope\n\nPort the plan editor with schema-derived controls, shape previews and a batch preprocessing job. Reuse SignLab feature goldens.\n\n## Acceptance criteria\n\n- [ ] Round-trip create, edit, clone, reorder and archive. Editing creates a new digest and leaves referenced versions intact.\n- [ ] Preview shapes and missing data. Reject incompatible schemes, including the legacy 30 × 126 and candidate 64 × 126 mismatch.\n- [ ] Compare Python and TypeScript outputs against frozen fixtures before caching by input, plan, statistics and code identity.\n\n## Evidence\n\nLink the change, test command and observed result. Include failure cases and only sanitized evidence. See [docs/MIGRATION.md](https://github.com/peterbucci/signlab-platform/blob/main/docs/MIGRATION.md)."
+    },
+    {
+      "id": "S18",
+      "kind": "Story",
+      "title": "Prevent signer and session leakage in new experiments",
+      "priority": "P0",
+      "phase": "M3",
+      "effort": "M",
+      "status": "Backlog",
+      "parent": "E4",
+      "depends_on": [
+        "S16"
+      ],
+      "body": "As a reviewer, I want to trust that evaluation data stays separate from training and tuning.\n\n## Scope\n\nUse the existing SignLab split contracts with signer, session and parent recording groups. Treat the historical archive as development evidence only.\n\n## Acceptance criteria\n\n- [ ] Fail tests for overlapping identities, duplicate clips and unassigned sources. Exclude quarantined feedback from all training and final tests.\n- [ ] Freeze a validation partition for model selection. Fit normalization on training data alone. Restrict final-test labels and results until the release gate.\n- [ ] Export a reproducible split receipt with counts and opaque IDs. Keep independently licensed and participant inputs distinguishable.\n\n## Evidence\n\nLink the change, test command and observed result. Include failure cases and only sanitized evidence. See [docs/MIGRATION.md](https://github.com/peterbucci/signlab-platform/blob/main/docs/MIGRATION.md)."
+    },
+    {
+      "id": "S19",
+      "kind": "Story",
+      "title": "Build and validate versioned model configurations",
+      "priority": "P1",
+      "phase": "M3",
+      "effort": "M",
+      "status": "Backlog",
+      "parent": "E5",
+      "depends_on": [
+        "S11",
+        "S02"
+      ],
+      "body": "As a researcher, I want to edit a model without a server round trip for each field.\n\n## Scope\n\nAdapt the earlier React editor for GRU, LSTM and TCN where supported. Keep historical dense-surrogate terminology explicit.\n\n## Acceptance criteria\n\n- [ ] Use local form state, validate on both sides and save an immutable version. Validate optimizer, shape, vocabulary and plan compatibility.\n- [ ] Open an old configuration as a draft with documented incompatibilities. Never silently reinterpret legacy labels or promote a historical snapshot.\n- [ ] Test unsaved changes, invalid values and reloading. No training imports or chart requests during editing.\n\n## Evidence\n\nLink the change, test command and observed result. Include failure cases and only sanitized evidence. See [docs/ARCHITECTURE.md](https://github.com/peterbucci/signlab-platform/blob/main/docs/ARCHITECTURE.md)."
+    },
+    {
+      "id": "S20",
+      "kind": "Story",
+      "title": "Submit a reproducible reference run from Studio",
+      "priority": "P1",
+      "phase": "M3",
+      "effort": "L",
+      "status": "Backlog",
+      "parent": "E5",
+      "depends_on": [
+        "S17",
+        "S18",
+        "S19",
+        "S14"
+      ],
+      "body": "As a researcher, I want to turn a saved configuration into a recoverable result.\n\n## Scope\n\nWrap the SignLab reference experiment in a worker job and attach immutable metadata and a durable artifact manifest.\n\n## Acceptance criteria\n\n- [ ] Complete a synthetic run from a clean environment. Record data, split, features, seed, code, runtime, checkpoints, metrics, logs and hashes.\n- [ ] Repeat the run against declared tolerances. Expose failures and cancellation without clobbering successful data.\n- [ ] Open the completed summary from a refreshed browser. Label synthetic data explicitly and keep final-test results out of iterative comparisons.\n\n## Evidence\n\nLink the change, test command and observed result. Include failure cases and only sanitized evidence. See [docs/ARCHITECTURE.md](https://github.com/peterbucci/signlab-platform/blob/main/docs/ARCHITECTURE.md)."
+    },
+    {
+      "id": "S21",
+      "kind": "Story",
+      "title": "Preview, budget and resume multi-seed sweeps",
+      "priority": "P1",
+      "phase": "M3",
+      "effort": "M",
+      "status": "Backlog",
+      "parent": "E5",
+      "depends_on": [
+        "S20"
+      ],
+      "body": "As a researcher, I want to compare parameter choices while controlling cost and CPU use.\n\n## Scope\n\nPort the sweep builder and variant enumeration. Preview counts and resource limits before scheduling any work.\n\n## Acceptance criteria\n\n- [ ] Show variants × seeds, support a maximum job count and require explicit submission. Deduplicate retries by sweep, variant and seed.\n- [ ] Pause, cancel, resume and retry a failed variant. Verify completed jobs remain intact and the worker concurrency cap holds.\n- [ ] Group by seed and variant with dispersion and failed-run counts. Rank by validation metrics only and deep-link results.\n\n## Evidence\n\nLink the change, test command and observed result. Include failure cases and only sanitized evidence. See [docs/ARCHITECTURE.md](https://github.com/peterbucci/signlab-platform/blob/main/docs/ARCHITECTURE.md)."
+    },
+    {
+      "id": "S22",
+      "kind": "Story",
+      "title": "Load individual run panels on demand",
+      "priority": "P1",
+      "phase": "M4",
+      "effort": "M",
+      "status": "Backlog",
+      "parent": "E6",
+      "depends_on": [
+        "S15",
+        "S20"
+      ],
+      "body": "As a researcher, I want to open metrics immediately and inspect expensive diagnostics only when requested.\n\n## Scope\n\nPort the existing overview, learning curves, class metrics, confusion matrix, calibration, predictions, embeddings, attention and artifact viewer.\n\n## Acceptance criteria\n\n- [ ] Verify an overview request fetches no hidden panel, weight, media or embedding. Page predictions and cache projections by input digest.\n- [ ] Switch runs while a chart is loading. Cancel stale requests and prove the old result cannot overwrite the new selection.\n- [ ] Test valid, incomplete and failed runs, keyboard navigation, class-normalization modes and unavailable artifacts. Preview and undo run archival without changing the protected originals.\n\n## Evidence\n\nLink the change, test command and observed result. Include failure cases and only sanitized evidence. See [docs/MIGRATION.md](https://github.com/peterbucci/signlab-platform/blob/main/docs/MIGRATION.md)."
+    },
+    {
+      "id": "S23",
+      "kind": "Story",
+      "title": "Compare selected runs and drill into sweeps",
+      "priority": "P1",
+      "phase": "M4",
+      "effort": "M",
+      "status": "Backlog",
+      "parent": "E6",
+      "depends_on": [
+        "S22",
+        "S21"
+      ],
+      "body": "As a researcher, I want to explain why one configuration behaves differently from another.\n\n## Scope\n\nCompare two to four runs, link filters in the URL and connect a sweep summary to its individual runs.\n\n## Acceptance criteria\n\n- [ ] Show configuration differences, validation curves, per-class errors and seed variability. Mark incompatible datasets, splits or label schemes before comparison.\n- [ ] Only the selected section and visible chart recompute on a toggle. Verify hidden panels trigger no requests and remove stale chart subscriptions.\n- [ ] Reproduce the four historical summary values. Missing fields remain unknown. Do not rank new models on historical test accuracy.\n\n## Evidence\n\nLink the change, test command and observed result. Include failure cases and only sanitized evidence. See [docs/MIGRATION.md](https://github.com/peterbucci/signlab-platform/blob/main/docs/MIGRATION.md)."
+    },
+    {
+      "id": "S24",
+      "kind": "Story",
+      "title": "Review live feedback while keeping it local by default",
+      "priority": "P1",
+      "phase": "M4",
+      "effort": "M",
+      "status": "Backlog",
+      "parent": "E6",
+      "depends_on": [
+        "S15",
+        "S08"
+      ],
+      "body": "As a demo user, I want to correct a prediction or report a miss without uploading a recording.\n\n## Scope\n\nRetain SignLab’s local feedback and explicit export flow. Introduce a separate private review screen for approved, sanitized imports.\n\n## Acceptance criteria\n\n- [ ] Require explicit opt-in for derived landmarks and a separate export action. Demonstrate list, correct, delete, cancel and storage-denied paths.\n- [ ] Import by content ID with deduplication, provenance, quarantine and an audit trail. A correction never edits a historical source record or starts training.\n- [ ] Compare misses, wrong labels, false activations, abstentions and latency with denominators. Test unlabeled rows, duplicate imports and missing clips.\n\n## Evidence\n\nLink the change, test command and observed result. Include failure cases and only sanitized evidence. See [docs/MIGRATION.md](https://github.com/peterbucci/signlab-platform/blob/main/docs/MIGRATION.md)."
+    },
+    {
+      "id": "S25",
+      "kind": "Story",
+      "title": "Enforce dashboard responsiveness under load",
+      "priority": "P1",
+      "phase": "M4",
+      "effort": "M",
+      "status": "Backlog",
+      "parent": "E6",
+      "depends_on": [
+        "S23",
+        "S24"
+      ],
+      "body": "As a researcher, I want to browse and compare results while a sweep runs.\n\n## Scope\n\nBenchmark the production Studio build on a named machine with the 464-run index and a larger synthetic dataset. Exercise both idle and busy workers.\n\n## Acceptance criteria\n\n- [ ] Target p95 ≤100 ms input-to-paint for local filter interactions and ≤250 ms for a cached panel switch. State device, repetitions and measurement method.\n- [ ] Trace browser rendering, API time, database calls and payloads separately. Test route changes, aborts and reconnects for 30 minutes.\n- [ ] Profile large tables and chart bundles. Enforce bounded log windows, stable memory and no hidden chart recomputation. Attach before and after results.\n\n## Evidence\n\nLink the change, test command and observed result. Include failure cases and only sanitized evidence. See [docs/MIGRATION.md](https://github.com/peterbucci/signlab-platform/blob/main/docs/MIGRATION.md)."
+    },
+    {
+      "id": "S26",
+      "kind": "Story",
+      "title": "Validate an export and its intended release scope",
+      "priority": "P0",
+      "phase": "M5",
+      "effort": "M",
+      "status": "Backlog",
+      "parent": "E7",
+      "depends_on": [
+        "S10",
+        "S20"
+      ],
+      "body": "As a model reviewer, I want to verify a bundle without confusing technical readiness with model quality.\n\n## Scope\n\nBuild the manifest-first ONNX promotion path. Preserve the current local candidate as development-only until a new release decision.\n\n## Acceptance criteria\n\n- [ ] Compare Python, ONNX and worker outputs on the same fixtures, including label order, missing observations, features, threshold decisions and detector timing.\n- [ ] Set quality and rejection criteria before opening held-out evidence. Review other, inactive and abstain separately and publish limitations and permitted uses.\n- [ ] Require artifact integrity, model and dataset cards, rights and review evidence before public serving. Test failed promotion, explicit local-only mode and previous-bundle rollback.\n\n## Evidence\n\nLink the change, test command and observed result. Include failure cases and only sanitized evidence. See [docs/PERFORMANCE.md](https://github.com/peterbucci/signlab-platform/blob/main/docs/PERFORMANCE.md)."
+    },
+    {
+      "id": "S27",
+      "kind": "Story",
+      "title": "Prove recognition holds up during training and dashboard use",
+      "priority": "P0",
+      "phase": "M5",
+      "effort": "M",
+      "status": "Backlog",
+      "parent": "E7",
+      "depends_on": [
+        "S10",
+        "S25",
+        "S26"
+      ],
+      "body": "As a demo user, I want to trust that background work cannot silently change the detected gesture.\n\n## Scope\n\nExecute paired idle and contention tests using the release candidate, a real worker workload and active comparison charts.\n\n## Acceptance criteria\n\n- [ ] Apply every timing, per-class and event-matching gate in docs/PERFORMANCE.md. Report misses, duplicates and short-gap failures separately.\n- [ ] Disconnect FastAPI, interrupt progress streams and saturate CPU within the configured limit. Demonstrate continued local inference or a visible safe fallback.\n- [ ] Archive only aggregate evidence and fixture identities. Block affected device profiles for unexplained quality or latency regressions.\n\n## Evidence\n\nLink the change, test command and observed result. Include failure cases and only sanitized evidence. See [docs/PERFORMANCE.md](https://github.com/peterbucci/signlab-platform/blob/main/docs/PERFORMANCE.md)."
+    },
+    {
+      "id": "S28",
+      "kind": "Story",
+      "title": "Rehearse cutover, restore and rollback",
+      "priority": "P1",
+      "phase": "M5",
+      "effort": "M",
+      "status": "Backlog",
+      "parent": "E7",
+      "depends_on": [
+        "S04",
+        "S23",
+        "S24",
+        "S27"
+      ],
+      "body": "As a maintainer, I want to replace the old workflows without losing history or making the demo dependent on Studio.\n\n## Scope\n\nFollow docs/MIGRATION.md end to end using separate staging storage. Document the recovery commands and remaining exclusions.\n\n## Acceptance criteria\n\n- [ ] Reconcile imported records, rerun the synthetic workflow, review feedback and compare restored run IDs and artifact hashes. Require a private restore test before retiring old storage.\n- [ ] Run keyboard, camera permission, network and lifecycle smoke tests across the browser matrix. Verify no private assets in the deployment tree.\n- [ ] Rehearse rolling back the static app, model pointer and database migration independently. Leave old apps and archives untouched until acceptance is recorded.\n\n## Evidence\n\nLink the change, test command and observed result. Include failure cases and only sanitized evidence. See [docs/PERFORMANCE.md](https://github.com/peterbucci/signlab-platform/blob/main/docs/PERFORMANCE.md)."
+    },
+    {
+      "id": "S29",
+      "kind": "Story",
+      "title": "Publish the verified conversion guide and release record",
+      "priority": "P1",
+      "phase": "M5",
+      "effort": "S",
+      "status": "Backlog",
+      "parent": "E7",
+      "depends_on": [
+        "S28"
+      ],
+      "body": "As a developer, I want to reproduce the demo and understand what was validated.\n\n## Scope\n\nProduce release notes, separate launch instructions for the demo and Studio, a short walkthrough and a versioned evidence index.\n\n## Acceptance criteria\n\n- [ ] A clean machine can browse history offline and run the synthetic path. Document provisioning and troubleshooting for the separate worker.\n- [ ] Attach benchmark scope, parity matrix, supported devices, deferred features and rollback evidence. Mark the absence of any distributable model clearly.\n- [ ] Require a separate release decision before publishing any model or deploying the public demo. Close each epic only against its linked evidence.\n\n## Evidence\n\nLink the change, test command and observed result. Include failure cases and only sanitized evidence. See [docs/PERFORMANCE.md](https://github.com/peterbucci/signlab-platform/blob/main/docs/PERFORMANCE.md)."
+    }
+  ]
+}
