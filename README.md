@@ -2,7 +2,13 @@
 
 A research workspace for five-gesture recognition, with a browser demo that processes video on the user's device. The conversion separates research jobs from the live camera loop so a slow training run cannot queue webcam requests.
 
-**Available now** · An offline archive of 464 historical runs, searchable settings, a comparison view and the conversion plan. The new React Studio, FastAPI service and worker integration are planned. The existing [SignLab demo source](https://github.com/peterbucci/signlab/tree/c923c4ae82e87f558ca1196b4861b581de29fa13/apps/web) remains upstream. This repository ships no trained model or participant footage.
+**Available now** · A [standalone browser demo](apps/demo/README.md) and a searchable offline archive of 464 historical runs. React Studio, FastAPI and background training jobs are planned.
+
+## Try the camera demo
+
+The [issue #12 implementation](https://github.com/peterbucci/signlab-platform/issues/12) adapts the [original SignLab web app](https://github.com/peterbucci/signlab/tree/c923c4ae82e87f558ca1196b4861b581de29fa13/apps/web). A clean checkout opens in **Preview only** mode. Recognition requires the verified local development model and MediaPipe tasks. No trained candidate or participant footage ships with the demo.
+
+Follow the [setup and verification guide](apps/demo/README.md) to run either mode without a research API.
 
 ## Open an old experiment
 
@@ -22,9 +28,9 @@ python -B -m unittest discover -s tests
 
 The archive preserves 457 completed runs, six failures and one entry still marked running at capture. Archived availability means a file was observed during the audit. It does not mean private files are bundled. Earlier experiments reused a clip-level split, so keep these scores separate from claims about new signers. See [evidence and source mapping](docs/MIGRATION.md).
 
-## What to build first
+## Conversion priorities
 
-1. **S05** · Bring up the verified on-device demo with the private development candidate and disconnect the API.
+1. **S05** · Verify on-device recognition with the research API stopped and keep the development model out of public builds.
 2. **S06–S10** · Time the complete path through the visible result. Inject stalls and check for missed, merged and repeated gestures.
 3. **S01–S04** · In parallel, verify the historical index, resolve relocated private artifacts and rehearse recovery.
 4. **S11–S29** · Build the workspace, migrate workflows, rerun the detection checks while training and rehearse cutover.

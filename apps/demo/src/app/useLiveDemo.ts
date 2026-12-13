@@ -1,0 +1,246 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+
+import { useCameraSession, type CameraEnvironment } from "../camera/useCameraSession";
+import { browserFrames, watchFrames, type VideoFrames } from "../camera/videoFrames";
+import {
+  loadLandmarkModelAssets,
+  type LandmarkModelAssetBuffers,
+} from "../landmarks/landmarkModelAssets";
+import {
+  LiveRecognitionSession,
+  type LiveRecognitionSnapshot,
+} from "../live/liveRecognitionSession";
+import { ModelBundleSession, type VerifiedModelBundle } from "../modelBundle/modelBundleSession";
+
+type BundleLoader = Pick<ModelBundleSession, "status" | "load"> &
+  Partial<Pick<ModelBundleSession, "rollback">>;
+type LiveSession = Pick<LiveRecognitionSession, "initialize" | "close" | "submitFrame">;
+
+export interface LiveRuntime extends VideoFrames {
+  loadAssets(signal: AbortSignal): Promise<LandmarkModelAssetBuffers>;
+  createSession(
+    bundle: VerifiedModelBundle,
+    buffers: LandmarkModelAssetBuffers,
+    onState: (snapshot: LiveRecognitionSnapshot) => void,
+  ): LiveSession;
+}
+
+export interface LiveDemoOptions {
+  readonly cameraEnvironment?: CameraEnvironment;
+  readonly modelBundleUrl?: string;
+  readonly modelBundleSession?: BundleLoader;
+  readonly liveRuntime?: LiveRuntime;
+}
+
+const browserRuntime: LiveRuntime = {
+  ...browserFrames,
+  loadAssets: (signal) => loadLandmarkModelAssets(undefined, signal),
+  createSession: (bundle, taskBuffers, onState) =>
+    new LiveRecognitionSession({ bundle, taskBuffers, onState }),
+};
+
+function useVerifiedBundle(loader: BundleLoader, url: string) {
+  const [status, setStatus] = useState(loader.status);
+  const [bundle, setBundle] = useState<VerifiedModelBundle | null>(null);
+  const pending = useRef<AbortController | null>(null);
+
+  const activate = useCallback(
+    async (action: "load" | "rollback") => {
+      pending.current?.abort();
+      const controller = new AbortController();
+      pending.current = controller;
+      const { signal } = controller;
+      const report = (next: typeof status) => {
+        if (!signal.aborted) setStatus(next);
+      };
+      try {
+        const verified =
+          action === "load"
+            ? await loader.load(url, report, signal)
+            : await loader.rollback?.(report);
+        if (!verified || signal.aborted) return false;
+        setBundle(verified);
+        return true;
+      } catch {
+        // The loader reports a sanitized failure and retains any previously verified bundle.
+        report(loader.status);
+        return false;
+      } finally {
+        if (pending.current === controller) pending.current = null;
+      }
+    },
+    [loader, url],
+  );
+
+  useEffect(() => {
+    if (!url) return;
+    // Strict Mode probes effects twice. Only start the load for the surviving mount.
+    let disposed = false;
+    queueMicrotask(() => {
+      if (!disposed) void activate("load");
+    });
+    return () => {
+      disposed = true;
+      pending.current?.abort();
+    };
+  }, [activate, url]);
+
+  return { status, bundle, activate };
+}
+
+const DIAGNOSTIC_INTERVAL_MS = 250;
+
+function runRecognition(
+  video: HTMLVideoElement,
+  bundle: VerifiedModelBundle,
+  runtime: LiveRuntime,
+  publish: (state: LiveRecognitionSnapshot) => void,
+) {
+  const controller = new AbortController();
+  const { signal } = controller;
+  let session: LiveSession | undefined;
+  let stopFrames: (() => void) | undefined;
+  let last: LiveRecognitionSnapshot | undefined;
+  let nextUpdateMs = 0;
+  let missedCallbacks = 0;
+
+  const close = () => {
+    if (signal.aborted) return;
+    controller.abort();
+    stopFrames?.();
+    void session?.close();
+  };
+
+  const fail = (failureCode = "live.recognition.startup.failed") => {
+    if (signal.aborted) return;
+    close();
+    publish({ phase: "failed", stableResult: null, failureCode });
+  };
+
+  const onState = (state: LiveRecognitionSnapshot) => {
+    if (signal.aborted) return;
+    const { phase, stableResult, failureCode, diagnostics } = state;
+    if (phase === "failed") return fail(failureCode ?? undefined);
+    const now = performance.now();
+    // Throttle only diagnostics. A new phase, result or failure is always immediate.
+    if (
+      phase !== last?.phase ||
+      stableResult !== last.stableResult ||
+      failureCode !== last.failureCode ||
+      now >= nextUpdateMs
+    ) {
+      last = {
+        phase,
+        stableResult,
+        failureCode,
+        diagnostics: diagnostics && {
+          ...diagnostics,
+          droppedFrames: diagnostics.droppedFrames + missedCallbacks,
+        },
+      };
+      nextUpdateMs = now + DIAGNOSTIC_INTERVAL_MS;
+      publish(last);
+    }
+    if (session && phase === "ready" && !stopFrames) {
+      const client = session;
+      stopFrames = watchFrames(
+        video,
+        runtime,
+        (bitmap, time, skipped) => {
+          missedCallbacks += skipped;
+          client.submitFrame(bitmap, time);
+        },
+        () => fail("live.recognition.capture.failed"),
+      );
+    }
+  };
+
+  async function initialize() {
+    try {
+      const assets = await runtime.loadAssets(signal);
+      if (signal.aborted) return;
+      session = runtime.createSession(bundle, assets, onState);
+      await session.initialize();
+    } catch {
+      fail();
+    }
+  }
+
+  void initialize();
+  return close;
+}
+
+const loading: LiveRecognitionSnapshot = {
+  phase: "loading",
+  stableResult: null,
+  failureCode: null,
+};
+
+export function useLiveDemo({
+  cameraEnvironment,
+  modelBundleUrl = import.meta.env.VITE_SIGNLAB_MODEL_BUNDLE_URL ?? "",
+  modelBundleSession,
+  liveRuntime = browserRuntime,
+}: LiveDemoOptions = {}) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const loader = useMemo(
+    () => modelBundleSession ?? new ModelBundleSession(),
+    [modelBundleSession],
+  );
+  const {
+    status: bundleStatus,
+    bundle,
+    activate,
+  } = useVerifiedBundle(loader, modelBundleUrl.trim());
+  const { state: camera, canRequest, stop, ...controls } = useCameraSession(cameraEnvironment);
+  const [snapshot, setSnapshot] = useState<LiveRecognitionSnapshot | null>(null);
+  const runtimeFailed = snapshot?.phase === "failed";
+  const running = camera.status === "active" && camera.stream !== null;
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    video.srcObject = camera.stream;
+    return () => {
+      video.srcObject = null;
+    };
+  }, [camera.stream]);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !bundle || !running || runtimeFailed) return;
+    const close = runRecognition(video, bundle, liveRuntime, (next) => {
+      setSnapshot(next);
+      if (next.phase === "failed") stop();
+    });
+    return () => {
+      close();
+      setSnapshot((current) => (current?.phase === "failed" ? current : null));
+    };
+  }, [bundle, running, runtimeFailed, liveRuntime, camera.stream, stop]);
+
+  const retrySetup = () => {
+    if (runtimeFailed) setSnapshot(null);
+    if (bundleStatus.phase === "error") void activate("load");
+  };
+
+  const restorePrevious = async () => {
+    if (await activate("rollback")) setSnapshot(null);
+  };
+
+  return {
+    videoRef,
+    camera,
+    ...controls,
+    stop,
+    canStart: canRequest && !camera.stream && camera.status !== "requesting",
+    bundleStatus,
+    snapshot: runtimeFailed ? snapshot : running && bundle ? (snapshot ?? loading) : null,
+    previewOnly:
+      runtimeFailed || (!bundle && (!modelBundleUrl.trim() || bundleStatus.phase === "error")),
+    retryAvailable: runtimeFailed || bundleStatus.phase === "error",
+    retrySetup,
+    rollbackAvailable: bundleStatus.rollbackAvailable === true && !!loader.rollback,
+    restorePrevious,
+  } as const;
+}
