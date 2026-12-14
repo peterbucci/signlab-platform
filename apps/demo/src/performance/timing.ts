@@ -44,5 +44,7 @@ export type TimingEvent =
 export interface TimingSink {
   record(event: TimingEvent): void;
   readonly draining: boolean;
+  candidate?(id: number, startUs: number, lastUs: number): void;
+  committedLabel?(id: number, label: import("./replayScoring").ReplayDecision["label"]): void;
   closing?(completion: Promise<void>): void;
 }

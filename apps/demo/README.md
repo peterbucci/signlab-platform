@@ -77,6 +77,54 @@ burst of six inputs forces eight processed and sixteen replaced frames per pass.
 stops with both slots full, restarts and delivers a stale reply. Worker time excludes the injected
 delay. The transport estimate includes it. Use these counts to verify scheduling only.
 
+## Replay a delayed recognition session
+
+From `apps/demo`, run `node benchmark/replay.mjs` for the JSON report. Run
+`npm test -- src/performance/controlledReplay.test.ts src/performance/replayScoring.test.ts` to
+check the expected outcomes. These commands use no camera, media files or model weights.
+
+Each of the 19 synthetic trials goes through the live landmark queue, detector, calibration policy
+and session. A virtual clock delivers scripted hand landmarks and completion times. Fixed scores
+derived from hand position stand in for the neural network. Compare each trial with its unloaded
+counterpart on the identical media timeline. This measures scheduling effects only. The separate
+browser benchmark exercises vision and rendering.
+
+The [#15](https://github.com/peterbucci/signlab-platform/issues/15) baseline exposed two failures. A
+380 ms classification of the first sign discarded one outstanding landmark reply and seven new
+frames. The session missed the second sign. A 150 ms stall at onset produced a late unmatched
+prediction. The tests also exercise seeded jitter, occlusion, dropped frames, the 100 and 101 ms gap
+boundary and stalls at onset, during motion and while settling.
+
+### Score timed events
+
+`scoreReplay(session, trial, reference?)` in [replayScoring.ts](src/performance/replayScoring.ts)
+implements the [matching protocol](../../docs/PERFORMANCE.md#verify-detection-under-load). Use one
+approved development session at a time. Annotation intervals are half-open, in absolute media
+microseconds. The scorer subtracts `sourceStartUs`. Pass original frame timestamps in
+`sourceTimesUs`, relative to the start of the file before simulated losses. Never reset the origin
+to the first frame received after startup. An increasing webcam clock alone cannot prove that
+playback has not looped.
+
+The scorer rejects repeated, reversed and out-of-range timestamps. Check `coverage.complete` before
+using any result. Truncation and interior gaps leave all annotations in the denominator. Use the
+same clock for decision boundaries and optional presentation estimates. Missing times stay missing.
+Only accepted targets can match. The false activation rate uses unmatched, nonduplicate targets
+whose midpoint falls inside a known inactive or other interval. The rate is unavailable for
+incomplete playback or zero negative duration. The paired agreement fraction requires the same label
+and both boundaries within one frame of the unloaded prediction. Only publish reviewed aggregates.
+Keep session identities, recordings and traces private.
+
+### Measure a reviewed development session
+
+Run `node benchmark/annotated.mjs <development-manifest> <zero-based-session-index>` with Python
+3.10+ on the path. This first runs the [offline review checks](../../docs/EVALUATION.md). A
+development session can be evaluated before the corpus meets the coverage target. The file is read
+locally after worker setup. The benchmark supplies 640 × 480 Y4M frames once at 20 FPS through the
+same capture, tracking, classification and presentation code as live mode. The synthetic preview is
+a placeholder. Missing callbacks are skipped on the original timeline. Incomplete coverage, no
+decisions or missing presentations cannot establish release readiness. Only the aggregate pass and
+score leave the page. Never publish unreviewed reports.
+
 ## Measure camera performance
 
 Run `npm run --silent benchmark:reference -- --pairs=1 --seconds=3` for a short check with the
