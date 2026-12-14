@@ -1,0 +1,49 @@
+name: Browser demo checks
+
+on:
+  pull_request:
+    paths:
+      - "tests/**"
+      - "tools/*.py"
+      - "apps/demo/**"
+      - ".github/workflows/demo.yml"
+  push:
+    branches: [main]
+    paths:
+      - "tests/**"
+      - "tools/*.py"
+      - "apps/demo/**"
+      - ".github/workflows/demo.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  public-checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/demo
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24.20.0"
+          package-manager-cache: false
+      - name: Verify archive and synthetic session checks
+        working-directory: .
+        run: python3 -B -m unittest discover -s tests
+      - run: npm ci
+      - run: npm run format:check
+      - run: npm run lint
+      - run: npm test -- --maxWorkers=2
+      - run: npm run test:staging
+      - name: Exercise deterministic replay
+        run: node benchmark/replay.mjs > /dev/null
+      - name: Typecheck and verify the model-free build
+        run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:browser
