@@ -142,3 +142,5 @@ sampled every five seconds. Thermal state and actual acceleration were unavailab
 Repeat with a fixed-rate source on the same hardware under controlled idle and sustained
 load, then with approved signing sessions. Keep the live frame rate, resolution and
 thresholds fixed. There were no finalized events or sign latency samples here.
+
+See the [private session checks](EVALUATION.md) for consent, coverage, label validation and outstanding data needs.
