@@ -46,10 +46,11 @@ function Guide() {
             <h2>Compare accuracy</h2>
             <p>
               Open <Link to="/accuracy">Accuracy</Link> to try 50 guided signs and 10 no-sign
-              checks. Leave <strong>Advance automatically</strong> checked for a continuous test.
-              Uncheck it to pause and review each attempt. Start the camera, then choose{" "}
-              <strong>Begin test</strong>. Use <strong>Current sign</strong> to see the first
-              prediction each model scored for this prompt.
+              checks. Start the camera, then choose <strong>Begin test</strong>. Uncheck{" "}
+              <strong>Advance automatically</strong> to pause after the current prompt. When paused,
+              choose <strong>Continue</strong> for one more prompt or check the box to resume
+              automatic pacing. Use <strong>Current sign</strong> to see the first prediction each
+              model scored for this prompt.
             </p>
           </li>
         )}

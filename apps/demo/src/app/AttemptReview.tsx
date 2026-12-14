@@ -334,7 +334,9 @@ function download(attempts: readonly ReviewAttempt[], selected?: number) {
   const link = document.createElement("a");
   link.href = url;
   link.download =
-    selected === undefined ? "signlab-diagnostics.json" : `signlab-attempt-${selected + 1}.json`;
+    selected === undefined
+      ? "signlab-diagnostics.json"
+      : `signlab-attempt-${attempts[selected]!.number}.json`;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
@@ -362,7 +364,7 @@ export function AttemptReview({
       {attempt ? (
         <>
           <p className="tip">
-            {discard && "Download diagnostics for all completed attempts or save just one below. "}
+            {discard && "Download diagnostics for all recorded attempts or save just one below. "}
             The private JSON includes hand coordinates and predictions. The app saves no video and
             uploads nothing.
           </p>
@@ -372,7 +374,7 @@ export function AttemptReview({
               <select value={selected} onChange={(e) => setSelected(Number(e.target.value))}>
                 {attempts.map((item, i) => (
                   <option key={i} value={i}>
-                    {i + 1} · {attemptLabel(item)}
+                    {item.number} · {attemptLabel(item)}
                   </option>
                 ))}
               </select>

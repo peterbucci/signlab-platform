@@ -657,6 +657,12 @@ dd {
 .accuracy .comparison {
   margin: 20px 0 0;
 }
+.live-pacing {
+  width: fit-content;
+  margin-bottom: 14px;
+  font-size: 14px;
+  cursor: pointer;
+}
 .pause-controls p {
   color: var(--muted);
   margin-bottom: 16px;

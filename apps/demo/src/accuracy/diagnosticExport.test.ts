@@ -33,6 +33,7 @@ const clip: ReviewClip = {
 };
 const frames = Array.from({ length: 14 }, (_, i) => frame(11 + i, i !== 1 && i <= 10));
 const sign: ReviewAttempt = {
+  number: 7,
   cue: "hello",
   first: 8,
   last: 21,
@@ -57,7 +58,7 @@ describe("private diagnostic download", () => {
     expect(data.models.map((m) => m.modelId)).toEqual(models);
     expect(data.attempts).toHaveLength(1);
     expect(data.attempts[0]).toMatchObject({
-      number: 2,
+      number: 7,
       cue: "hello",
       first: 8,
       last: 21,

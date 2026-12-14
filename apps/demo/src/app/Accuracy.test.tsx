@@ -3,7 +3,7 @@ import axe from "axe-core";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { actionMs, finishMs, prepareMs } from "../accuracy/guidedTest";
+import { actionMs, finishMs, GuidedTest, prepareMs } from "../accuracy/guidedTest";
 import { DiagnosticCapture } from "../accuracy/diagnosticCapture";
 import { App } from "./App";
 
@@ -116,6 +116,62 @@ describe("guided accuracy screen", () => {
     fireEvent.click(screen.getByRole("button", { name: "End test" }));
     expect(screen.getByText(/2 of 50 signs/)).toBeVisible();
     expect(screen.getByRole("button", { name: "Download diagnostics" })).toBeVisible();
+    expect(screen.getByRole("combobox", { name: "Attempt" }).children).toHaveLength(2);
+  });
+
+  it("changes pace without restarting preparation, scoring or settling timers", () => {
+    vi.useFakeTimers();
+    demo.camera.status = "active";
+    demo.snapshot.diagnostics.processedFrames = 1;
+    const open = vi.spyOn(GuidedTest.prototype, "open");
+    const begin = vi.spyOn(DiagnosticCapture.prototype, "begin");
+    render(screenUnderTest());
+    const advance = (ms: number) =>
+      act(() => {
+        vi.advanceTimersByTime(ms);
+      });
+    fireEvent.click(screen.getByRole("button", { name: "Begin test" }));
+    const toggle = screen.getByRole("checkbox", { name: "Advance automatically" });
+    advance(prepareMs - 100);
+    fireEvent.click(toggle);
+    advance(100);
+    expect(screen.getByTestId("cue")).toHaveTextContent("Sign now");
+    advance(actionMs - 100);
+    fireEvent.click(toggle);
+    fireEvent.click(toggle);
+    advance(100);
+    expect(open).toHaveBeenCalledOnce();
+    expect(screen.getByRole("progressbar")).toHaveAttribute("value", "1");
+    advance(finishMs - 100);
+    fireEvent.click(toggle);
+    advance(100);
+    expect(screen.getByTestId("cue")).toHaveTextContent("Get ready");
+    expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
+    advance(prepareMs);
+    fireEvent.click(toggle);
+    advance(actionMs);
+    advance(finishMs);
+    expect(screen.getByRole("button", { name: "Continue" })).toBeVisible();
+    expect(begin).not.toHaveBeenCalled();
+    expect(screen.queryByRole("region", { name: "Attempt review" })).toBeNull();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Review remaining prompts" }));
+    fireEvent.click(toggle);
+    expect(begin).toHaveBeenCalledOnce();
+    expect(screen.getByTestId("cue")).toHaveTextContent("Get ready");
+    advance(prepareMs);
+    advance(actionMs);
+    advance(prepareMs);
+    fireEvent.click(toggle);
+    advance(actionMs);
+    advance(finishMs);
+    expect(open).toHaveBeenCalledTimes(4);
+    const select = screen.getByRole("combobox", { name: "Attempt" });
+    expect(select.children).toHaveLength(2);
+    expect(select).toHaveDisplayValue(/^4 /);
+    fireEvent.click(screen.getByRole("button", { name: "Previous attempt" }));
+    expect(select).toHaveDisplayValue(/^3 /);
+    fireEvent.click(screen.getByRole("button", { name: "End test" }));
+    expect(screen.getByText(/4 of 50 signs/)).toBeVisible();
     expect(screen.getByRole("combobox", { name: "Attempt" }).children).toHaveLength(2);
   });
 

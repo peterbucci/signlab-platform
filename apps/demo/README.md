@@ -81,15 +81,23 @@ npm run demo -- --comparison-root="<export-directory>" --task-root="<task-direct
 ## Guided accuracy test
 
 With the local models installed, choose **Accuracy** and **Start camera**. Frame one signing hand in
-the mirrored preview. Pick a pace before **Begin test** and keep the tab visible. Every installed
-desktop classifier sees the same detected clip, regardless of the selection in Demo.
+the mirrored preview. Choose **Begin test** and keep the tab visible. Every installed desktop
+classifier sees the same detected clip, regardless of the selection in Demo.
 
 - Leave **Advance automatically** checked for a hands-free test of about six minutes. Landmark
   review is off by default. Check **Review gestures after the test** to inspect attempts afterward.
-- Uncheck **Advance automatically** for manual review. This enables in-memory hand coordinates. Each
-  prompt gets one second to settle, then recognition pauses with the camera preview still on.
-  Inspect any completed attempt. **Continue** always starts preparation for the next unseen prompt.
-  Choose **View results** after the last check. Review time is excluded from processed FPS.
+- Uncheck **Advance automatically** before starting to pause and review every prompt. This enables
+  in-memory hand coordinates. Each prompt gets one second to settle, then recognition pauses with
+  the camera preview still on. Review time is excluded from processed FPS.
+
+During the test, use **Advance automatically** below the progress bar to change pace. Unchecking it
+pauses after the current prompt without restarting the timer or changing scores. While paused,
+**Continue** advances one prompt. Checking the box starts the next prompt immediately and keeps the
+test moving. Choose **View results** after the last manual check.
+
+Switching pace during the test preserves your review setting. If you started with scores only,
+select **Review remaining prompts** at a pause to keep hand coordinates from the next prompt onward.
+Earlier scores still count. Review and downloads use the original prompt numbers.
 
 Each of ten rounds shuffles Hello, No, Please, Thank you and Yes. Wait through two seconds of
 preparation, then sign once when **Sign now** appears. Return to rest within four seconds. Each
@@ -140,7 +148,7 @@ diagnostics** clears the review while leaving your scorecard available. **New te
 Accuracy or leaving the page also clears diagnostics. No camera images are retained.
 
 **Download attempt** saves just the selected prompt and its surrounding context. After the test,
-**Download diagnostics** saves all completed attempts. Both write private local JSON files in
+**Download diagnostics** saves all recorded attempts. Both write private local JSON files in
 `signlab-guided-diagnostics/1` format. They include the cue, source times and gaps in microseconds,
 tracking interruptions, motion, thresholds, automatic boundaries, scores and first-guess outcomes.
 Each tracked frame contains 21 unmirrored XYZ triples in landmark order. A missing hand has

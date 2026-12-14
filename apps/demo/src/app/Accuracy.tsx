@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useMemo, useState } from "react";
+import { useCallback, useEffectEvent, useLayoutEffect, useMemo, useState } from "react";
 
 import { DiagnosticCapture } from "../accuracy/diagnosticCapture";
 import {
@@ -58,8 +58,7 @@ function TestSession({
 }) {
   const test = useMemo(() => new GuidedTest(installedModels), []);
   const [automatic, setAutomatic] = useState(true);
-  const [reviewAfter, setReviewAfter] = useState(false);
-  const diagnostics = !automatic || reviewAfter;
+  const [reviewEnabled, setReviewEnabled] = useState(false);
   const [plan, setPlan] = useState<Cue[]>([]);
   const [first, setFirst] = useState<FirstPredictions>();
   const [{ index, phase }, setPosition] = useState<Position>({ index: 0, phase: "preparing" });
@@ -71,7 +70,11 @@ function TestSession({
   const { camera, snapshot, stop } = demo;
   const cue = plan[index];
   const running = cue !== undefined;
+  const diagnostics = reviewEnabled || (!running && !automatic);
+  const setupHint = automatic ? "About 6 minutes" : "Self-paced review";
+  const reviewStatus = diagnostics ? "Gesture review on" : "Scores only";
   const paused = phase === "paused";
+  const reviewing = paused && capture.attempts.length > 0;
   const completed = index + Number(paused || phase === "settling");
   const last = index + 1 === plan.length;
   const active = camera.status === "active";
@@ -87,13 +90,28 @@ function TestSession({
     if (result) test.commit(result);
   }, [test, result]);
 
-  // On a phone the setup and review controls can be a full screen below
-  // the preview. Bring it back into view before the next timed prompt.
-  useLayoutEffect(() => {
-    if (!running || phase !== "preparing" || (automatic && index > 0)) return;
-    const video = videoRef?.current;
-    if (video && video.getBoundingClientRect().top < 0) video.scrollIntoView({ block: "start" });
-  }, [automatic, index, phase, running, videoRef]);
+  // Read the latest pacing choice at the deadline. Changing it mid-gesture
+  // must not reschedule a timer or reopen the current scoring window.
+  const onDeadline = useEffectEvent(() => {
+    if (phase === "preparing") {
+      setPosition({ index, phase: "active" });
+      return;
+    }
+    if (phase === "active") {
+      test.close();
+      setPosition(
+        automatic && !last
+          ? { index: index + 1, phase: "preparing" }
+          : { index, phase: "settling" },
+      );
+      return;
+    }
+    if (!automatic) {
+      test.pause();
+      setPosition({ index, phase: "paused" });
+    } else if (last) finish();
+    else setPosition({ index: index + 1, phase: "preparing" });
+  });
 
   // Open the scoring interval when its instruction reaches the DOM. If the camera stops,
   // discard the interrupted window rather than marking an unseen prompt as a miss.
@@ -104,28 +122,19 @@ function TestSession({
       return () => clearTimeout(id);
     }
     if (phase === "paused") return;
+    if (phase === "preparing" && (index === 0 || test.paused)) {
+      // The setup and review controls can be a screen below the preview on phones.
+      const video = videoRef?.current;
+      if (video && video.getBoundingClientRect().top < 0) video.scrollIntoView({ block: "start" });
+      if (test.paused) test.resume(diagnostics ? capture : undefined);
+    }
     if (phase === "active") test.open(cue);
     const delay = phase === "preparing" ? prepareMs : phase === "active" ? actionMs : finishMs;
-    const id = setTimeout(() => {
-      if (phase === "preparing") setPosition({ index, phase: "active" });
-      else if (phase === "active") {
-        test.close();
-        setPosition(
-          automatic && !last
-            ? { index: index + 1, phase: "preparing" }
-            : { index, phase: "settling" },
-        );
-      } else if (automatic) finish();
-      else {
-        test.pause();
-        setPosition({ index, phase: "paused" });
-      }
-    }, delay);
+    const id = setTimeout(() => onDeadline(), delay);
     return () => clearTimeout(id);
-  }, [test, cue, index, phase, active, automatic, last, finish]);
+  }, [test, cue, index, phase, active, finish, diagnostics, capture, videoRef]);
 
   function advance() {
-    test.resume();
     setPosition({ index: index + 1, phase: "preparing" });
   }
 
@@ -135,7 +144,7 @@ function TestSession({
         <div>
           <h1>Accuracy test</h1>
           <p className="intro">
-            50 signs · 10 no-sign checks · {automatic ? "About 6 minutes" : "Self-paced review"}
+            50 signs · 10 no-sign checks · {running ? reviewStatus : setupHint}
           </p>
         </div>
         <span className="mode ready">
@@ -143,7 +152,7 @@ function TestSession({
           Local only
         </span>
       </div>
-      <div className={paused ? "workspace paused" : "workspace"}>
+      <div className={reviewing ? "workspace paused" : "workspace"}>
         <section aria-label="Camera" className="camera">
           <div className="view">
             <video
@@ -226,11 +235,47 @@ function TestSession({
                 <span className="phase">{completed - Math.floor(completed / 6)} / 50 signs</span>
               </div>
               <progress aria-label="Test progress" value={completed} max={plan.length} />
+              {!(paused && last) && (
+                <label className="compare-toggle live-pacing">
+                  <input
+                    type="checkbox"
+                    checked={automatic}
+                    aria-description={
+                      paused
+                        ? "Start the next prompt now and continue automatically."
+                        : "Uncheck to pause after this prompt."
+                    }
+                    onChange={(event) => {
+                      const checked = event.currentTarget.checked;
+                      setAutomatic(checked);
+                      if (paused && checked) advance();
+                    }}
+                  />
+                  Advance automatically
+                </label>
+              )}
               {paused ? (
                 <div className="pause-controls">
                   <p role="status">
                     <strong>{instruction(cue)[0]}</strong> · Recognition paused
                   </p>
+                  {!reviewing && !last && (
+                    <div className="diagnostic-opt-in">
+                      <label className="compare-toggle">
+                        <input
+                          type="checkbox"
+                          aria-describedby="remaining-help"
+                          checked={reviewEnabled}
+                          onChange={(event) => setReviewEnabled(event.currentTarget.checked)}
+                        />
+                        Review remaining prompts
+                      </label>
+                      <p id="remaining-help">
+                        Keep hand coordinates in this tab starting with the next prompt. Earlier
+                        prompts have scores only.
+                      </p>
+                    </div>
+                  )}
                   <div className="row">
                     <button className="primary" onClick={last ? finish : advance}>
                       {last ? "View results" : "Continue"}
@@ -270,7 +315,7 @@ function TestSession({
                 </label>
                 <p id="pacing-help">
                   {automatic
-                    ? "Uncheck to pause after each prompt and keep hand coordinates for review."
+                    ? "Uncheck to pause and keep hand coordinates for review. You can change pace during the test."
                     : "Review any completed attempt, then choose Continue for the next prompt."}
                 </p>
                 <label className="compare-toggle">
@@ -279,7 +324,7 @@ function TestSession({
                     aria-describedby="diagnostics-help"
                     checked={diagnostics}
                     disabled={!automatic}
-                    onChange={(event) => setReviewAfter(event.currentTarget.checked)}
+                    onChange={(event) => setReviewEnabled(event.currentTarget.checked)}
                   />
                   Review gestures after the test
                 </label>
@@ -292,6 +337,7 @@ function TestSession({
                 className="primary"
                 disabled={!ready}
                 onClick={() => {
+                  setReviewEnabled(diagnostics);
                   test.begin(diagnostics ? capture : undefined, setFirst);
                   setPlan(planTest());
                 }}
@@ -310,7 +356,7 @@ function TestSession({
             first={first?.index === index ? first.labels : {}}
           />
         </aside>
-        {paused && <AttemptReview attempts={capture.attempts} />}
+        {reviewing && <AttemptReview attempts={capture.attempts} />}
       </div>
     </main>
   );

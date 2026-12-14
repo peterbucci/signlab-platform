@@ -18,6 +18,7 @@ const frame: ReviewFrame = {
 };
 
 const attempt: ReviewAttempt = {
+  number: 1,
   cue: "hello",
   first: 9,
   last: 21,
@@ -57,7 +58,7 @@ const attempt: ReviewAttempt = {
 
 describe("attempt review", () => {
   it("starts paused review at the latest attempt and offers only a single download", () => {
-    const latest = { ...attempt, cue: "yes" as const, clips: [], frames: [] };
+    const latest = { ...attempt, number: 2, cue: "yes" as const, clips: [], frames: [] };
     render(<AttemptReview attempts={[attempt, latest]} />);
     const select = screen.getByRole("combobox", { name: "Attempt" });
     const previous = screen.getByRole("button", { name: "Previous attempt" });

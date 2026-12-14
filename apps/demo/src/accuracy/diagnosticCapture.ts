@@ -31,6 +31,7 @@ interface Sample extends ReviewFrame {
   markers: string[];
 }
 interface Window {
+  number: number;
   cue: Cue;
   first: number;
   last: number;
@@ -105,9 +106,9 @@ export class DiagnosticCapture implements DesktopObserver {
     this.startSeq = first;
   }
 
-  open(cue: Cue, first: number) {
+  open(cue: Cue, first: number, number: number) {
     if (this.review.length + this.windows.length >= maxAttempts) return;
-    this.current = { cue, first, last: Infinity, truncated: this.clipped };
+    this.current = { number, cue, first, last: Infinity, truncated: this.clipped };
     this.phaseFrames = 0;
     this.clipped = false;
   }

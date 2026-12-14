@@ -137,7 +137,7 @@ export class GuidedTest implements TimingSink {
   open(cue: Cue) {
     if (this.paused || !this.running) return;
     this.opened = this.now();
-    this.capture?.open(cue, this.lastSeq + 1);
+    this.capture?.open(cue, this.lastSeq + 1, this.trials.length + 1);
     this.current = {
       index: this.trials.length,
       cue,
@@ -174,10 +174,13 @@ export class GuidedTest implements TimingSink {
     this.capture?.checkpoint();
   }
 
-  resume() {
+  resume(capture?: DiagnosticCapture) {
     if (!this.running || !this.paused) return;
     this.startSeq = this.resumeSeq;
-    this.capture?.resume(this.startSeq);
+    if (!this.capture && capture) {
+      this.capture = capture;
+      capture.begin(this.startSeq);
+    } else this.capture?.resume(this.startSeq);
     this.started = this.now();
     this.paused = false;
   }

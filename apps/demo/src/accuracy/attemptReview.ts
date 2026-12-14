@@ -34,6 +34,8 @@ export interface ReviewClip {
 }
 
 export interface ReviewAttempt {
+  // The original prompt number can differ from its position in a late opt-in review.
+  readonly number: number;
   readonly cue: Cue;
   readonly first: number;
   readonly last: number;

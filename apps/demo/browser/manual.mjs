@@ -78,14 +78,17 @@ export async function manualPrompts({ page, ids, step }, review) {
   const latest = page.getByRole("tab", { name: "Last prediction" });
   const rows = page.getByRole("tabpanel", { name: "Current sign" }).locator(".comparison > div");
   const signNow = page.getByTestId("cue").filter({ hasText: "Sign now" });
+  const advance = page.getByRole("checkbox", { name: "Advance automatically" });
   const next = button(page, "Continue");
   const selector = review.getByRole("combobox", { name: "Attempt", exact: true });
 
-  step("first prediction and later motion in one manual prompt");
+  step("switch to automatic pacing during the first sign");
+  check(!(await advance.isChecked()), "demo.manual.initialPacing");
   check((await latest.getAttribute("aria-selected")) === "true", "demo.manual.defaultTab");
   await current.click();
   await signNow.waitFor();
   const first = await page.getByTestId("prompt").innerText();
+  await advance.check();
   // Mirror the second sweep so the latest response can differ from the scored one.
   const mirrored = structuredClone(sweep);
   for (const [hand] of mirrored) {
@@ -97,8 +100,16 @@ export async function manualPrompts({ page, ids, step }, review) {
     },
     [...sweep, ...mirrored],
   );
-  await rows.first().getByText(expected[ids[0]].label, { exact: true }).waitFor();
-  step("freeze first sign while the latest prediction changes");
+  const firstLabel = rows.first().getByText(expected[ids[0]].label, { exact: true });
+  await firstLabel.waitFor();
+  step("switch back to manual pacing without replacing the first score");
+  await advance.uncheck();
+  check(
+    (await signNow.isVisible()) &&
+      (await page.getByTestId("prompt").innerText()) === first &&
+      (await firstLabel.isVisible()),
+    "demo.manual.preserved",
+  );
   await next.waitFor();
   await review.waitFor();
   for (const id of ids) {
@@ -139,10 +150,12 @@ export async function manualPrompts({ page, ids, step }, review) {
     "demo.manual.mobileOverflow",
   );
 
-  step("continue to an empty prompt without carrying a guess forward");
-  await next.click();
+  step("resume automatically from review without a separate Continue click");
+  await advance.check();
   await page.getByTestId("cue").filter({ hasText: "Get ready" }).waitFor();
-  check(!(await review.count()), "demo.manual.between");
+  check((await advance.isChecked()) && !(await review.count()), "demo.manual.between");
+  step("request a manual pause during preparation for an empty prompt");
+  await advance.uncheck();
   await signNow.waitFor();
   const second = await page.getByTestId("prompt").innerText();
   check((await rows.filter({ hasText: "Waiting" }).count()) === ids.length, "demo.manual.reset");

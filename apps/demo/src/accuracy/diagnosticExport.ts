@@ -27,12 +27,12 @@ function exportFrame(frame: ReviewFrame) {
   };
 }
 
-function exportAttempt(attempt: ReviewAttempt, number: number, models: readonly ModelId[]) {
+function exportAttempt(attempt: ReviewAttempt, models: readonly ModelId[]) {
   const { cue, first, last, frames, clips, issues, truncated } = attempt;
   const control = cue === "idle" || cue === "movement";
   const guesses = visibleGuesses(attempt);
   return {
-    number,
+    number: attempt.number,
     cue,
     first,
     last,
@@ -94,9 +94,7 @@ export function diagnosticExport(
     preprocessing,
     models: models.map((modelId) => ({ modelId, name: modelNames[modelId] })),
     attempts: attempts.flatMap((attempt, index) =>
-      selected === undefined || selected === index
-        ? [exportAttempt(attempt, index + 1, models)]
-        : [],
+      selected === undefined || selected === index ? [exportAttempt(attempt, models)] : [],
     ),
   };
 }
