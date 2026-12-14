@@ -107,6 +107,34 @@ Run `npm run test:local` for a short offline integration check. Add `-- --full-a
 all 60 windows at normal speed with the same synthetic motion for every sign. These checks verify
 scoring and camera shutdown. They cannot determine a model's live accuracy.
 
+### Review a missed or incorrect gesture
+
+On **Accuracy**, check **Review gestures after the test** before **Begin test**. This is off by
+default. Start with a few prompts and choose **End test** during the next preparation interval.
+After the camera stops, select a completed attempt, including any miss or no-sign check.
+
+- Use **Jump to event** or the slider's arrow keys to step through the movement. Shading marks
+  retained observations. A gap in the motion line means the detector had no motion comparison.
+  **Hand landmarks** shows all 21 normalized XYZ points. The drawing mirrors the preview, while the
+  table shows the coordinates the detector received.
+- Check the clip start, last retained frame and finalization separately. Losing sight of a hand can
+  end a sign without adding samples. Look for a reset, short clip, unfinished motion, or a clip that
+  began outside the prompt before interpreting a miss as a classification error.
+- Compare each model's label and score for the same clip. A reply that never reached the screen is
+  marked **unpresented**. Scores describe the model's guess and do not certify correctness.
+
+Review keeps coordinates in tab memory only, starting at **Begin test**. At 30 FPS each completed
+prompt normally includes two seconds of preparation and up to one second of settling, extended when
+a scored clip finishes later. Capture is bounded to 60 prompts with at most 240 processed samples
+per action and 120 per preparation or final pause. The panel flags truncated windows. **Discard
+diagnostics** clears the review while leaving your scorecard available. **New test**, leaving
+Accuracy or leaving the page also clears diagnostics. No camera images are retained and the JSON
+download still contains aggregates only.
+
+Run `npm run test:local -- --diagnostics` for the paired 30 FPS check or
+`npm run test:local -- --full-accuracy --diagnostics` for a full offline review session. Both use
+generated input and require the local assets described above.
+
 ## Recognition under load
 
 Tracking continues while a sign is being classified. The landmark worker accepts one active frame

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 
 import { gestures, type AccuracyReport } from "../accuracy/guidedTest";
@@ -18,9 +19,11 @@ function download(report: AccuracyReport) {
 export function AccuracySummary({
   report,
   restart,
+  children,
 }: {
   report: AccuracyReport;
   restart: () => void;
+  children?: ReactNode;
 }) {
   const { attempts, models, frames, finalizationToPresentationMs: delay } = report;
   return (
@@ -93,6 +96,7 @@ export function AccuracySummary({
           {delay.count} samples). It excludes the time spent waiting for movement to stop.
         </p>
       </section>
+      {children}
       <section className="panel">
         <h2>Correct by sign</h2>
         <div className="table-scroll" tabIndex={0} role="region" aria-label="Sign breakdown">

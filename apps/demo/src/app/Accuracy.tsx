@@ -1,5 +1,6 @@
-import { useCallback, useLayoutEffect, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useState } from "react";
 
+import { DiagnosticCapture } from "../accuracy/diagnosticCapture";
 import {
   actionMs,
   finishMs,
@@ -12,6 +13,7 @@ import {
 import type { CandidateInferenceResult } from "../inference/candidateInferenceProtocol";
 import { installedModels, modelNames } from "../modelBundle/comparisonModels";
 import { AccuracySummary } from "./AccuracySummary";
+import { AttemptReview } from "./AttemptReview";
 import { HandMark, Icon } from "./Icons";
 import { prompts } from "./prompts";
 import { useLiveDemo } from "./useLiveDemo";
@@ -66,11 +68,22 @@ function ModelPredictions({ result }: { result?: CandidateInferenceResult | null
   );
 }
 
-function TestSession({ onFinish }: { onFinish: (report: AccuracyReport) => void }) {
-  const [test] = useState(() => new GuidedTest(installedModels));
+function TestSession({
+  capture,
+  onFinish,
+}: {
+  capture: DiagnosticCapture;
+  onFinish: (report: AccuracyReport) => void;
+}) {
+  const test = useMemo(() => new GuidedTest(installedModels), []);
+  const [diagnostics, setDiagnostics] = useState(false);
   const [plan, setPlan] = useState<Cue[]>([]);
   const [step, setStep] = useState(0);
-  const { videoRef, ...demo } = useLiveDemo({ compareInitially: true, timing: test });
+  const { videoRef, ...demo } = useLiveDemo({
+    compareInitially: true,
+    timing: test,
+    observer: test.observer,
+  });
   const { camera, snapshot, stop } = demo;
   const running = plan.length > 0;
   const index = Math.floor(step / 2);
@@ -81,9 +94,8 @@ function TestSession({ onFinish }: { onFinish: (report: AccuracyReport) => void 
   const ready = active && !!snapshot?.diagnostics?.processedFrames;
   const result = snapshot?.stableResult;
   const finish = useCallback(() => {
-    const report = test.finish();
     stop();
-    onFinish(report);
+    onFinish(test.finish());
   }, [test, stop, onFinish]);
 
   useLayoutEffect(() => {
@@ -186,7 +198,9 @@ function TestSession({ onFinish }: { onFinish: (report: AccuracyReport) => void 
           <div className="under">
             <span>
               <Icon name="lock" />
-              No video or landmarks are saved.
+              {diagnostics
+                ? "Hand coordinates stay in memory for review. No video is saved."
+                : "No video or landmarks are saved."}
             </span>
           </div>
         </section>
@@ -212,11 +226,26 @@ function TestSession({ onFinish }: { onFinish: (report: AccuracyReport) => void 
                 </li>
                 <li>Follow the no-sign prompt after each round to check for false activations.</li>
               </ol>
+              <div className="diagnostic-opt-in">
+                <label className="compare-toggle">
+                  <input
+                    type="checkbox"
+                    aria-describedby="diagnostics-help"
+                    checked={diagnostics}
+                    onChange={(event) => setDiagnostics(event.currentTarget.checked)}
+                  />
+                  Review gestures after the test
+                </label>
+                <p id="diagnostics-help">
+                  Keep hand coordinates in this tab until you discard them, start a new test or
+                  leave. They stay out of the download.
+                </p>
+              </div>
               <button
                 className="primary"
                 disabled={!ready}
                 onClick={() => {
-                  test.begin();
+                  test.begin(diagnostics ? capture : undefined);
                   setPlan(planTest());
                 }}
               >
@@ -235,10 +264,38 @@ function TestSession({ onFinish }: { onFinish: (report: AccuracyReport) => void 
 }
 
 export function Accuracy() {
+  const capture = useMemo(() => new DiagnosticCapture(installedModels), []);
   const [report, setReport] = useState<AccuracyReport | null>(null);
+  const [reviewing, setReviewing] = useState(false);
+  const finish = useCallback(
+    (result: AccuracyReport) => {
+      setReviewing(capture.attempts.length > 0);
+      setReport(result);
+    },
+    [capture],
+  );
+  const discard = useCallback(() => {
+    capture.clear();
+    setReviewing(false);
+  }, [capture]);
+  useLayoutEffect(() => {
+    window.addEventListener("pagehide", discard);
+    return () => {
+      window.removeEventListener("pagehide", discard);
+      capture.clear();
+    };
+  }, [capture, discard]);
   return report ? (
-    <AccuracySummary report={report} restart={() => setReport(null)} />
+    <AccuracySummary
+      report={report}
+      restart={() => {
+        discard();
+        setReport(null);
+      }}
+    >
+      {reviewing && <AttemptReview attempts={capture.attempts} discard={discard} />}
+    </AccuracySummary>
   ) : (
-    <TestSession onFinish={setReport} />
+    <TestSession onFinish={finish} capture={capture} />
   );
 }

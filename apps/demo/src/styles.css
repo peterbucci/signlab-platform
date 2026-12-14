@@ -657,6 +657,22 @@ dd {
 .accuracy .comparison {
   margin: 20px 0 0;
 }
+.diagnostic-opt-in {
+  border-top: 1px solid var(--line);
+  margin-bottom: 16px;
+}
+.diagnostic-opt-in .compare-toggle {
+  margin: 14px 0 6px;
+  cursor: pointer;
+}
+.diagnostic-opt-in input {
+  flex: none;
+}
+.diagnostic-opt-in p {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.45;
+}
 .accuracy ol {
   padding-left: 20px;
   color: #414b65;

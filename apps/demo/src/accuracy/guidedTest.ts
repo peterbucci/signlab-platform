@@ -3,6 +3,7 @@ import type { CandidateInferenceResult } from "../inference/candidateInferencePr
 import type { ModelId } from "../modelBundle/comparisonModels";
 import { distribution } from "../performance/measurements";
 import type { TimingEvent, TimingSink } from "../performance/timing";
+import type { DiagnosticCapture } from "./diagnosticCapture";
 
 export type Gesture = Exclude<CandidateLabel, "other">;
 export const gestures = ["hello", "no", "please", "thank_you", "yes"] as const;
@@ -104,20 +105,27 @@ export class GuidedTest implements TimingSink {
   private sourceKnown = true;
   private startSeq = 0;
   private started = 0;
+  private capture?: DiagnosticCapture;
+
+  // Resolve at the time a frame arrives. Opting in after camera setup must not restart workers.
+  readonly observer = () => this.capture;
 
   constructor(
     private readonly models: readonly ModelId[],
     private readonly now = () => performance.now(),
   ) {}
 
-  begin() {
+  begin(capture?: DiagnosticCapture) {
     this.running = true;
     this.startSeq = this.lastSeq + 1;
     this.started = this.now();
+    this.capture = capture;
+    capture?.begin(this.startSeq);
   }
 
   open(cue: Cue) {
     this.opened = this.now();
+    this.capture?.open(cue, this.lastSeq + 1);
     this.current = {
       cue,
       first: this.lastSeq + 1,
@@ -133,12 +141,14 @@ export class GuidedTest implements TimingSink {
     this.current.last = this.lastSeq;
     this.current.durationMs = Math.round(this.now() - this.opened);
     this.trials.push(this.current);
+    this.capture?.close(this.current.last);
     this.current = undefined;
   }
 
   record(event: TimingEvent) {
     if (event.kind === "callback") this.lastSeq = event.seq;
     if (!this.running || ("seq" in event && event.seq < this.startSeq)) return;
+    this.capture?.record(event);
     switch (event.kind) {
       case "callback":
         this.callbacks++;
@@ -211,6 +221,8 @@ export class GuidedTest implements TimingSink {
     this.current = undefined;
     this.requests.clear();
     const durationMs = Math.round(this.now() - this.started);
+    this.capture?.finish();
+    this.capture = undefined;
     const controls = this.trials.filter((t) => t.cue === "idle" || t.cue === "movement");
     const controlMs = (cue: Cue) =>
       controls.filter((t) => t.cue === cue).reduce((total, t) => total + t.durationMs, 0);

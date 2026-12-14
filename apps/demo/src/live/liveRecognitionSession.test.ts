@@ -11,6 +11,7 @@ import {
   type CandidateInferenceResult,
 } from "../inference/candidateInferenceProtocol";
 import { preprocessCandidate } from "../inference/candidatePreprocessing";
+import type { DesktopTrace } from "../inference/desktopEvents";
 import type { LandmarkClientEvent } from "../landmarks/LandmarkWorkerClient";
 import {
   LANDMARK_WORKER_PROTOCOL_VERSION,
@@ -24,6 +25,7 @@ import type { VerifiedModelBundle } from "../modelBundle/modelBundleSession";
 import type { TimingEvent, TimingSink } from "../performance/timing";
 import {
   LiveRecognitionSession,
+  type DesktopObserver,
   type LiveInferenceClient,
   type LiveLandmarkClient,
   type LiveRecognitionSnapshot,
@@ -106,7 +108,7 @@ const result = (requestId: number): CandidateInferenceResult => ({
   timings: { preprocessingMs: 1, inferenceMs: 2, decisionMs: 1, totalMs: 4 },
 });
 
-function harness(timing?: TimingSink, desktop = false) {
+function harness(timing?: TimingSink, desktop = false, observer?: DesktopObserver) {
   let emitLandmark: (event: LandmarkClientEvent) => void = () => undefined;
   let emitInference: (event: CandidateInferenceClientEvent) => void = () => undefined;
   let frameId = 0;
@@ -149,6 +151,7 @@ function harness(timing?: TimingSink, desktop = false) {
         }
       : bundle,
     timing,
+    observer,
     taskBuffers: {
       handModelBuffer: new ArrayBuffer(1),
       poseModelBuffer: new ArrayBuffer(desktop ? 0 : 1),
@@ -210,6 +213,76 @@ function emitNextSign(
 }
 
 describe("LiveRecognitionSession", () => {
+  it("preserves both close signs and separates classifier replies from visible results", async () => {
+    const frames: number[] = [];
+    const traces: DesktopTrace[] = [];
+    const replies: CandidateInferenceResult[] = [];
+    const observer: DesktopObserver = {
+      frame(sample, trace) {
+        frames.push(sample.frameId);
+        traces.push(trace);
+      },
+      result: (reply) => replies.push(reply),
+    };
+    async function run(review?: DesktopObserver) {
+      const events: TimingEvent[] = [];
+      const runtime = harness({ record: (e) => events.push(e), draining: false }, true, review);
+      await runtime.session.initialize();
+      const send = (i: number, x: number) => runtime.emitLandmark(frame(i, i * 33_333, x));
+      for (let i = 0; i <= 12; i++) send(i, Math.min(i, 6) * 0.02);
+      runtime.emitInference(result(0));
+      // Five skipped cooldown frames. The next sign starts moving immediately.
+      for (let i = 13; i <= 17; i++) send(i, 0);
+      for (let i = 18; i <= 29; i++) send(i, Math.min(i - 17, 6) * 0.02);
+      // Delay the second reply beyond the live deadline.
+      for (let i = 30; i <= 43; i++) send(i, 0.12);
+      runtime.emitInference(result(1));
+      await runtime.session.close();
+      send(44, 0);
+      runtime.emitInference(result(1));
+      return { events, snapshots: runtime.snapshots, inputs: runtime.classifyCalls };
+    }
+    const baseline = await run();
+    const reviewed = await run(observer);
+    expect(reviewed).toEqual(baseline);
+    expect(frames).toEqual(Array.from({ length: 44 }, (_, i) => i));
+    expect(traces.flatMap((trace, i) => (trace.finalized ? [i] : []))).toEqual([12, 29]);
+    expect(reviewed.events).toContainEqual({
+      kind: "finalized",
+      startSeq: 20,
+      seq: 29,
+      endSeq: 29,
+    });
+    expect(replies).toEqual([result(0), result(1)]);
+    expect(reviewed.events).toContainEqual({ kind: "unpresented", requestId: 1 });
+    expect(reviewed.snapshots.at(-1)?.stableResult).toBeNull();
+    expect(JSON.stringify([reviewed.events, reviewed.snapshots])).not.toContain("imageLandmarks");
+  });
+
+  it("reports a source gap only above 100 ms and distinguishes an extraction failure", async () => {
+    const traces: DesktopTrace[] = [];
+    const runtime = harness(undefined, true, {
+      frame: (_, trace) => traces.push(trace),
+      result: vi.fn(),
+    });
+    await runtime.session.initialize();
+    for (let i = 0; i <= 3; i++) runtime.emitLandmark(frame(i, i * 33_333, i * 0.02));
+    runtime.emitLandmark(frame(4, 199_999, 0.08));
+    runtime.emitLandmark(frame(5, 300_000, 0.1));
+    runtime.emitLandmark(frame(6, 333_333, null, false));
+    expect(traces).toHaveLength(7);
+    expect(traces[4]).toMatchObject({ state: "recording", retained: true });
+    expect(traces[5]).toMatchObject({
+      state: "inactive",
+      retained: false,
+      reason: "gap",
+      motion: null,
+    });
+    expect(traces[6]).toMatchObject({ state: "inactive", reason: "invalid", motion: null });
+    expect(runtime.classifyCalls).toHaveLength(0);
+    await runtime.session.close();
+  });
+
   it("sends the desktop classifier only the third moving frame onward, including the quiet tail", async () => {
     const trace: TimingEvent[] = [];
     const runtime = harness({ record: (event) => trace.push(event), draining: false }, true);

@@ -24,7 +24,11 @@ import {
 import type { LandmarkModelAssetBuffers } from "../landmarks/landmarkModelAssets";
 import type { LandmarkFrameMessage } from "../landmarks/protocol";
 import { candidateQuality } from "../landmarks/quality";
-import { DesktopEventDetector, type DesktopEvent } from "../inference/desktopEvents";
+import {
+  DesktopEventDetector,
+  type DesktopEvent,
+  type DesktopFrameObserver,
+} from "../inference/desktopEvents";
 import type { InferenceBundle } from "../modelBundle/comparisonModels";
 import type { TimingSink } from "../performance/timing";
 
@@ -53,11 +57,18 @@ export type LiveInferenceClient = Pick<
   CandidateInferenceWorkerClient,
   "initialize" | "classify" | "close"
 >;
+// Only local, explicitly enabled review can see the underlying samples and scores.
+// Keep them out of generic timing events and render snapshots.
+export interface DesktopObserver extends DesktopFrameObserver {
+  result(result: CandidateInferenceResult): void;
+}
+
 export interface LiveRecognitionSessionOptions {
   readonly bundle: InferenceBundle;
   readonly taskBuffers: LandmarkModelAssetBuffers;
   readonly onState: (snapshot: LiveRecognitionSnapshot) => void;
   readonly timing?: TimingSink;
+  readonly observer?: DesktopObserver;
   readonly nowMs?: () => number;
   readonly createLandmarkClient?: (
     onEvent: (event: LandmarkClientEvent) => void,
@@ -242,14 +253,12 @@ export class LiveRecognitionSession {
       if (detector instanceof DesktopEventDetector) {
         // Missing hands count toward the original quiet-frame rule. A failed
         // extraction or broken camera clock is a different kind of interruption.
-        if (
-          !frame.valid ||
-          (detectorIndex > 0 && deltaUs > qualityPolicy.timestamp_discontinuity_absolute_us)
-        ) {
-          detector.reset();
+        const gap =
+          detectorIndex > 0 && deltaUs > qualityPolicy.timestamp_discontinuity_absolute_us;
+        if (!frame.valid || gap) {
           this.retryUntilUs = frame.relativeTimestampUs + overload.recovery_interval_us;
         }
-        const event = detector.push(frame);
+        const event = detector.push(frame, this.options.observer, gap);
         this.observe(
           frame,
           detector.state,
@@ -439,7 +448,9 @@ export class LiveRecognitionSession {
         this.options.timing?.record({ kind: "reply", requestId: event.requestId });
         clearTimeout(request.watchdog);
         this.active = null;
-        if (this.expired(request)) {
+        const expired = this.expired(request);
+        if (this.detector instanceof DesktopEventDetector) this.options.observer?.result(event);
+        if (expired) {
           this.options.timing?.record({ kind: "unpresented", requestId: event.requestId });
           return this.retry();
         }

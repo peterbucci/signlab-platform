@@ -1,6 +1,7 @@
 import { json } from "node:stream/consumers";
 
 import { expected, sweep } from "../benchmark/synthetic.mjs";
+import { distribution } from "../src/performance/measurements.ts";
 import { check, start } from "./checks.mjs";
 
 // Always replay the same landmark motion, regardless of the requested sign. The
@@ -22,12 +23,42 @@ async function signOnce(page, ids, attempt) {
       decisions.length === ids.length &&
       ids.every((id) => {
         const decision = decisions.find((row) => row.modelId === id)?.decision;
-        return decision?.kind === "target" && decision.label === expected[id].label.toLowerCase();
+        return (
+          decision?.kind === "target" &&
+          decision.label === expected[id].label.toLowerCase() &&
+          Math.abs(decision.confidence - expected[id].score) < 1e-5
+        );
       }),
     "demo.accuracy.inference",
   );
   await cue.filter({ hasText: "Get ready" }).waitFor();
   return prompt;
+}
+
+// Check the entire download, including nested fields. Review data belongs only in memory.
+function verifyAggregate({ frames, finalizationToPresentationMs, models, ...summary }) {
+  function scalars(record, fields) {
+    const keys = fields.split(" ");
+    check(
+      Object.keys(record).length === keys.length &&
+        keys.every(
+          (key) =>
+            Object.hasOwn(record, key) && (record[key] === null || typeof record[key] !== "object"),
+        ),
+      "demo.accuracy.privateExport",
+    );
+  }
+  scalars(summary, "format complete attempts controls idleMs movementMs durationMs");
+  scalars(frames, "processed processedFps dropped pending");
+  scalars(finalizationToPresentationMs, "count median p95 max");
+  for (const { bySign, ...model } of models) {
+    scalars(model, "modelId correct wrong missed extra falseActivations idle movement");
+    check(bySign.length === 5, "demo.accuracy.signs");
+    for (const { predictions, ...sign } of bySign) {
+      scalars(sign, "gesture attempts correct wrong missed extra");
+      scalars(predictions, "hello no please thank_you yes");
+    }
+  }
 }
 
 async function verifySummary(page, ids, prompts, full) {
@@ -40,6 +71,7 @@ async function verifySummary(page, ids, prompts, full) {
     page.getByText("Download summary", { exact: true }).click(),
   ]);
   const report = await json(await download.createReadStream());
+  verifyAggregate(report);
   check(
     report.format === "signlab-guided-accuracy/1" &&
       report.complete === full &&
@@ -71,19 +103,58 @@ async function verifySummary(page, ids, prompts, full) {
       "demo.accuracy.visible",
     );
   }
+  return report;
 }
 
-export async function exerciseAccuracy({ page, traffic, step, ids, full }) {
-  step("guided test with synthetic input");
-  await page
-    .getByRole("navigation", { name: "Main" })
-    .getByRole("link", { name: "Accuracy", exact: true })
-    .click();
-  await page.waitForURL("**/#/accuracy");
-  await start(page, 1);
-  await page.getByRole("button", { name: "Begin test" }).click();
+async function verifyReview(review, ids, count) {
+  await review.waitFor();
+  const attempt = review.getByRole("combobox", { name: "Attempt", exact: true });
+  check((await attempt.getByRole("option").count()) === count, "demo.review.attempts");
+  await attempt.selectOption({ index: 0 });
+  const slider = review.getByRole("slider", { name: "Review frame" });
+  const first = Number(await slider.inputValue());
+  await slider.press("ArrowRight");
+  check(Number(await slider.inputValue()) === first + 1, "demo.review.keyboard");
+  await review.locator("summary").filter({ hasText: "Hand landmarks" }).click();
+  const table = review.getByRole("table", { name: "Hand landmarks" });
+  check((await table.locator("tbody tr").count()) === 21, "demo.review.xyz");
+  const jump = review.getByRole("combobox", { name: "Jump to event" });
+  const last = jump.getByRole("option", { name: /Last retained/ });
+  await jump.selectOption(await last.getAttribute("value"));
+  check(Number(await slider.inputValue()) === first + 9, "demo.review.clipBounds");
+  const text = await review.innerText();
+  check(
+    ids.every(
+      (id) =>
+        text.includes(expected[id].name) &&
+        text.includes((expected[id].score * 100).toFixed(1) + "%"),
+    ),
+    "demo.review.models",
+  );
+  await review.getByRole("button", { name: "Discard diagnostics" }).click();
+  await review.waitFor({ state: "detached" });
+}
+
+async function guidedPass({ page, traffic, step, ids, full, diagnostics }, enabled, previousCalls) {
+  const review = page.getByRole("region", { name: "Attempt review" });
+  const optIn = page.getByRole("checkbox", { name: "Review gestures after the test" });
+  check(!(await optIn.isChecked()) && !(await review.count()), "demo.review.optIn");
+  await start(page, previousCalls);
+  const begin = page.getByRole("button", { name: "Begin test", disabled: false });
+  await begin.waitFor({ timeout: 60000 });
   const requests = traffic.requests;
   await page.context().setOffline(true);
+  if (diagnostics)
+    check(
+      await page.evaluate(() => {
+        const { frameRate, width, height } = window.__camera.tracks.at(-1).getSettings();
+        return frameRate === 30 && width === 640 && height === 480;
+      }),
+      "demo.review.source",
+    );
+  if (enabled) await optIn.check();
+  await begin.click();
+  check(!(await review.count()), "demo.review.duringCapture");
   const prompts = [];
   for (let index = 0; index < (full ? 50 : 1); index++) {
     step("synthetic guided prompt " + (index + 1));
@@ -95,12 +166,59 @@ export async function exerciseAccuracy({ page, traffic, step, ids, full }) {
       check(prompts.filter((p) => p === sign).length === 10, "demo.accuracy.prompts");
     }
   } else await page.getByRole("button", { name: "End test" }).click();
-  await verifySummary(page, ids, prompts, full);
+  const report = await verifySummary(page, ids, prompts, full);
   await page.waitForFunction(
     () =>
       !window.__probe.active.size && window.__camera.tracks.every((t) => t.readyState === "ended"),
   );
   check(await page.evaluate(() => !window.__probe.failures), "demo.accuracy.worker");
+  if (enabled) {
+    step("offline gesture review and discard");
+    await verifyReview(review, ids, report.attempts + report.controls);
+  } else check(!(await review.count()), "demo.review.disabled");
+  await page.getByRole("button", { name: "New test" }).click();
+  check(!(await optIn.isChecked()) && !(await review.count()), "demo.review.restart");
   check(requests === traffic.requests, "demo.accuracy.network");
-  console.log("PASS guided scoring with " + prompts.length + " repeated synthetic sweep(s).");
+  await page.context().setOffline(false);
+  return report;
+}
+
+function summarize(reports) {
+  const median = (read) => distribution(reports.map(read)).median;
+  return {
+    passes: reports.length,
+    medianFps: median((r) => r.frames.processedFps),
+    dropped: reports.every((r) => r.frames.dropped !== null)
+      ? reports.reduce((total, r) => total + r.frames.dropped, 0)
+      : null,
+    processed: reports.reduce((total, r) => total + r.frames.processed, 0),
+    pending: reports.reduce((total, r) => total + r.frames.pending, 0),
+    medianFinalizationToDisplayMs: median((r) => r.finalizationToPresentationMs.median),
+  };
+}
+
+export async function exerciseAccuracy(options) {
+  const { page, step, diagnostics, full } = options;
+  step("guided test with synthetic input");
+  await page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name: "Accuracy", exact: true })
+    .click();
+  await page.waitForURL("**/#/accuracy");
+  if (!diagnostics || full) {
+    const report = await guidedPass(options, diagnostics, 1);
+    console.log("PASS guided scoring with " + report.attempts + " repeated synthetic sweep(s).");
+    return;
+  }
+
+  // Alternate pair order. Every pass checks the same sweep, predicted labels and
+  // confidence values against the pinned answers, irrespective of the random cue.
+  const off = [];
+  const on = [];
+  for (const enabled of [false, true, true, false, false, true]) {
+    step("paired 30 FPS diagnostic pass " + (off.length + on.length + 1));
+    const report = await guidedPass(options, enabled, 1 + off.length + on.length);
+    (enabled ? on : off).push(report);
+  }
+  console.log("PASS paired 30 FPS synthetic review", { off: summarize(off), on: summarize(on) });
 }

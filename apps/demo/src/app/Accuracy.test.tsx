@@ -4,6 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { actionMs, prepareMs } from "../accuracy/guidedTest";
+import { DiagnosticCapture } from "../accuracy/diagnosticCapture";
 import { App } from "./App";
 
 const demo = vi.hoisted(() => ({
@@ -29,12 +30,48 @@ function screenUnderTest() {
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.restoreAllMocks();
   vi.clearAllMocks();
   demo.camera.status = "idle";
   demo.snapshot.diagnostics.processedFrames = 0;
 });
 
 describe("guided accuracy screen", () => {
+  it.each(["Discard diagnostics", "New test", "pagehide", "unmount"])(
+    "releases opted-in review data on %s",
+    (action) => {
+      vi.useFakeTimers();
+      demo.camera.status = "active";
+      demo.snapshot.diagnostics.processedFrames = 1;
+      const finished = vi.spyOn(DiagnosticCapture.prototype, "finish");
+      const { unmount } = render(screenUnderTest());
+      const review = screen.getByRole("checkbox", { name: "Review gestures after the test" });
+      expect(review).not.toBeChecked();
+      fireEvent.click(review);
+      fireEvent.click(screen.getByRole("button", { name: "Begin test" }));
+      act(() => {
+        vi.advanceTimersByTime(prepareMs);
+      });
+      act(() => {
+        vi.advanceTimersByTime(actionMs);
+      });
+      expect(screen.queryByRole("region", { name: "Attempt review" })).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "End test" }));
+      const capture = finished.mock.instances[0];
+      if (!(capture instanceof DiagnosticCapture)) throw new Error("Missing review session");
+      expect(capture.attempts).toHaveLength(1);
+      expect(screen.getByRole("region", { name: "Attempt review" })).toBeVisible();
+      if (action === "unmount") unmount();
+      else if (action === "pagehide") fireEvent(window, new Event("pagehide"));
+      else fireEvent.click(screen.getByRole("button", { name: action }));
+      expect(capture.attempts).toHaveLength(0);
+      expect(screen.queryByRole("region", { name: "Attempt review" })).toBeNull();
+      if (action === "Discard diagnostics")
+        expect(screen.getByRole("table", { name: "Model accuracy" })).toBeVisible();
+      if (action === "New test") expect(screen.getByRole("checkbox")).not.toBeChecked();
+    },
+  );
+
   it("requires camera readiness and drops an interrupted prompt on stream loss", () => {
     vi.useFakeTimers();
     const { rerender } = render(screenUnderTest());

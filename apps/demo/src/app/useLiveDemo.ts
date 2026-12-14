@@ -8,6 +8,7 @@ import {
 } from "../landmarks/landmarkModelAssets";
 import {
   LiveRecognitionSession,
+  type DesktopObserver,
   type LiveRecognitionSnapshot,
 } from "../live/liveRecognitionSession";
 import {
@@ -30,6 +31,7 @@ export interface LiveRuntime extends VideoFrames {
     buffers: LandmarkModelAssetBuffers,
     onState: (snapshot: LiveRecognitionSnapshot) => void,
     timing?: TimingSink,
+    observer?: () => DesktopObserver | undefined,
   ): LiveSession;
 }
 
@@ -41,6 +43,7 @@ export interface LiveDemoOptions {
   readonly modelBundleSession?: BundleLoader;
   readonly liveRuntime?: LiveRuntime;
   readonly timing?: TimingSink;
+  readonly observer?: () => DesktopObserver | undefined;
 }
 
 const browserRuntime: LiveRuntime = {
@@ -51,8 +54,16 @@ const browserRuntime: LiveRuntime = {
       signal,
       desktop || import.meta.env.SIGNLAB_HAND_ONLY === true,
     ),
-  createSession: (bundle, taskBuffers, onState, timing) =>
-    new LiveRecognitionSession({ bundle, taskBuffers, onState, timing }),
+  createSession: (bundle, taskBuffers, onState, timing, observer) =>
+    new LiveRecognitionSession({
+      bundle,
+      taskBuffers,
+      onState,
+      timing,
+      get observer() {
+        return observer?.();
+      },
+    }),
 };
 
 // Reference loaders are opt-in. The interactive demo never reads a cached
@@ -117,6 +128,7 @@ function runRecognition(
   runtime: LiveRuntime,
   publish: (state: LiveRecognitionSnapshot) => void,
   timing?: TimingSink,
+  observer?: () => DesktopObserver | undefined,
 ) {
   const controller = new AbortController();
   const { signal } = controller;
@@ -190,7 +202,7 @@ function runRecognition(
     try {
       const assets = await runtime.loadAssets(signal, "selection" in bundle);
       if (signal.aborted) return;
-      session = runtime.createSession(bundle, assets, onState, timing);
+      session = runtime.createSession(bundle, assets, onState, timing, observer);
       await session.initialize();
     } catch {
       fail();
@@ -215,6 +227,7 @@ export function useLiveDemo({
   modelBundleSession,
   liveRuntime = browserRuntime,
   timing,
+  observer,
 }: LiveDemoOptions = {}) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [selection, setSelection] = useState<ModelSelection>(() => ({
@@ -266,12 +279,13 @@ export function useLiveDemo({
         if (next.phase === "failed") stop();
       },
       timing,
+      observer,
     );
     return () => {
       close();
       setSnapshot((current) => (current?.phase === "failed" ? current : null));
     };
-  }, [bundle, running, runtimeFailed, liveRuntime, camera.stream, stop, timing]);
+  }, [bundle, running, runtimeFailed, liveRuntime, camera.stream, stop, timing, observer]);
 
   const requestId =
     running && bundle && !runtimeFailed ? snapshot?.stableResult?.requestId : undefined;

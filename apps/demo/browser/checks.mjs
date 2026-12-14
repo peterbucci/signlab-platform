@@ -105,12 +105,12 @@ export async function createCheckedContext(browser, server, canvasOnly = false) 
 }
 
 // Keep failures actionable without copying local paths, URLs or candidate inputs to CI logs.
-export async function run(name, prepare, exercise, canvasEngine) {
+export async function run(name, prepare, exercise, canvasEngine, { pacedCanvas = false } = {}) {
   let server;
   let browser;
   let stage = "setup";
   try {
-    const canvasOnly = canvasEngine !== undefined;
+    const canvasOnly = pacedCanvas ? "paced-canvas" : canvasEngine !== undefined;
     const engine = [chromium, firefox, webkit].find(
       (e) => e.name() === (canvasEngine ?? "chromium"),
     );
