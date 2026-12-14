@@ -1,3 +1,10 @@
+export interface StageTimes {
+  readonly hand: number;
+  readonly pose: number;
+  readonly normalization: number;
+  readonly tracking: number;
+}
+
 export type TimingEvent =
   | { readonly kind: "ready" | "permissionStart" | "permissionEnd" | "stop" | "failure" | "late" }
   | {
@@ -17,7 +24,12 @@ export type TimingEvent =
         | "canceled";
       readonly seq: number;
     }
-  | { readonly kind: "landmark"; readonly seq: number; readonly processingMs: number }
+  | {
+      readonly kind: "landmark";
+      readonly seq: number;
+      readonly processingMs: number;
+      readonly stages?: StageTimes;
+    }
   | {
       readonly kind: "detector";
       readonly seq: number;

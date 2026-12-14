@@ -1,9 +1,27 @@
 // Playwright-only instrumentation. Never imported by the production app.
 import { chromium } from "playwright";
 
-function observeCamera() {
+function observeCamera(canvasOnly) {
   const media = navigator.mediaDevices;
-  const capture = media.getUserMedia.bind(media);
+  if (canvasOnly && (!media || !media.getUserMedia)) return;
+  // Firefox and WebKit do not share Chromium's simulated camera switches.
+  // In canvas mode never grant permission, open native devices or read device labels.
+  function drawStream() {
+    const canvas = document.createElement("canvas");
+    canvas.width = 640;
+    canvas.height = 480;
+    const ctx = canvas.getContext("2d");
+    const stream = canvas.captureStream(20);
+    let n = 0;
+    const interval = setInterval(() => {
+      if (!stream.active) return clearInterval(interval);
+      ctx.fillStyle = n++ % 2 ? "#253545" : "#354555";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }, 50);
+    return stream;
+  }
+  const capture = canvasOnly ? drawStream : media.getUserMedia.bind(media);
+  if (canvasOnly) media.enumerateDevices = async () => [];
   const camera = { calls: 0, tracks: [], deny: false, audio: false };
   window.__camera = camera;
 
@@ -21,8 +39,11 @@ export function check(condition, code) {
   if (!condition) throw new Error(code);
 }
 
-export async function createCheckedContext(browser, server) {
-  const context = await browser.newContext({ permissions: ["camera"], serviceWorkers: "block" });
+export async function createCheckedContext(browser, server, canvasOnly = false) {
+  const context = await browser.newContext({
+    permissions: canvasOnly ? [] : ["camera"],
+    serviceWorkers: "block",
+  });
   const allowed = new Set(server.paths);
   const traffic = { forbidden: 0, requests: 0, errors: 0, interceptOnce: new Map() };
   await context.route("**/*", async (route) => {
@@ -50,7 +71,7 @@ export async function createCheckedContext(browser, server) {
     traffic.forbidden++;
     return socket.close();
   });
-  await context.addInitScript(observeCamera);
+  await context.addInitScript(observeCamera, canvasOnly);
   return { context, traffic };
 }
 

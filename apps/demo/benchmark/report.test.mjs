@@ -26,9 +26,28 @@ test("report only emits approved aggregate fields at every depth", () => {
   result.longTasks.stacks = ["call stack"];
   result.timingMs.timestamp = 99;
   result.timingMs.queue.workerId = 42;
+  result.windows[0].samples = [{ seq: 2, at: 40 }];
+  result.windows[0].frames.names = ["private"];
+  result.windows[0].timingMs.hand.raw = [1, 2];
+  result.windows[0].timingMs.localPath = "private/file";
   assert.deepEqual(aggregatePass(result), expected);
   assert.equal(expected.frames.source, null);
   assert.equal(expected.timingMs.longTask, null);
+});
+
+test("report reconciles window counts and stage samples before export", () => {
+  const result = pass();
+  const window = result.windows[0];
+  window.durationMs += 1;
+  assert.throws(() => aggregatePass(result), /benchmark\.window/);
+  window.durationMs -= 1;
+  window.frames.callbacks += 1;
+  assert.throws(() => aggregatePass(result), /benchmark\.window\.total/);
+  window.frames.callbacks -= 1;
+  window.timingMs.transport.count = 2;
+  assert.throws(() => aggregatePass(result), /benchmark\.window\.samples/);
+  result.windows = [];
+  assert.throws(() => aggregatePass(result), /benchmark\.windows/);
 });
 
 test("report rejects malformed or impossible durations and nested content", () => {

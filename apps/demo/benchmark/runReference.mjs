@@ -19,6 +19,9 @@ function settings() {
       pairs: { type: "string", default: "3" },
       seconds: { type: "string", default: "60" },
       video: { type: "string" },
+      canvas: { type: "boolean", default: false },
+      visible: { type: "boolean", default: false },
+      "no-stages": { type: "boolean", default: false },
       "bundle-root": { type: "string" },
       "task-root": { type: "string" },
     },
@@ -36,6 +39,9 @@ function settings() {
   return {
     pairs,
     seconds,
+    canvas: values.canvas,
+    visible: values.visible,
+    profile: !values["no-stages"],
     video: values.video,
     bundleRoot: values["bundle-root"],
     taskRoot: values["task-root"],
@@ -68,7 +74,7 @@ async function approvedVideo(path) {
   }
 }
 
-async function measurePass({ context, traffic }, server, seconds, cold) {
+async function measurePass({ context, traffic }, server, seconds, cold, profile) {
   const page = await context.newPage();
   page.on("pageerror", () => traffic.errors++);
   let downloads = 0;
@@ -98,6 +104,10 @@ async function measurePass({ context, traffic }, server, seconds, cold) {
     await page.evaluate(() => window.__signlabBenchmark.drain());
     await stop(page);
     const result = aggregatePass(await page.evaluate(() => window.__signlabBenchmark.finish()));
+    check(
+      profile ? result.timingMs.hand.count > 0 : result.timingMs.hand.count === 0,
+      "benchmark.stages.missing",
+    );
     check(traffic.requests === before, "benchmark.offline.failed");
     return result;
   } finally {
@@ -114,15 +124,15 @@ async function closeCheckedContext({ context, traffic }) {
   check(traffic.requests > 0 && !traffic.forbidden && !traffic.errors, "benchmark.browser.failed");
 }
 
-async function cameraWorkload(browser, server, options) {
+async function cameraWorkload(browser, server, options, canvas) {
   const pairs = [];
   for (let index = 0; index < options.pairs; index++) {
-    const checked = await createCheckedContext(browser, server);
+    const checked = await createCheckedContext(browser, server, canvas);
     try {
       stage = "cold camera pass";
-      const cold = await measurePass(checked, server, options.seconds, true);
+      const cold = await measurePass(checked, server, options.seconds, true, options.profile);
       stage = "warm camera pass";
-      const warm = await measurePass(checked, server, options.seconds, false);
+      const warm = await measurePass(checked, server, options.seconds, false, options.profile);
       pairs.push({ cold, warm });
     } finally {
       await closeCheckedContext(checked);
@@ -149,9 +159,9 @@ async function run(server, options, video) {
   const args = ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"];
   if (video) args.push("--use-file-for-fake-video-capture=" + video);
   stage = "Chromium launch";
-  const browser = await chromium.launch({ headless: true, args });
+  const browser = await chromium.launch({ headless: !options.visible, channel: "chromium", args });
   try {
-    const camera = await cameraWorkload(browser, server, options);
+    const camera = await cameraWorkload(browser, server, options, !video && options.canvas);
     if (video) return { approved: camera };
     stage = "synthetic ONNX worker";
     const synthetic = await syntheticWorkload(browser, server);
@@ -171,6 +181,7 @@ try {
   server = await startLocal({
     port: 0,
     benchmark: true,
+    profile: options.profile,
     bundleRoot: options.bundleRoot,
     taskRoot: options.taskRoot,
   });
@@ -178,7 +189,10 @@ try {
   const { browser, generated, synthetic } = await run(server, options);
   const approved = video ? await run(server, options, video) : {};
   const report = {
-    format: "signlab-browser-reference/2",
+    format: "signlab-browser-reference/3",
+    generatedSource: options.canvas ? "canvas" : "chromium-camera",
+    visible: options.visible,
+    stages: options.profile,
     browser: "Chromium " + browser,
     node: process.version,
     buildSha256: server.buildSha256,
@@ -188,8 +202,9 @@ try {
     forbiddenRequests,
   };
   process.stdout.write(JSON.stringify(report, null, 2) + "\n");
-} catch {
-  console.error("Benchmark failed during " + stage + ".");
+} catch (error) {
+  const code = error.message?.match(/(?:benchmark|demo)\.[a-zA-Z.]+/)?.[0] ?? "browser.error";
+  console.error("Benchmark failed during " + stage + " (" + code + ").");
   process.exitCode = 1;
 } finally {
   await server?.close();

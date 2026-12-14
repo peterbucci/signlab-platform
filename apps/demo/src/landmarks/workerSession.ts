@@ -136,7 +136,12 @@ export class LandmarkWorkerSession {
       }
       this.previousTaskTimestampMs = message.taskTimestampMs;
       const detected = this.detector.infer(message.frame, message.taskTimestampMs);
+      const startTracking = import.meta.env.SIGNLAB_PROFILE === true ? now() : 0;
       const tracked = this.tracker.track(detected.hands);
+      const profile =
+        import.meta.env.SIGNLAB_PROFILE === true && detected.stages
+          ? { stages: { ...detected.stages, tracking: now() - startTracking } }
+          : {};
       this.post({
         type: "frame",
         protocolVersion: LANDMARK_WORKER_PROTOCOL_VERSION,
@@ -148,6 +153,7 @@ export class LandmarkWorkerSession {
         failureCode: null,
         hands: handSlots(tracked),
         bodyAnchors: detected.bodyAnchors,
+        ...profile,
         processingMs: now() - startedAt,
         failureCount: this.failureCount,
       });

@@ -1,4 +1,4 @@
-import type { TimingEvent } from "./timing";
+import type { StageTimes, TimingEvent } from "./timing";
 
 export interface Sample {
   readonly at: number;
@@ -42,13 +42,73 @@ type Outcome =
   | "workerFailed"
   | "canceled";
 
+type FrameMetric =
+  keyof StageTimes | "capture" | "queue" | "landmark" | "worker" | "transport" | "detector" | "gap";
+
 interface Frame {
   readonly callback: number;
   readonly mediaUs: number;
+  readonly ms: Partial<Record<FrameMetric, number>>;
   captured?: number;
   sent?: number;
   landmark?: number;
   outcome?: Outcome;
+}
+
+export const WINDOW_MS = 5000;
+
+function frameDistributions(frames: readonly Frame[]) {
+  function summarize(key: FrameMetric) {
+    const values: number[] = [];
+    for (const frame of frames) {
+      const value = frame.ms[key];
+      if (value !== undefined) values.push(value);
+    }
+    return distribution(values);
+  }
+  return {
+    capture: summarize("capture"),
+    queue: summarize("queue"),
+    landmark: summarize("landmark"),
+    worker: summarize("worker"),
+    hand: summarize("hand"),
+    pose: summarize("pose"),
+    normalization: summarize("normalization"),
+    tracking: summarize("tracking"),
+    transport: summarize("transport"),
+    detector: summarize("detector"),
+    gap: summarize("gap"),
+  };
+}
+
+// Attribute work to the callback that admitted the frame, even if its reply
+// arrives during drain. A gap belongs to the later callback. Include empty
+// windows during stalls and put a callback exactly at drain in the final bin.
+function summarizeWindows(frames: readonly Frame[], ready: number, steady: number) {
+  const count = Math.max(1, Math.ceil(steady / WINDOW_MS));
+  check(count <= 100_000);
+  const bins = Array.from({ length: count }, (): Frame[] => []);
+  for (const frame of frames) {
+    const index = Math.min(count - 1, Math.floor((frame.callback - ready) / WINDOW_MS));
+    bins[index]!.push(frame);
+  }
+  return bins.map((bin, index) => {
+    const startMs = index * WINDOW_MS;
+    const durationMs = Math.min(WINDOW_MS, steady - startMs);
+    const processed = bin.filter((f) => f.outcome === "processed").length;
+    return {
+      startMs,
+      durationMs,
+      frames: {
+        callbacks: bin.length,
+        processed,
+        replaced: bin.filter((f) => f.outcome === "replaced").length,
+        largeGaps: bin.filter((f) => f.ms.gap !== undefined && f.ms.gap > 100).length,
+        processedFps: durationMs > 0 ? (1000 * processed) / durationMs : null,
+      },
+      timingMs: frameDistributions(bin),
+    };
+  });
 }
 
 interface Gesture {
@@ -78,12 +138,6 @@ export function measurements(
     canceled: 0,
   };
   const ms = {
-    capture: [] as number[],
-    queue: [] as number[],
-    landmark: [] as number[],
-    worker: [] as number[],
-    detector: [] as number[],
-    gap: [] as number[],
     inference: [] as number[],
     replyToCommit: [] as number[],
     commitToPresentation: [] as number[],
@@ -156,7 +210,7 @@ export function measurements(
         }
       }
       prevPresented = presented;
-      previous = { callback: at, mediaUs };
+      previous = { callback: at, mediaUs, ms: {} };
       anchor ??= previous;
       frames.set(event.seq, previous);
     } else if (event.kind === "finalized") {
@@ -210,28 +264,39 @@ export function measurements(
       switch (event.kind) {
         case "captured":
           check(frame.captured === undefined);
-          ms.capture.push(duration(frame.callback, at));
+          frame.ms.capture = duration(frame.callback, at);
           frame.captured = at;
           break;
         case "dispatch":
           check(frame.captured !== undefined && frame.sent === undefined);
-          ms.queue.push(duration(frame.captured, at));
+          frame.ms.queue = duration(frame.captured, at);
           frame.sent = at;
           break;
         case "landmark":
           check(frame.sent !== undefined && frame.landmark === undefined);
-          ms.landmark.push(duration(frame.sent, at));
-          ms.worker.push(duration(0, event.processingMs));
+          frame.ms.landmark = duration(frame.sent, at);
+          frame.ms.worker = duration(0, event.processingMs);
+          // Subtract matched samples before computing percentiles. Different
+          // timer origins can quantize very small residuals below zero.
+          frame.ms.transport = Math.max(0, frame.ms.landmark - frame.ms.worker);
+          if (event.stages !== undefined) {
+            let measured = 0;
+            for (const key of ["hand", "pose", "normalization", "tracking"] as const) {
+              frame.ms[key] = duration(0, event.stages[key]);
+              measured += frame.ms[key];
+            }
+            check(measured <= frame.ms.worker + 1e-6);
+          }
           frame.landmark = at;
           break;
         case "detector": {
           check(frame.landmark !== undefined && (!event.usable || event.valid));
-          ms.detector.push(duration(frame.landmark, at));
+          frame.ms.detector = duration(frame.landmark, at);
           if (!event.valid) invalid++;
           if (!event.usable) unusable++;
           if (processed) {
             const gap = duration(processed.mediaUs, frame.mediaUs) / 1000;
-            ms.gap.push(gap);
+            frame.ms.gap = gap;
             if (gap > 100) gaps.push({ from: processed.callback, to: frame.callback });
           }
           processed = frame;
@@ -284,7 +349,9 @@ export function measurements(
   const overlaps = long
     ? gaps.filter((g) => long.some((t) => t.start < g.to && t.start + t.duration > g.from)).length
     : null;
+  const admitted = [...frames.values()];
   return {
+    windows: summarizeWindows(admitted, ready, steady),
     frames: {
       ...counts,
       source,
@@ -308,12 +375,7 @@ export function measurements(
       startup: ready,
       permission,
       steady,
-      capture: distribution(ms.capture),
-      queue: distribution(ms.queue),
-      landmark: distribution(ms.landmark),
-      worker: distribution(ms.worker),
-      detector: distribution(ms.detector),
-      gap: distribution(ms.gap),
+      ...frameDistributions(admitted),
       inference: distribution(ms.inference),
       replyToCommit: distribution(ms.replyToCommit),
       commitToPresentation: distribution(ms.commitToPresentation),

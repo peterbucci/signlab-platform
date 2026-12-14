@@ -91,3 +91,54 @@ Inject 50, 100, 150 and 250 ms stalls during onset, motion and settling. Beyond 
 ## Release evidence
 
 Run deterministic replay, worker lifecycle, offline operation after asset loading, parity and [asset budgets](https://github.com/peterbucci/signlab/blob/c923c4ae82e87f558ca1196b4861b581de29fa13/apps/web/benchmark/budgets.v1.json) in CI. Gate timing on the reference hardware. Publish aggregate measurements, build and bundle hashes, browser versions and limitations only. Missing hand-containing evidence or unresolved distribution rights block public model promotion. Retain the previous verified bundle for rollback.
+
+## Stage investigation (#41)
+
+The [aggregate baseline](benchmarks/stages-v1.json) covers six independent cold/warm pairs.
+From `apps/demo` with the verified local assets, alternate these commands three times. Each
+measured pass lasts 60 seconds. Run the last two commands once each as short controls.
+
+```sh
+npm run --silent benchmark:reference -- --pairs=1 --canvas
+npm run --silent benchmark:reference -- --pairs=1 --canvas --visible
+npm run --silent benchmark:reference -- --pairs=1 --canvas --no-stages --seconds=12
+npm run --silent benchmark:reference -- --pairs=1 --canvas --visible --no-stages --seconds=12
+```
+
+Both modes use the same Chromium channel and CPU tracking configuration. A generated
+640 × 480 canvas requests 20 FPS with no signer. The source clock measures actual delivery.
+It differs from the earlier Chromium fake camera. One additional fake-camera warm pass
+processed 1,199 of 1,200 frames with worker p95 37.8 ms and gap p95 62.6 ms. Five other
+attempts were interrupted. A track ended while the page was visible. The cause remains
+unknown. Exclude those attempts from the canvas series.
+
+| Across the twelve full passes | Observed range |
+| --- | ---: |
+| Processed frames/s | 17.65–18.16 |
+| Loss (%) | 0.09–0.19 |
+| Worker p95 (ms) | 36.30–38.90 |
+| Hand p95 (ms) | 23.60–24.50 |
+| Pose p95 (ms) | 12.90–16.30 |
+| Transport estimate p95 (ms) | 0.40–0.40 |
+| Processed media gap p95 (ms) | 93.24–93.87 |
+
+All replacements and all nine gaps above 100 ms fell in the first five seconds.
+All losses were replacements. Even with few replacements the source delivered too few
+frames to meet the throughput and gap targets. Across complete five-second windows,
+worker medians ranged from 33.90–38.70 ms. This did not reproduce the earlier sustained
+threefold change. The worst worker calls lasted 141.80–158.60 ms. Inspect startup separately
+from steady tracking. Hand and pose dominate the measured work. Individual percentiles
+are not additive. Transport is the nonnegative per-frame difference between landmark
+round trip and measured processing time, including scheduling.
+
+Each callback owns its downstream samples in the window starting at or after readiness.
+A gap belongs to the later frame. The runner checks partial windows and reconciles totals
+before emitting summaries. Only benchmark builds can enable the stage timers. Median
+warm worker time with timers versus the short control was 34.5 vs 34.4 ms headless and
+34.8 vs 35.2 ms visible. This rough estimate cannot isolate overhead from system variation.
+
+The machine used Balanced power with uncontrolled background activity. OS CPU load was
+sampled every five seconds. Thermal state and actual acceleration were unavailable.
+Repeat with a fixed-rate source on the same hardware under controlled idle and sustained
+load, then with approved signing sessions. Keep the live frame rate, resolution and
+thresholds fixed. There were no finalized events or sign latency samples here.
