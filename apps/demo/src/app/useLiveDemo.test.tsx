@@ -153,6 +153,36 @@ describe("live camera lifecycle", () => {
     expect(track.stop).toHaveBeenCalledOnce();
   });
 
+  it("discards delayed capture and old predictions after a switch or permission revocation", async () => {
+    const { options, liveRuntime, close, submitFrame } = configured();
+    const { start, result, getUserMedia } = mount(options);
+    await start();
+    const first = liveRuntime.createSession.mock.calls[0]![2];
+    const capture = deferred<ImageBitmap>();
+    liveRuntime.capture.mockReturnValueOnce(capture.promise);
+    liveRuntime.request.mock.calls[0]![1](20, 1);
+    const other = cameraStream("rear");
+    getUserMedia.mockResolvedValueOnce(other.stream);
+    await act(() => result.current.switchCamera("rear"));
+    expect(close).toHaveBeenCalledOnce();
+    expect(liveRuntime.createSession).toHaveBeenCalledTimes(2);
+    const late = { close: vi.fn() };
+    capture.resolve(late as unknown as ImageBitmap);
+    await capture.promise;
+    act(() => first({ ...ready, phase: "result" }));
+    expect(late.close).toHaveBeenCalledOnce();
+    expect(submitFrame).not.toHaveBeenCalled();
+    expect(result.current.snapshot?.phase).toBe("ready");
+    const second = liveRuntime.createSession.mock.calls[1]![2];
+    act(() => {
+      other.track.dispatchEvent(new Event("ended"));
+    });
+    act(() => second({ ...ready, phase: "result" }));
+    expect(result.current.camera.status).toBe("interrupted");
+    expect(result.current.snapshot).toBeNull();
+    expect(close).toHaveBeenCalledTimes(2);
+  });
+
   it("stops camera and workers when hidden and ignores a late failure", async () => {
     const { options, liveRuntime, close } = configured();
     const { result, track, video, page, start } = mount(options);

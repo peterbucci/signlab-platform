@@ -1,3 +1,4 @@
+import overload from "../../resources/live-overload-v1.json";
 import {
   createCandidateInferenceWorkerClient,
   type CandidateInferenceClientEvent,
@@ -54,6 +55,7 @@ export interface LiveRecognitionSessionOptions {
   readonly taskBuffers: LandmarkModelAssetBuffers;
   readonly onState: (snapshot: LiveRecognitionSnapshot) => void;
   readonly timing?: TimingSink;
+  readonly nowMs?: () => number;
   readonly createLandmarkClient?: (
     onEvent: (event: LandmarkClientEvent) => void,
     timing?: TimingSink,
@@ -64,6 +66,14 @@ export interface LiveRecognitionSessionOptions {
 }
 
 type BufferedFrame = readonly [detectorIndex: number, frame: LandmarkFrameMessage];
+
+interface Classification {
+  readonly id: number;
+  readonly startedMs: number;
+  readonly sourceUs: number;
+  readonly watchdog: ReturnType<typeof setTimeout>;
+  expired: boolean;
+}
 
 const QUALITY_EVIDENCE = { timestampDiscontinuityCount: 0, gaps: [] } as const;
 const INITIAL_SNAPSHOT = { phase: "loading", stableResult: null, failureCode: null } as const;
@@ -80,8 +90,9 @@ export class LiveRecognitionSession {
   private landmarkClosePromise: Promise<void> = Promise.resolve();
   private nextDetectorIndex = 0;
   private nextRequestId = 0;
-  private activeRequestId: number | null = null;
-  private classificationDrops = 0;
+  private active: Classification | null = null;
+  private previousSourceUs = 0;
+  private retryUntilUs = 0;
   private bufferedFrames: BufferedFrame[] = [];
   private retentionUs = 0;
 
@@ -136,12 +147,10 @@ export class LiveRecognitionSession {
     if (
       this.closed ||
       this.landmarkClient === null ||
-      ["failed", "loading", "classifying"].includes(this.snapshotValue.phase)
+      ["failed", "loading"].includes(this.snapshotValue.phase)
     ) {
       frame.close();
-      if (!this.closed && this.snapshotValue.phase === "classifying") {
-        this.countClassificationDrop(seq);
-      } else if (seq !== undefined) {
+      if (seq !== undefined) {
         this.options.timing?.record({ kind: "rejected", seq });
       }
       return null;
@@ -177,7 +186,7 @@ export class LiveRecognitionSession {
         return;
       case "frame-dropped":
         this.options.timing?.record({ kind: "replaced", seq: event.frameId });
-        this.updateDiagnostics({ droppedFrames: event.droppedFrames + this.classificationDrops });
+        this.updateDiagnostics({ droppedFrames: event.droppedFrames });
         return;
       case "frame":
         this.options.timing?.record({
@@ -186,8 +195,9 @@ export class LiveRecognitionSession {
           processingMs: event.processingMs,
           ...(event.stages && { stages: event.stages }),
         });
-        if (this.snapshotValue.phase === "classifying") this.countClassificationDrop(event.frameId);
-        else this.handleLandmarkFrame(event);
+        // Segmentation never waits for a previous decision. The landmark client still
+        // owns one active bitmap and one replaceable pending bitmap.
+        this.handleLandmarkFrame(event);
         return;
       case "failure":
       case "worker-transport-failure":
@@ -197,19 +207,41 @@ export class LiveRecognitionSession {
     }
   }
 
-  private countClassificationDrop(seq: number | undefined): void {
-    if (seq !== undefined) this.options.timing?.record({ kind: "classificationDrop", seq });
-    ++this.classificationDrops;
-    this.updateDiagnostics({ droppedFrames: this.diagnosticsValue.droppedFrames + 1 });
+  private expired(request: Classification): boolean {
+    // Never subtract a media timestamp from the main thread's performance clock.
+    return (
+      request.expired ||
+      (this.options.nowMs?.() ?? performance.now()) - request.startedMs >
+        overload.maximum_request_age_ms ||
+      this.previousSourceUs - request.sourceUs > overload.maximum_request_age_ms * 1000
+    );
+  }
+
+  private retry(): void {
+    this.retryUntilUs = this.previousSourceUs + overload.recovery_interval_us;
+    if (this.active) this.active.expired = true;
+    this.publish("watching", null);
   }
 
   private handleLandmarkFrame(frame: LandmarkFrameMessage): void {
     const detector = this.detector!;
     try {
+      const gap =
+        this.nextDetectorIndex > 0 &&
+        frame.relativeTimestampUs - this.previousSourceUs > detector.config.maximum_gap_us;
+      this.previousSourceUs = frame.relativeTimestampUs;
+      if (gap) {
+        this.projector.reset();
+        detector.interrupt();
+        this.retryUntilUs = frame.relativeTimestampUs + overload.recovery_interval_us;
+      }
       const detectorIndex = this.nextDetectorIndex++;
       this.bufferedFrames.push([detectorIndex, frame]);
       const cutoff = frame.relativeTimestampUs - this.retentionUs;
-      while ((this.bufferedFrames[0]?.[1].relativeTimestampUs ?? cutoff) < cutoff)
+      while (
+        this.bufferedFrames.length > overload.maximum_buffered_frames ||
+        (this.bufferedFrames[0]?.[1].relativeTimestampUs ?? cutoff) < cutoff
+      )
         this.bufferedFrames.shift();
       const observation = this.projector.project(frame);
       const event = detector.push(observation);
@@ -231,9 +263,14 @@ export class LiveRecognitionSession {
         processedFrames: this.diagnosticsValue.processedFrames + 1,
       });
       if (event !== null) this.classify(event, frame.frameId);
+      else if (this.active && this.expired(this.active)) this.retry();
       else
         this.publish(
-          ["arming", "recording", "finalizing"].includes(detector.state) ? "recording" : "watching",
+          ["arming", "recording", "finalizing"].includes(detector.state)
+            ? "recording"
+            : this.active
+              ? "classifying"
+              : "watching",
         );
     } catch {
       this.fail("live.recognition.landmark_frame.invalid");
@@ -247,15 +284,33 @@ export class LiveRecognitionSession {
         .frameId;
       if (endSeq !== undefined) this.options.timing.record({ kind: "finalized", seq, endSeq });
     }
+    // Withdrawal can end a valid sign. Missing time, failed tracking and another
+    // hand sample across a broken signal cannot safely stand in for withdrawal.
+    const interrupted =
+      event.terminationReason === "signal_gap" &&
+      this.bufferedFrames.some(
+        ([index, frame]) =>
+          index > event.lastFrameIndex &&
+          (!frame.valid || frame.hands.some((hand) => hand.present)),
+      );
+    if (this.active || interrupted) return this.retry();
     const input = this.buildInput(event);
     while ((this.bufferedFrames[0]?.[0] ?? event.lastFrameIndex + 1) <= event.lastFrameIndex)
       this.bufferedFrames.shift();
-    if (input === null) return this.publish("result", null, "live.recognition.candidate.invalid");
+    if (input === null) return this.retry();
     const client = this.inferenceClient;
-    if (client === null || this.activeRequestId !== null)
-      return this.fail("live.recognition.inference.unavailable");
+    if (client === null) return this.fail("live.recognition.inference.unavailable");
     const requestId = this.nextRequestId++;
-    this.activeRequestId = requestId;
+    this.retryUntilUs = 0;
+    this.active = {
+      id: requestId,
+      startedMs: this.options.nowMs?.() ?? performance.now(),
+      sourceUs: this.previousSourceUs,
+      expired: false,
+      watchdog: setTimeout(() => {
+        if (this.active?.id === requestId) this.fail("live.recognition.inference.stalled");
+      }, overload.stalled_request_ms),
+    };
     this.publish("classifying");
     try {
       if (import.meta.env.SIGNLAB_BENCHMARK === true)
@@ -309,12 +364,18 @@ export class LiveRecognitionSession {
         if (++this.readyWorkers === 2) this.publish("ready");
         return;
       case "result": {
-        if (this.activeRequestId === null || event.requestId !== this.activeRequestId) {
+        const request = this.active;
+        if (!request || event.requestId !== request.id) {
           this.options.timing?.record({ kind: "late" });
           return this.fail("live.recognition.inference.result_mismatch");
         }
         this.options.timing?.record({ kind: "reply", requestId: event.requestId });
-        this.activeRequestId = null;
+        clearTimeout(request.watchdog);
+        this.active = null;
+        if (this.expired(request)) {
+          this.options.timing?.record({ kind: "unpresented", requestId: event.requestId });
+          return this.retry();
+        }
         return this.publish("result", event);
       }
       case "failure":
@@ -328,7 +389,9 @@ export class LiveRecognitionSession {
   private publish(
     phase: LiveRecognitionPhase,
     stableResult = this.snapshotValue.stableResult,
-    failureCode: string | null = null,
+    failureCode: string | null = this.previousSourceUs < this.retryUntilUs
+      ? "live.recognition.slow"
+      : null,
   ): void {
     this.snapshotValue = Object.freeze({
       phase,
@@ -347,12 +410,13 @@ export class LiveRecognitionSession {
     if (this.closed || this.snapshotValue.phase === "failed") return;
     this.bufferedFrames = [];
     this.projector.reset();
-    this.activeRequestId = null;
     this.publish("failed", this.snapshotValue.stableResult, code);
     this.closeClients();
   }
 
   private closeClients(): void {
+    if (this.active) clearTimeout(this.active.watchdog);
+    this.active = null;
     this.inferenceClient?.close();
     this.landmarkClosePromise = this.landmarkClient?.close() ?? Promise.resolve();
   }

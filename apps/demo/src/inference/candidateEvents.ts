@@ -167,6 +167,13 @@ export class CandidateEventDetector {
     return this.stateValue;
   }
 
+  // A missing camera interval can hide the end of a sign. Require the configured
+  // quiet period before rearming, preserving frame indices and the input clock.
+  interrupt(): void {
+    if (this.finished) fail("candidate.events.stream_finished");
+    this.resetState("cooldown", true);
+  }
+
   push(observation: CandidateObservation): CandidateEvent | null {
     if (this.finished) fail("candidate.events.stream_finished");
     validateObservation(observation);

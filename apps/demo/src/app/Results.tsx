@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import type { CandidateDecision, CandidateLabel } from "../inference/candidateDecision";
 import type { LiveRecognitionSnapshot } from "../live/liveRecognitionSession";
@@ -51,6 +51,50 @@ const stages = {
   failed: "Unavailable",
 };
 
+function LocalSpeech({ result }: { result: LiveRecognitionSnapshot["stableResult"] }) {
+  const [voice, setVoice] = useState<SpeechSynthesisVoice | null>(null);
+  const [unavailable, setUnavailable] = useState(false);
+  const lastId = useRef<number | undefined>(undefined);
+  const requestId = result?.requestId;
+  const label = result?.decision.kind === "target" ? result.decision.label : undefined;
+
+  useEffect(() => {
+    if (!voice || !label || requestId === lastId.current) return;
+    lastId.current = requestId;
+    const speech = window.speechSynthesis;
+    const utterance = new SpeechSynthesisUtterance(prompts[label][0]);
+    utterance.voice = voice;
+    utterance.lang = voice.lang;
+    speech.speak(utterance);
+    // No speech backlog. Cancel on the next decision, disable, stop or navigation.
+    return () => speech.cancel();
+  }, [label, requestId, voice]);
+
+  if (!window.speechSynthesis || typeof SpeechSynthesisUtterance === "undefined") return null;
+  return (
+    <>
+      <label className="speech">
+        <input
+          type="checkbox"
+          checked={!!voice}
+          onChange={({ target }) => {
+            lastId.current = requestId;
+            const local = target.checked
+              ? window.speechSynthesis
+                  .getVoices()
+                  .find((v) => v.localService && /^en(-|$)/i.test(v.lang))
+              : undefined;
+            setUnavailable(target.checked && !local);
+            setVoice(local ?? null);
+          }}
+        />
+        Speak recognized signs on this device
+      </label>
+      {unavailable && <p role="status">No local English voice is available.</p>}
+    </>
+  );
+}
+
 export function Results({
   snapshot,
   previewOnly,
@@ -96,6 +140,14 @@ export function Results({
             <dd data-testid="dropped-frames">{diagnostics?.droppedFrames ?? 0}</dd>
           </div>
         </dl>
+        {snapshot?.failureCode === "live.recognition.slow" && (
+          <p className="warning" role="status">
+            Tracking slowed. Pause briefly, then repeat your sign.
+          </p>
+        )}
+        {snapshot && !previewOnly && snapshot.phase !== "failed" && (
+          <LocalSpeech result={snapshot.stableResult} />
+        )}
       </section>
       <section className="panel">
         <h2>Try a gesture</h2>

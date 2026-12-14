@@ -191,6 +191,19 @@ describe("deterministic source-to-screen accounting", () => {
     expect(result.timingMs.finalizationToPresentation.p95).toBeNull();
   });
 
+  it("can withhold expired replies before commit and rejects attempts to render them later", () => {
+    const samples = replay().slice(0, -2);
+    samples.push({ at: 1463, event: { kind: "unpresented", requestId: 13 } });
+    const result = measurements(samples, null, 1500);
+    expect(result.gestures).toMatchObject({ replied: 1, presented: 0 });
+    expect(result.timingMs.replyToCommit.count).toBe(0);
+    for (const kind of ["commit", "present", "unpresented"] as const) {
+      expect(() =>
+        measurements([...samples, { at: 1470, event: { kind, requestId: 13 } }], null, 1500),
+      ).toThrow();
+    }
+  });
+
   it("leaves unobservable counts unknown and counts no hands as processed", () => {
     const result = measurements(
       [
