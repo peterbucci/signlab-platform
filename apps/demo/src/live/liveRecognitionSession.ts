@@ -25,7 +25,7 @@ import type { LandmarkModelAssetBuffers } from "../landmarks/landmarkModelAssets
 import type { LandmarkFrameMessage } from "../landmarks/protocol";
 import { candidateQuality } from "../landmarks/quality";
 import { DesktopEventDetector, type DesktopEvent } from "../inference/desktopEvents";
-import { recognitionProfile, type InferenceBundle } from "../modelBundle/comparisonModels";
+import type { InferenceBundle } from "../modelBundle/comparisonModels";
 import type { TimingSink } from "../performance/timing";
 
 export type LiveRecognitionPhase =
@@ -117,7 +117,7 @@ export class LiveRecognitionSession {
 
   async initialize(): Promise<void> {
     try {
-      const { desktop } = recognitionProfile(this.options.bundle.selection);
+      const desktop = "selection" in this.options.bundle;
       this.detector = desktop
         ? new DesktopEventDetector()
         : await createCandidateEventDetector(this.options.bundle, "live");

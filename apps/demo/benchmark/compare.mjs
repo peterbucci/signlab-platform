@@ -1,23 +1,29 @@
 // Each child runs the same checked reference runner in a fresh browser. Keep
-// cold/warm pairs adjacent and alternate which configuration runs first.
+// cold/warm pairs adjacent and rotate which desktop model runs first.
 import { execFile } from "node:child_process";
+import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs, promisify } from "node:util";
 
 import { check } from "../browser/checks.mjs";
+import { comparisonModels, loadComparisons } from "../scripts/assets.mjs";
 
 const run = promisify(execFile);
 const runner = fileURLToPath(new URL("./runReference.mjs", import.meta.url));
 
-export function schedule({ pairs, contrast = "pose", handOnly = false }) {
+export function schedule({ pairs, models }) {
   check(Number.isSafeInteger(pairs) && pairs > 0 && pairs <= 100, "benchmark.pairs.invalid");
   check(
-    contrast === "delegate" || (contrast === "pose" && !handOnly),
-    "benchmark.contrast.invalid",
+    Array.isArray(models) &&
+      models.length >= 2 &&
+      new Set(models).size === models.length &&
+      models.every((id) => typeof id === "string" && Object.hasOwn(comparisonModels, id)),
+    "benchmark.models.invalid",
   );
-  const fixed = handOnly ? ["--hand-only"] : [];
-  const variants = contrast === "pose" ? [[], ["--hand-only"]] : [fixed, [...fixed, "--gpu"]];
-  return Array.from({ length: pairs }, (_, i) => (i % 2 ? [...variants].reverse() : variants));
+  return Array.from({ length: pairs }, (_, i) => {
+    const first = i % models.length;
+    return [...models.slice(first), ...models.slice(0, first)];
+  });
 }
 
 async function main() {
@@ -25,54 +31,74 @@ async function main() {
     options: {
       pairs: { type: "string", default: "3" },
       seconds: { type: "string", default: "60" },
-      contrast: { type: "string", default: "pose" },
+      model: { type: "string", multiple: true },
       canvas: { type: "boolean" },
+      "paced-canvas": { type: "boolean" },
       visible: { type: "boolean" },
-      "hand-only": { type: "boolean" },
       video: { type: "string" },
-      "bundle-root": { type: "string" },
+      "comparison-root": { type: "string" },
       "task-root": { type: "string" },
     },
   });
-  const { pairs, contrast, "hand-only": handOnly, ...common } = values;
+  const { pairs, model, ...common } = values;
+  const root = resolve(
+    fileURLToPath(new URL("../", import.meta.url)),
+    values["comparison-root"] ??
+      process.env.SIGNLAB_COMPARISON_ROOT ??
+      "../../artifacts/comparison",
+  );
+  const installed = await loadComparisons(root);
+  const models = model ?? [...installed.keys()];
+  check(
+    models.every((id) => installed.has(id)),
+    "benchmark.model.missing",
+  );
   const args = Object.entries(common).map(([key, value]) =>
     typeof value === "boolean" ? "--" + key : "--" + key + "=" + value,
   );
   const rounds = [];
-  const builds = new Map();
   let reference;
-  for (const order of schedule({ pairs: Number(pairs), contrast, handOnly })) {
+  for (const order of schedule({ pairs: Number(pairs), models })) {
     const round = [];
-    for (const flags of order) {
-      const { stdout } = await run(process.execPath, [runner, "--pairs=1", ...args, ...flags], {
-        maxBuffer: 4 * 1024 * 1024,
-        windowsHide: true,
-      });
+    for (const id of order) {
+      const { stdout } = await run(
+        process.execPath,
+        [runner, "--pairs=1", ...args, "--model=" + id],
+        {
+          maxBuffer: 4 * 1024 * 1024,
+          windowsHide: true,
+        },
+      );
       const report = JSON.parse(stdout);
       reference ??= report;
       check(
-        report.browser === reference.browser &&
-          report.manifestSha256 === reference.manifestSha256 &&
-          report.requestedDelegate === (flags.includes("--gpu") ? "GPU" : "CPU") &&
-          report.tracking === (flags.includes("--hand-only") ? "hands" : "hands-and-pose") &&
+        report.format === "signlab-browser-desktop/2" &&
+          report.browser === reference.browser &&
+          report.buildSha256 === reference.buildSha256 &&
+          report.modelId === id &&
+          report.modelSha256 === comparisonModels[id].sha256 &&
+          report.delegate === "CPU" &&
+          report.tracking === "single-hand" &&
+          report.camera.frameRate === 30 &&
+          report.generatedSource === reference.generatedSource &&
           report.forbiddenRequests === 0,
         "benchmark.comparison.mismatch",
       );
-      if (!builds.has(report.tracking)) builds.set(report.tracking, report.buildSha256);
-      check(builds.get(report.tracking) === report.buildSha256, "benchmark.build.changed");
       round.push(report);
     }
     rounds.push(round);
   }
   process.stdout.write(
-    JSON.stringify({ format: "signlab-tracking-comparison/1", contrast, rounds }) + "\n",
+    JSON.stringify({ format: "signlab-desktop-comparison/1", models, rounds }) + "\n",
   );
 }
 
 if (import.meta.main) {
   main().catch(() => {
     // Child failure messages may include private command arguments.
-    console.error("Comparison failed. Check each reference configuration separately.");
+    console.error(
+      "Comparison requires at least two distinct, verified desktop model exports. Check each model separately.",
+    );
     process.exitCode = 1;
   });
 }

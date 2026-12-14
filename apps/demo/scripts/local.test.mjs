@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { lstat, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { lstat, mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -9,34 +9,13 @@ import {
   budgets,
   candidatePrefix,
   comparisonModels,
-  loadAssets,
+  loadHandTask,
   loadComparisons,
   readAsset,
   sha256,
-  trackingTasks,
 } from "./assets.mjs";
 import { staticFiles } from "./checkRelease.mjs";
 import { buildSnapshot, serve, startLocal } from "./local.mjs";
-
-test("pose omission requires the audited classifier, feature plan and benchmark runner", async () => {
-  const model = { role: "model", sha256: budgets.candidateBundle.modelSha256 };
-  const feature = {
-    role: "feature_plan",
-    sha256: sha256(
-      await readFile(new URL("../resources/hand-local-64-1.default.json", import.meta.url)),
-    ),
-  };
-  const manifest = { assets: [model, feature] };
-  assert.equal(trackingTasks(manifest, false).length, 2);
-  assert.deepEqual(
-    trackingTasks(manifest, true).map((task) => task.task_kind),
-    ["hand_landmarker"],
-  );
-  for (const assets of [[feature], [model], [feature, { ...model, sha256: "changed" }]]) {
-    assert.throws(() => trackingTasks({ assets }, true), /demo.tracking.incompatible/);
-  }
-  await assert.rejects(startLocal({ handOnly: true }), /demo.tracking.benchmark_required/);
-});
 
 async function fixture(t) {
   const root = await mkdtemp(join(tmpdir(), "signlab-test-"));
@@ -45,32 +24,38 @@ async function fixture(t) {
   return root;
 }
 
-test("missing candidate selects preview, untrusted or oversized manifests fail before parsing", async (t) => {
+test("missing hand task selects preview and untrusted hand files fail closed", async (t) => {
   const root = await fixture(t);
-  assert.equal((await loadAssets(root, root)).size, 0);
-  const manifest = join(root, "manifest.json");
-  await writeFile(manifest, "{}");
-  await assert.rejects(loadAssets(root, root), /demo.asset.integrity/);
-  await writeFile(manifest, Buffer.alloc(budgets.candidateBundle.manifestBytes));
-  await assert.rejects(loadAssets(root, root), /demo.asset.integrity/);
-  await writeFile(manifest, Buffer.alloc(budgets.candidateBundle.maximumBytes + 1));
-  await assert.rejects(loadAssets(root, root), /demo.asset.integrity/);
+  await writeFile(join(root, "pose_landmarker_lite.task"), "unused");
+  assert.equal((await loadHandTask(root)).size, 0);
+  await writeFile(join(root, "hand_landmarker.task"), "untrusted");
+  await assert.rejects(loadHandTask(root), /demo.asset.integrity/);
 });
 
-test("comparison staging ignores unknown or absent exports and rejects tampered files", async (t) => {
+test("the previous SignLab files alone can never enable recognition", async (t) => {
   const root = await fixture(t);
-  assert.deepEqual(Object.keys(comparisonModels).sort(), ["attention-gru", "desktop-dense"]);
-  await writeFile(join(root, "unreviewed.onnx"), "unexpected");
-  assert.equal((await loadComparisons(root)).size, 0);
-  await writeFile(
-    join(root, "attention-gru.onnx"),
-    Buffer.alloc(comparisonModels["attention-gru"].bytes),
+  for (const name of ["model.onnx", "manifest.json", "attention-gru.onnx", "unreviewed.onnx"])
+    await writeFile(join(root, name), "ignored");
+  const app = await startLocal({ comparisonRoot: root, taskRoot: root, bundleRoot: root });
+  t.after(() => app.close());
+  assert.equal(app.recognition, false);
+  assert.deepEqual(app.comparisons, []);
+  assert.equal(
+    app.paths.some((path) => path.startsWith("/models/") || path.startsWith("/comparison/")),
+    false,
   );
-  await assert.rejects(loadComparisons(root), /demo.asset.integrity/);
-  // Hand-only experiments must never offer the pose-dependent GRU.
-  assert.equal((await loadComparisons(root, true)).size, 0);
-  await writeFile(join(root, "desktop-dense.onnx"), "mismatch");
-  await assert.rejects(loadComparisons(root, true), /demo.asset.integrity/);
+});
+
+test("each desktop export must match its own reviewed bytes and digest", async (t) => {
+  assert.deepEqual(Object.keys(comparisonModels), ["desktop-dense", "desktop-tcn", "desktop-lstm"]);
+  for (const [id, spec] of Object.entries(comparisonModels)) {
+    const root = await fixture(t);
+    const file = join(root, id + ".onnx");
+    for (const size of [1, spec.bytes, spec.bytes + 1]) {
+      await writeFile(file, Buffer.alloc(size));
+      await assert.rejects(loadComparisons(root), /demo.asset.integrity/);
+    }
+  }
 });
 
 test("only a recognition build receives the staged comparison IDs", async () => {
@@ -83,7 +68,7 @@ test("only a recognition build receives the staged comparison IDs", async () => 
       );
       await writeFile(join(build.outDir, "index.html"), "snapshot");
     };
-    await buildSnapshot(build, recognition, false, false, false, ids);
+    await buildSnapshot(build, recognition, false, false, ids);
   }
 });
 
@@ -145,10 +130,8 @@ test("staging removes temporary output after success, build failure or failed ch
     const build = async ({ build, define, publicDir }) => {
       root = build.outDir;
       assert.equal(publicDir, false);
-      assert.equal(
-        JSON.parse(define["import.meta.env.VITE_SIGNLAB_TRUSTED_MODEL_MANIFEST_SHA256"]),
-        budgets.candidateBundle.manifestSha256,
-      );
+      assert.equal(define["import.meta.env.VITE_SIGNLAB_TRUSTED_MODEL_MANIFEST_SHA256"], undefined);
+      assert.equal(define["import.meta.env.VITE_SIGNLAB_MODEL_BUNDLE_URL"], undefined);
       await writeFile(join(root, "index.html"), "snapshot");
       if (outcome === "build") throw new Error("build failed");
       if (outcome === "check") await writeFile(join(root, "bad.task"), "unexpected");
@@ -172,16 +155,16 @@ test("loopback serves only exact verified assets and closes idempotently", async
   const home = await fetch(server.origin);
   assert.equal(await home.text(), "<title>Preview</title>");
   assert.equal(home.headers.get("cache-control"), "no-store");
-  for (const task of ["hand", "pose"]) {
-    const url = "/" + loader + "?task=" + task;
-    assert.ok(server.paths.includes(url));
-    const response = await fetch(server.origin + url);
-    assert.match(response.headers.get("content-type"), /javascript/);
-    assert.equal(await response.text(), "export {}");
-  }
+  const url = "/" + loader + "?task=hand";
+  assert.ok(server.paths.includes(url));
+  const response = await fetch(server.origin + url);
+  assert.match(response.headers.get("content-type"), /javascript/);
+  assert.equal(await response.text(), "export {}");
   assert.equal((await fetch(server.origin, { method: "HEAD" })).status, 200);
   assert.equal((await fetch(server.origin, { method: "POST" })).status, 405);
   for (const path of [
+    "/" + loader + "?task=pose",
+    "/comparison/attention-gru.onnx",
     "/comparison/desktop-dense.onnx",
     "/models/candidate/manifest.json",
     "/index.html?x=1",

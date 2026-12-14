@@ -11,12 +11,12 @@ import {
   type LiveRecognitionSnapshot,
 } from "../live/liveRecognitionSession";
 import {
-  defaultSelection,
-  recognitionProfile,
+  installedModels,
+  type ModelId,
   type InferenceBundle,
   type ModelSelection,
 } from "../modelBundle/comparisonModels";
-import { ModelBundleSession, type VerifiedModelBundle } from "../modelBundle/modelBundleSession";
+import type { ModelBundleSession, VerifiedModelBundle } from "../modelBundle/modelBundleSession";
 import type { TimingSink } from "../performance/timing";
 
 type BundleLoader = Pick<ModelBundleSession, "status" | "load"> &
@@ -35,6 +35,7 @@ export interface LiveRuntime extends VideoFrames {
 
 export interface LiveDemoOptions {
   readonly cameraEnvironment?: CameraEnvironment;
+  readonly models?: readonly ModelId[];
   readonly modelBundleUrl?: string;
   readonly modelBundleSession?: BundleLoader;
   readonly liveRuntime?: LiveRuntime;
@@ -53,13 +54,18 @@ const browserRuntime: LiveRuntime = {
     new LiveRecognitionSession({ bundle, taskBuffers, onState, timing }),
 };
 
-function useVerifiedBundle(loader: BundleLoader, url: string) {
-  const [status, setStatus] = useState(loader.status);
+// Reference loaders are opt-in. The interactive demo never reads a cached
+// SignLab bundle or contacts its manifest endpoint.
+function useVerifiedBundle(loader: BundleLoader | undefined, url: string) {
+  const [status, setStatus] = useState<ModelBundleSession["status"]>(
+    loader?.status ?? { phase: "idle", active: null },
+  );
   const [bundle, setBundle] = useState<VerifiedModelBundle | null>(null);
   const pending = useRef<AbortController | null>(null);
 
   const activate = useCallback(
     async (action: "load" | "rollback") => {
+      if (!loader || !url) return false;
       pending.current?.abort();
       const controller = new AbortController();
       pending.current = controller;
@@ -181,7 +187,7 @@ function runRecognition(
 
   async function initialize() {
     try {
-      const assets = await runtime.loadAssets(signal, recognitionProfile(bundle.selection).desktop);
+      const assets = await runtime.loadAssets(signal, "selection" in bundle);
       if (signal.aborted) return;
       session = runtime.createSession(bundle, assets, onState, timing);
       await session.initialize();
@@ -202,28 +208,37 @@ const loading: LiveRecognitionSnapshot = {
 
 export function useLiveDemo({
   cameraEnvironment,
-  modelBundleUrl = import.meta.env.VITE_SIGNLAB_MODEL_BUNDLE_URL ?? "",
+  models = installedModels,
+  modelBundleUrl = "",
   modelBundleSession,
   liveRuntime = browserRuntime,
   timing,
 }: LiveDemoOptions = {}) {
   const videoRef = useRef<HTMLVideoElement>(null);
-  const [selection, setSelection] = useState<ModelSelection>(defaultSelection);
-  const loader = useMemo(
-    () => modelBundleSession ?? new ModelBundleSession(),
-    [modelBundleSession],
-  );
+  const [selection, setSelection] = useState<ModelSelection>(() => ({
+    primary: models[0] ?? "desktop-dense",
+    compare: false,
+  }));
+  const loader = models.length ? undefined : modelBundleSession;
   const {
-    status: bundleStatus,
-    bundle,
+    status: referenceStatus,
+    bundle: reference,
     activate,
-  } = useVerifiedBundle(loader, modelBundleUrl.trim());
+  } = useVerifiedBundle(loader, loader ? modelBundleUrl.trim() : "");
+  const desktop = models.length > 0;
+  const bundle = useMemo<InferenceBundle | null>(
+    () => (desktop ? { id: selection.primary, version: "1", selection } : reference),
+    [desktop, selection, reference],
+  );
+  const bundleStatus: ModelBundleSession["status"] = desktop
+    ? { phase: "ready", active: { id: selection.primary, version: "1" } }
+    : referenceStatus;
   const {
     state: camera,
     canRequest,
     stop,
     ...controls
-  } = useCameraSession(cameraEnvironment, timing, recognitionProfile(selection).frameRate);
+  } = useCameraSession(cameraEnvironment, timing, desktop ? 30 : 20);
   const [snapshot, setSnapshot] = useState<LiveRecognitionSnapshot | null>(null);
   const runtimeFailed = snapshot?.phase === "failed";
   const running = camera.status === "active" && camera.stream !== null;
@@ -242,7 +257,7 @@ export function useLiveDemo({
     if (!video || !bundle || !running || runtimeFailed) return;
     const close = runRecognition(
       video,
-      { ...bundle, selection },
+      bundle,
       liveRuntime,
       (next) => {
         setSnapshot(next);
@@ -254,7 +269,7 @@ export function useLiveDemo({
       close();
       setSnapshot((current) => (current?.phase === "failed" ? current : null));
     };
-  }, [bundle, selection, running, runtimeFailed, liveRuntime, camera.stream, stop, timing]);
+  }, [bundle, running, runtimeFailed, liveRuntime, camera.stream, stop, timing]);
 
   const requestId =
     running && bundle && !runtimeFailed ? snapshot?.stableResult?.requestId : undefined;
@@ -295,7 +310,8 @@ export function useLiveDemo({
     selection,
     selectModels(next: ModelSelection) {
       if (camera.stream || camera.status === "requesting" || camera.status === "switching") return;
-      setSelection(recognitionProfile(next).desktop ? { ...next, compare: false } : next);
+      if (!models.includes(next.primary)) return;
+      setSelection({ ...next, compare: models.length > 1 && next.compare });
       setSnapshot(null);
     },
     camera,
@@ -308,7 +324,7 @@ export function useLiveDemo({
       runtimeFailed || (!bundle && (!modelBundleUrl.trim() || bundleStatus.phase === "error")),
     retryAvailable: runtimeFailed || bundleStatus.phase === "error",
     retrySetup,
-    rollbackAvailable: bundleStatus.rollbackAvailable === true && !!loader.rollback,
+    rollbackAvailable: bundleStatus.rollbackAvailable === true && !!loader?.rollback,
     restorePrevious,
   } as const;
 }

@@ -6,7 +6,7 @@ import type {
   SourceMirrorState,
 } from "./candidatePreprocessing";
 
-export const CANDIDATE_INFERENCE_PROTOCOL_VERSION = "signlab-candidate-inference-worker/2" as const;
+export const CANDIDATE_INFERENCE_PROTOCOL_VERSION = "signlab-candidate-inference-worker/3" as const;
 
 export interface CandidateInferenceInput {
   readonly frames: readonly CandidateFrame[];
@@ -21,8 +21,8 @@ export interface InitializeCandidateInference {
   readonly modelId?: ModelId;
   readonly modelBuffer: ArrayBuffer;
   readonly peers?: readonly ModelBytes[];
-  readonly featurePlanBuffer: ArrayBuffer;
-  readonly decisionPolicyBuffer: ArrayBuffer;
+  readonly featurePlanBuffer?: ArrayBuffer;
+  readonly decisionPolicyBuffer?: ArrayBuffer;
 }
 
 export interface ClassifyCandidate {

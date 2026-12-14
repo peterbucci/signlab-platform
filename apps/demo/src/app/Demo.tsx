@@ -1,12 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
-import {
-  alternatives,
-  isAlternative,
-  modelNames,
-  recognitionProfile,
-} from "../modelBundle/comparisonModels";
+import { installedModels, isDesktopModel, modelNames } from "../modelBundle/comparisonModels";
 import { benchmarkTiming } from "../performance/benchmark";
 import { HandMark, Icon } from "./Icons";
 import { Results } from "./Results";
@@ -21,8 +16,7 @@ export function Demo() {
   const pending = camera.status === "requesting" || camera.status === "switching";
   const busy = active || paused || pending;
   const ready = !!bundleStatus.active && !previewOnly;
-  const desktop = recognitionProfile(demo.selection).desktop;
-  const showModels = !!bundleStatus.active && alternatives.length > 0;
+  const showModels = !!bundleStatus.active && installedModels.length > 0;
   const mode = previewOnly ? "Preview only" : ready ? "Recognition" : "Verifying model";
   const message = paused
     ? "Camera paused"
@@ -54,12 +48,10 @@ export function Demo() {
               aria-describedby="model-hint"
               onChange={(event) => {
                 const primary = event.target.value;
-                if (primary === "tcn" || isAlternative(primary))
-                  demo.selectModels({ ...demo.selection, primary });
+                if (isDesktopModel(primary)) demo.selectModels({ ...demo.selection, primary });
               }}
             >
-              <option value="tcn">{modelNames.tcn}</option>
-              {alternatives.map((id) => (
+              {installedModels.map((id) => (
                 <option key={id} value={id}>
                   {modelNames[id]}
                 </option>
@@ -70,7 +62,7 @@ export function Demo() {
             <input
               type="checkbox"
               checked={demo.selection.compare}
-              disabled={busy || desktop}
+              disabled={busy || installedModels.length < 2}
               aria-describedby="model-hint"
               onChange={(event) =>
                 demo.selectModels({ ...demo.selection, compare: event.target.checked })
@@ -81,13 +73,9 @@ export function Demo() {
           <p id="model-hint">
             {busy
               ? "Stop the camera to change models."
-              : desktop
-                ? "One hand, 30 FPS target. Choose TCN or GRU to compare models."
-                : demo.selection.compare
-                  ? "Compares all models on the same clip using two-hand tracking at 20 FPS."
-                  : demo.selection.primary === "attention-gru"
-                    ? "Uses hands and body position. Keep your shoulders in view."
-                    : "Uses hand movement and can recognize other motion."}
+              : demo.selection.compare
+                ? "All installed models share one hand tracker and the same gesture."
+                : "Original desktop model. One hand, 30 FPS target."}
           </p>
         </div>
       )}

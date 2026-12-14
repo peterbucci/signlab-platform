@@ -18,8 +18,8 @@ The parity tests verify SHA-256 against the original file bytes.
 | `popsign-constructed-calibration-policy-v1.json` | `docs/reports/`                                |
 
 The MediaPipe task lock records the source URLs, model cards, sizes, hashes and Apache-2.0 license
-of the external tasks. Only the setup process uses those URLs. During startup the browser verifies
-the two task files served from its own origin.
+of the external tasks. Only the setup process uses those URLs. The current demo verifies the hand
+task only.
 
 ## Test evidence
 
@@ -37,40 +37,21 @@ graph from SignLab's `tests/test_candidate_runtime_goldens.py` in memory. Its SH
 public golden before its outputs are compared. This exercises the WASM runtime and preprocessing.
 Measuring sign recognition accuracy requires separate annotated sessions.
 
-## Live detection
+## Desktop detection and inference
 
-For Dense + Attention #459, [desktop-detection-v1.json](desktop-detection-v1.json) records the
-original desktop thresholds from `src/core/config/thresholds.py`. The implementation follows
+[desktop-detection-v1.json](desktop-detection-v1.json) records the original desktop thresholds from
+`src/core/config/thresholds.py`. The implementation follows
 `frontends/live/segmentation/motion_segmenter.py` and the live controller. Motion is the mean
 absolute change across 63 image coordinates in float32. Start on the third consecutive change of at
-least 0.003. End on the sixth consecutive change of at most 0.0015. The desktop feature plan sets
-the ten-observation minimum. Valid segments trigger five frames of cooldown.
+least 0.003 and end on the sixth consecutive change of at most 0.0015. The
+[desktop feature plan](desktop-pos-vel-30-v1.json) sets the ten-observation minimum and defines the
+30 x 126 position and velocity input. Valid segments trigger five frames of cooldown.
 
-For TCN, GRU and shared comparisons the browser verifies the original segmenter before applying the
-local [`live-detection-v1.json`](live-detection-v1.json) policy. It compares palm speed with the
-second-fastest fingertip speed relative to the palm. This allows two moving fingers to start a
-gesture. A single errant tip cannot start one. The noise floor is 4,000 millionths of a normalized
-image coordinate per sample, measured as the sum of absolute x and y changes.
+[comparison-models-v1.json](comparison-models-v1.json) lists the SHA-256 and byte count of each
+original export. The [Dense](../../../tools/export_desktop_dense.py),
+[TCN](../../../tools/export_desktop_tcn.py) and [LSTM](../../../tools/export_desktop_lstm.py)
+exporters pin the original Keras checkpoints. All three share the five labels in the same order.
+They return the first maximum on valid input. No idle or Other label was trained.
 
-Live smoothing weights the newest speed at 75%. After 100 ms of settling, a new sign can start
-immediately. Source interruptions and maximum-duration cutoffs still require cooldown. Reference
-replay keeps the original palm-only motion, smoothing, settling and cooldown rules. These live
-settings are experimental. The deterministic tests cover timing and boundaries. They cannot
-establish accuracy or false activation rates on signers.
-
-## Local model comparison
-
-[comparison-models-v1.json](comparison-models-v1.json) pins the exact byte counts and SHA-256
-digests of the private PopSign attention GRU and the
-[reproducible #459 export](../../../tools/export_desktop_dense.py). The GRU uses the combined
-64-step hand and shoulder representation. Synthetic tensor hashes in the preprocessing tests cover
-the Python feature transforms. The desktop model uses
-[desktop-pos-vel-30-v1.json](desktop-pos-vel-30-v1.json), including the original normalization and
-smoothing. These model exports are for local development only.
-
-The verified constructed calibration policy remains part of the original bundle and the archived
-parity checks. The desktop predictor has no idle label for this export, so #459 always returns the
-first highest-scoring label on a valid clip, including in comparison mode. For TCN and GRU,
-[live-decision-v1.json](live-decision-v1.json) uses raw class scores, a minimum winning score and a
-minimum margin over the runner-up. These thresholds are provisional. Calibrate on separate
-development sessions before evaluating on held-out signers.
+The historical candidate feature plan, calibration and live policies remain for isolated reference
+and regression tests. They do not select models or modify desktop predictions.

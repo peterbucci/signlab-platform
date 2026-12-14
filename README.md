@@ -6,9 +6,9 @@ A research workspace for five-gesture recognition, with a browser demo that proc
 
 ## Try the camera demo
 
-The [issue #12 implementation](https://github.com/peterbucci/signlab-platform/issues/12) adapts the [original SignLab web app](https://github.com/peterbucci/signlab/tree/c923c4ae82e87f558ca1196b4861b581de29fa13/apps/web). A clean checkout opens in **Preview only** mode. Recognition requires the verified local development model and MediaPipe tasks. No trained candidate or participant footage ships with the demo.
+The [issue #12 implementation](https://github.com/peterbucci/signlab-platform/issues/12) adapts the [original SignLab web app](https://github.com/peterbucci/signlab/tree/c923c4ae82e87f558ca1196b4861b581de29fa13/apps/web). A clean checkout opens in **Preview only** mode. Recognition requires a verified original desktop export and the MediaPipe hand tracker. Trained weights and participant footage stay private.
 
-With the verified Dense + Attention #459 export installed, the demo opens in desktop mode. It tracks one hand and targets 30 FPS. Otherwise the Hand-local TCN is selected. To compare the installed models on a shared clip, select TCN or Attention GRU while stopped and check **Compare on the same gesture**. This uses the two-hand detector and pose tracking at a 20 FPS target.
+The demo offers **Dense + Attention #459**, **TCN #439** and **LSTM #417**, in order of their [historical desktop results](docs/MIGRATION.md#what-is-available-immediately). It selects the first installed model. All three use the same single-hand detector and target 30 FPS. Enable **Compare on the same gesture** before starting the camera to compare their predictions on identical input.
 
 Follow the [setup and verification guide](apps/demo/README.md) to run either mode without a research API.
 

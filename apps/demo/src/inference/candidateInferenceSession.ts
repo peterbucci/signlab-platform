@@ -2,7 +2,7 @@ import * as ort from "onnxruntime-web/wasm";
 
 import decisionPolicy from "../../resources/popsign-constructed-calibration-policy-v1.json";
 import featurePlan from "../../resources/hand-local-64-1.default.json";
-import { isAlternative, verifyAlternative, type ModelId } from "../modelBundle/comparisonModels";
+import { isDesktopModel, verifyDesktopModel, type ModelId } from "../modelBundle/comparisonModels";
 import {
   exactJson,
   scoreDesktop,
@@ -18,26 +18,21 @@ import {
   type ClassifyCandidate,
   type InitializeCandidateInference,
 } from "./candidateInferenceProtocol";
-import { preprocessCandidate, preprocessCombined } from "./candidatePreprocessing";
+import { preprocessCandidate } from "./candidatePreprocessing";
 import { desktopRejection, preprocessDesktop } from "./desktopPreprocessing";
 
-// All share the first five labels. Only the hand-local TCN learned an Other class.
-const contracts = {
-  tcn: { steps: 64, width: 126, output: "probabilities", classes: 6 },
-  "attention-gru": { steps: 64, width: 134, output: "Identity:0", classes: 5 },
-  "desktop-dense": { steps: 30, width: 126, output: "probabilities", classes: 5 },
-} as const satisfies Record<ModelId, object>;
+// Only the independent reference fixture uses a 64-step, six-class tensor.
+type EngineId = ModelId | "reference";
+const referenceContract = { steps: 64, width: 126, classes: 6 };
+const desktopContract = { steps: 30, width: 126, classes: 5 };
 
-function features(id: ModelId, { frames, sourceMirrorState, quality }: CandidateInferenceInput) {
-  switch (id) {
-    case "tcn":
-      return preprocessCandidate(frames, sourceMirrorState, quality, featurePlan).values;
-    case "attention-gru":
-      return preprocessCombined(frames, sourceMirrorState, quality);
-    case "desktop-dense":
-      if (sourceMirrorState !== "not_mirrored") throw new Error("desktop.mirror.invalid");
-      return desktopRejection(frames) ?? preprocessDesktop(frames);
-  }
+function features(
+  desktop: boolean,
+  { frames, sourceMirrorState, quality }: CandidateInferenceInput,
+) {
+  if (!desktop) return preprocessCandidate(frames, sourceMirrorState, quality, featurePlan).values;
+  if (sourceMirrorState !== "not_mirrored") throw new Error("desktop.mirror.invalid");
+  return desktopRejection(frames) ?? preprocessDesktop(frames);
 }
 
 export interface CandidateInferenceEngine {
@@ -45,7 +40,7 @@ export interface CandidateInferenceEngine {
   close(): Promise<void> | void;
 }
 
-type EngineFactory = (model: ArrayBuffer, id: ModelId) => Promise<CandidateInferenceEngine>;
+type EngineFactory = (model: ArrayBuffer, id: EngineId) => Promise<CandidateInferenceEngine>;
 
 export const CANDIDATE_BROWSER_RUNTIME = Object.freeze({
   backend: "wasm",
@@ -54,9 +49,10 @@ export const CANDIDATE_BROWSER_RUNTIME = Object.freeze({
 
 export async function createCandidateInferenceEngine(
   modelBuffer: ArrayBuffer,
-  id: ModelId = "tcn",
+  id: EngineId = "reference",
 ): Promise<CandidateInferenceEngine> {
-  const { steps, width, output: outputName, classes } = contracts[id];
+  const { steps, width, classes } = id === "reference" ? referenceContract : desktopContract;
+  const outputName = "probabilities";
   ort.env.wasm.numThreads = CANDIDATE_BROWSER_RUNTIME.wasmThreads;
   ort.env.wasm.proxy = false;
   const session = await ort.InferenceSession.create(new Uint8Array(modelBuffer), {
@@ -119,7 +115,7 @@ const safeId = (value: number) => Number.isSafeInteger(value) && value >= 0;
 const elapsed = (start: number, end: number) => Math.max(0, end - start);
 
 export class CandidateInferenceSession {
-  private readonly engines = new Map<ModelId, CandidateInferenceEngine>();
+  private readonly engines = new Map<EngineId, CandidateInferenceEngine>();
   private bundle: { readonly id: string; readonly version: string } | null = null;
   private initializing = false;
   private busy = false;
@@ -154,19 +150,29 @@ export class CandidateInferenceSession {
     this.initializing = true;
     const started = this.now();
     try {
-      requireExactJson(message.featurePlanBuffer, featurePlan);
-      requireExactJson(message.decisionPolicyBuffer, decisionPolicy);
-      const primary = message.modelId ?? "tcn";
+      const primary = message.modelId;
+      if (primary === undefined) {
+        if (!message.featurePlanBuffer || !message.decisionPolicyBuffer) throw new Error();
+        requireExactJson(message.featurePlanBuffer, featurePlan);
+        requireExactJson(message.decisionPolicyBuffer, decisionPolicy);
+      } else if (
+        !isDesktopModel(primary) ||
+        message.bundle.id !== primary ||
+        message.bundle.version !== "1" ||
+        message.featurePlanBuffer ||
+        message.decisionPolicyBuffer
+      ) {
+        throw new Error();
+      }
       const models = [
-        { modelId: primary, modelBuffer: message.modelBuffer },
+        { modelId: primary ?? ("reference" as const), modelBuffer: message.modelBuffer },
         ...(message.peers ?? []),
       ];
-      if (models.length > Object.keys(contracts).length) throw new Error();
-      for (const { modelId, modelBuffer } of models) {
-        if (this.engines.has(modelId)) throw new Error();
-        if (modelId !== "tcn") {
-          if (!isAlternative(modelId)) throw new Error();
-          await verifyAlternative(modelId, modelBuffer);
+      for (const [index, { modelId, modelBuffer }] of models.entries()) {
+        if (this.engines.has(modelId) || (index > 0 && primary === undefined)) throw new Error();
+        if (modelId !== "reference" || index > 0) {
+          if (!isDesktopModel(modelId)) throw new Error();
+          await verifyDesktopModel(modelId, modelBuffer);
         }
         if (this.stopped) return;
         const engine = await this.createEngine(modelBuffer, modelId);
@@ -176,8 +182,7 @@ export class CandidateInferenceSession {
         }
         this.engines.set(modelId, engine);
       }
-      this.bundle =
-        primary === "tcn" ? Object.freeze({ ...message.bundle }) : { id: primary, version: "1" };
+      this.bundle = Object.freeze({ ...message.bundle });
       this.post({
         type: "ready",
         protocolVersion: CANDIDATE_INFERENCE_PROTOCOL_VERSION,
@@ -205,23 +210,24 @@ export class CandidateInferenceSession {
     this.busy = true;
     const started = this.now();
     try {
-      // Comparison is opt-in. Reuse this exact bounded event and discard it
-      // immediately. Never enqueue competing events or rerun the landmarker.
+      // All original classifiers share the same one-hand transform. Compute
+      // the tensor once, then feed identical values to each selected engine.
+      const desktop = !this.engines.has("reference");
+      let tensor;
+      try {
+        tensor = features(desktop, message.input);
+      } catch {
+        this.fail("candidate.inference.input.invalid", message.requestId, false);
+        return;
+      }
+      const preprocessed = this.now();
+      const preprocessingMs = elapsed(started, preprocessed);
       const comparisons = [];
       let scored: ScoredCandidateDecision | undefined;
-      let preprocessingMs = 0,
-        inferenceMs = 0,
+      let inferenceMs = 0,
         decisionMs = 0;
-      let cursor = started;
+      let cursor = preprocessed;
       for (const [modelId, engine] of this.engines) {
-        let tensor;
-        try {
-          tensor = features(modelId, message.input);
-        } catch {
-          this.fail("candidate.inference.input.invalid", message.requestId, false);
-          return;
-        }
-        const preprocessed = this.now();
         let probabilities: unknown;
         try {
           if (typeof tensor !== "string") probabilities = await engine.run(tensor);
@@ -242,19 +248,18 @@ export class CandidateInferenceSession {
         const result: ScoredCandidateDecision | null =
           typeof tensor === "string"
             ? { decision: { kind: "abstain" }, reason: tensor, rankedScores: [] }
-            : modelId === "desktop-dense"
+            : desktop
               ? scoreDesktop(probabilities)
-              : scoreLive(probabilities, contracts[modelId].classes);
+              : scoreLive(probabilities, 6);
         if (!result) {
           this.fail("candidate.inference.output.invalid", message.requestId, false);
           return;
         }
         scored ??= result;
-        if (this.engines.size > 1)
+        if (this.engines.size > 1 && modelId !== "reference")
           comparisons.push({ modelId, decision: result.decision, reason: result.reason });
-        preprocessingMs += elapsed(cursor, preprocessed);
+        inferenceMs += elapsed(cursor, inferred);
         cursor = this.now();
-        inferenceMs += elapsed(preprocessed, inferred);
         decisionMs += elapsed(inferred, cursor);
       }
       if (!scored || this.stopped) return;

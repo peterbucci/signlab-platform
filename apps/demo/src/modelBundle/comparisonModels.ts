@@ -2,50 +2,38 @@ import catalog from "../../resources/comparison-models-v1.json";
 import { readBoundedResponse } from "../network/readBoundedResponse";
 import type { VerifiedModelBundle } from "./modelBundleSession";
 
-export type AlternativeId = keyof typeof catalog;
-export type ModelId = "tcn" | AlternativeId;
+export type ModelId = keyof typeof catalog;
 
 export const modelNames = {
-  tcn: "Hand-local TCN",
-  "attention-gru": "Attention GRU",
   "desktop-dense": "Dense + Attention #459",
+  "desktop-tcn": "TCN #439",
+  "desktop-lstm": "LSTM #417",
 } as const satisfies Record<ModelId, string>;
 
-export function isAlternative(value: unknown): value is AlternativeId {
+export function isDesktopModel(value: unknown): value is ModelId {
   return typeof value === "string" && Object.hasOwn(catalog, value);
 }
 
-// Only the local launcher supplies this list. Neither a URL parameter nor local
-// storage can nominate another model or alter the pinned model contracts.
-export const alternatives = (import.meta.env.SIGNLAB_COMPARISONS ?? []).filter(isAlternative);
+// Only the local launcher may supply a reviewed and verified subset. The catalog
+// orders the checkpoints by their historical desktop feedback.
+export const installedModels = Object.keys(catalog)
+  .filter(isDesktopModel)
+  .filter((id) => import.meta.env.SIGNLAB_COMPARISONS?.includes(id));
 
 export interface ModelSelection {
   readonly primary: ModelId;
   readonly compare: boolean;
 }
-// Only the interactive local demo changes its default. The reference harness
-// must select a different pipeline explicitly to keep old reports comparable.
-export const defaultSelection: ModelSelection = {
-  primary:
-    import.meta.env.SIGNLAB_BENCHMARK !== true && alternatives.includes("desktop-dense")
-      ? "desktop-dense"
-      : "tcn",
-  compare: false,
-};
 
-const profiles = {
-  tcn: { desktop: false, frameRate: 20 },
-  "attention-gru": { desktop: false, frameRate: 20 },
-  "desktop-dense": { desktop: true, frameRate: 30 },
-} as const;
-
-export function recognitionProfile(selection?: ModelSelection) {
-  return profiles[selection?.primary ?? "tcn"];
+export interface DesktopBundle {
+  readonly id: ModelId;
+  readonly version: "1";
+  readonly selection: ModelSelection;
 }
 
-export interface InferenceBundle extends VerifiedModelBundle {
-  readonly selection?: ModelSelection;
-}
+// Preserve the synthetic reference tests without requiring or fabricating an
+// unrelated 64-frame model bundle for an original 30-frame checkpoint.
+export type InferenceBundle = DesktopBundle | VerifiedModelBundle;
 
 export interface ModelBytes {
   readonly modelId: ModelId;
@@ -56,15 +44,15 @@ function invalid(): never {
   throw new Error("comparison.asset.invalid");
 }
 
-export async function verifyAlternative(id: AlternativeId, buffer: ArrayBuffer): Promise<void> {
-  if (!isAlternative(id) || buffer.byteLength !== catalog[id].bytes) invalid();
+export async function verifyDesktopModel(id: ModelId, buffer: ArrayBuffer): Promise<void> {
+  if (!isDesktopModel(id) || buffer.byteLength !== catalog[id].bytes) invalid();
   const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", buffer));
   const digest = Array.from(hash, (byte) => byte.toString(16).padStart(2, "0")).join("");
   if ("sha256:" + digest !== catalog[id].sha256) invalid();
 }
 
-async function loadAlternative(id: AlternativeId, signal: AbortSignal) {
-  if (!alternatives.includes(id)) invalid();
+async function loadDesktopModel(id: ModelId, signal: AbortSignal) {
+  if (!installedModels.includes(id)) invalid();
   const response = await fetch("/comparison/" + id + ".onnx", {
     signal,
     mode: "same-origin",
@@ -79,18 +67,14 @@ async function loadAlternative(id: AlternativeId, signal: AbortSignal) {
   return buffer;
 }
 
-export async function loadSelectedModels(bundle: InferenceBundle, signal: AbortSignal) {
-  const { primary, compare } = bundle.selection ?? { primary: "tcn", compare: false };
-  // A single-hand desktop capture cannot supply the GRU's shoulder inputs.
-  if (primary === "desktop-dense" && compare) invalid();
-  const others = compare ? (["tcn", ...alternatives] as const).filter((id) => id !== primary) : [];
+export async function loadSelectedModels(bundle: DesktopBundle, signal: AbortSignal) {
+  const { primary, compare } = bundle.selection;
+  if (primary !== bundle.id || !installedModels.includes(primary)) invalid();
+  const peers = compare ? installedModels.filter((id) => id !== primary) : [];
   return Promise.all(
-    [primary, ...others].map(async (modelId): Promise<ModelBytes> => ({
+    [primary, ...peers].map(async (modelId): Promise<ModelBytes> => ({
       modelId,
-      modelBuffer:
-        modelId === "tcn"
-          ? await bundle.bytesByRole.model.arrayBuffer()
-          : await loadAlternative(modelId, signal),
+      modelBuffer: await loadDesktopModel(modelId, signal),
     })),
   );
 }

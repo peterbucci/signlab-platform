@@ -160,7 +160,33 @@ describe("candidate inference session", () => {
     });
   });
 
-  it("rejects unknown, corrupt and duplicate models and releases partial setup", async () => {
+  it("rejects retired model IDs, unexpected contracts and corrupt desktop bytes before creating an engine", async () => {
+    for (const [modelId, id] of [
+      ["attention-gru", "attention-gru"],
+      ["tcn", "tcn"],
+      ["desktop-tcn", "desktop-dense"],
+      ["desktop-dense", "desktop-dense"],
+      ["desktop-tcn", "desktop-tcn"],
+      ["desktop-lstm", "desktop-lstm"],
+    ] as const) {
+      const messages: CandidateInferenceWorkerOutput[] = [];
+      const make = vi.fn();
+      const session = new CandidateInferenceSession(make, (msg) => messages.push(msg));
+      await session.handle({
+        type: "initialize",
+        protocolVersion: CANDIDATE_INFERENCE_PROTOCOL_VERSION,
+        bundle: { id, version: "1" },
+        modelId,
+        modelBuffer: new ArrayBuffer(1),
+      } as InitializeCandidateInference);
+      expect(make).not.toHaveBeenCalled();
+      expect(messages).toMatchObject([
+        { type: "failure", fatal: true, code: "candidate.inference.initialization.failed" },
+      ]);
+    }
+  });
+
+  it("keeps reference fixtures isolated and releases partial setup when peers are supplied", async () => {
     for (const modelId of ["desktop-dense", "attention-gru", "tcn", "unsupported"] as const) {
       const messages: CandidateInferenceWorkerOutput[] = [];
       const close = vi.fn();

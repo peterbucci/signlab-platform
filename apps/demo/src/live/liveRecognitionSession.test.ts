@@ -142,7 +142,11 @@ function harness(timing?: TimingSink, desktop = false) {
   };
   const session = new LiveRecognitionSession({
     bundle: desktop
-      ? { ...bundle, selection: { primary: "desktop-dense", compare: false } }
+      ? {
+          id: "desktop-dense",
+          version: "1",
+          selection: { primary: "desktop-dense", compare: false },
+        }
       : bundle,
     timing,
     taskBuffers: {

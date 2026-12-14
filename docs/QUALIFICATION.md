@@ -10,9 +10,9 @@ A `hold` result lists the failed or missing checks. Neither result authorizes mo
 The [Windows reference laptop](benchmarks/device-v1.json) remains on **hold**. This
 is a generated, no-person control. No signed decisions, annotated presentation times,
 real-sign error rates or slower-device comparisons are available. The selected fallback
-requests a retry on unsafe overlap. It was tested with injected delays. Full CPU tracking
-remains the default. The [earlier trials](PERFORMANCE.md#hand-only-trial-43) explain
-why neither experimental mode was selected.
+requests a retry on unsafe overlap. This scorecard refers to the historical two-hand TCN
+and pose pipeline. The current single-hand desktop reports use a separate format and do not
+qualify against that scorecard. See the [current benchmark](PERFORMANCE.md#run-the-browser-benchmark).
 
 The original canvas changed color every 50 ms and let the browser sample it at 20 Hz.
 That generated about 18 FPS in the stage study. The paced control additionally requests
@@ -20,13 +20,9 @@ one frame per draw. It keeps the same canvas dimensions, requested rate and call
 measurement. The runner checks the actual stream settings. This changes the generated
 source only. Keep these series separate. Neither is a physical webcam test.
 
-Run in `apps/demo` with the verified local assets. The second command intentionally returns
+To inspect a historical reference report from `apps/demo`, run
+`node benchmark/qualify.mjs "<archived-report.json>"`. The command intentionally returns
 a hold without a separate evidence record. Store output outside the checkout.
-
-```sh
-node benchmark/runReference.mjs --visible --paced-canvas --pairs=3 --seconds=60 > "<report.json>"
-node benchmark/qualify.mjs "<report.json>"
-```
 
 The machine used Balanced power with ordinary background activity and no thermal telemetry.
 This series exercised the actual MediaPipe workers with no signer. The driver and classifier

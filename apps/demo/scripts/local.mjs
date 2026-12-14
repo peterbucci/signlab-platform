@@ -5,7 +5,7 @@ import { extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
-import { budgets, candidatePrefix, loadAssets, loadComparisons, sha256 } from "./assets.mjs";
+import { loadHandTask, loadComparisons, sha256 } from "./assets.mjs";
 import { staticFiles } from "./checkRelease.mjs";
 
 const appRoot = fileURLToPath(new URL("../", import.meta.url));
@@ -29,11 +29,10 @@ const types = {
 
 // Only exact URLs in the verified in-memory snapshot are reachable, even on Windows.
 async function listen(files, port) {
-  // MediaPipe needs separate module identities to initialize the two task factories.
+  // The hand landmarker requests its own module identity.
   for (const [url, bytes] of files) {
     if (url.includes("vision_wasm_module_internal") && url.endsWith(".js")) {
       files.set(url + "?task=hand", bytes);
-      files.set(url + "?task=pose", bytes);
     }
   }
   let origin;
@@ -94,7 +93,6 @@ export async function buildSnapshot(
   recognition,
   benchmark = false,
   profile = false,
-  handOnly = false,
   comparisons = [],
 ) {
   const root = await mkdtemp(join(tmpdir(), "signlab-demo-"));
@@ -106,15 +104,9 @@ export async function buildSnapshot(
       build: { outDir: root, emptyOutDir: false },
       define: {
         "import.meta.env.SIGNLAB_COMPARISONS": JSON.stringify(recognition ? comparisons : []),
-        "import.meta.env.SIGNLAB_HAND_ONLY": JSON.stringify(benchmark && handOnly),
+        "import.meta.env.SIGNLAB_HAND_ONLY": JSON.stringify(recognition),
         "import.meta.env.SIGNLAB_PROFILE": JSON.stringify(benchmark && profile),
         "import.meta.env.SIGNLAB_BENCHMARK": JSON.stringify(benchmark),
-        "import.meta.env.VITE_SIGNLAB_MODEL_BUNDLE_URL": JSON.stringify(
-          recognition ? candidatePrefix : "",
-        ),
-        "import.meta.env.VITE_SIGNLAB_TRUSTED_MODEL_MANIFEST_SHA256": JSON.stringify(
-          recognition ? budgets.candidateBundle.manifestSha256 : "",
-        ),
       },
     });
     return await staticFiles(root, { local: recognition });
@@ -126,45 +118,40 @@ export async function buildSnapshot(
 }
 
 export async function startLocal({
-  bundleRoot = process.env.SIGNLAB_BUNDLE_ROOT,
   taskRoot = process.env.SIGNLAB_TASK_ROOT,
   comparisonRoot = process.env.SIGNLAB_COMPARISON_ROOT,
   benchmark = false,
   profile = false,
-  handOnly = false,
   port = 0,
 } = {}) {
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error("demo.port.invalid");
-  if (handOnly && !benchmark) throw new Error("demo.tracking.benchmark_required");
-  const assets = await loadAssets(
-    resolve(appRoot, bundleRoot ?? "../../artifacts/story37-parity-bundle"),
-    resolve(appRoot, taskRoot ?? "../../artifacts/mediapipe"),
-    taskRoot === undefined,
-    handOnly,
+  // Stale PopSign files cannot enable recognition, including on a machine
+  // with no original desktop exports installed.
+  const models = await loadComparisons(
+    resolve(appRoot, comparisonRoot ?? "../../artifacts/comparison"),
   );
-  const recognition = assets.size > 0;
-  const models = recognition
-    ? await loadComparisons(
-        resolve(appRoot, comparisonRoot ?? "../../artifacts/comparison"),
-        handOnly,
+  const assets = models.size
+    ? await loadHandTask(
+        resolve(appRoot, taskRoot ?? "../../artifacts/mediapipe"),
+        taskRoot === undefined,
       )
     : new Map();
-  const comparisons = [...models.keys()];
+  const recognition = assets.size > 0;
+  const comparisons = recognition ? [...models.keys()] : [];
   const { build } = await import("vite");
-  const files = await buildSnapshot(build, recognition, benchmark, profile, handOnly, comparisons);
+  const files = await buildSnapshot(build, recognition, benchmark, profile, comparisons);
   // Identify the exact benchmark build separately from its private inputs.
   const buildSha256 = benchmark
     ? sha256(JSON.stringify([...files.keys()].sort().map((url) => [url, sha256(files.get(url))])))
     : undefined;
   for (const [route, bytes] of assets) files.set(route, bytes);
-  for (const [id, bytes] of models) files.set(`/comparison/${id}.onnx`, bytes);
+  for (const id of comparisons) files.set(`/comparison/${id}.onnx`, models.get(id));
   return { ...(await listen(files, port)), recognition, comparisons, buildSha256 };
 }
 
 async function main() {
   const { values } = parseArgs({
     options: {
-      "bundle-root": { type: "string" },
       "task-root": { type: "string" },
       "comparison-root": { type: "string" },
       port: { type: "string", default: "4176" },
@@ -179,7 +166,6 @@ async function main() {
   process.once("SIGINT", stop);
   process.once("SIGTERM", stop);
   app = await startLocal({
-    bundleRoot: values["bundle-root"],
     taskRoot: values["task-root"],
     comparisonRoot: values["comparison-root"],
     port: Number(values.port),

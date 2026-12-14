@@ -76,7 +76,7 @@ function installReplay() {
       callback = undefined;
       const before = mirror.getAttribute("aria-pressed");
       if (pressure) mirror.click();
-      next(performance.now(), { mediaTime: i / 20, presentedFrames: i + 1 });
+      next(performance.now(), { mediaTime: i / 30, presentedFrames: i + 1 });
       await paint();
       await until(() => callback);
       if (pressure) {
@@ -95,7 +95,11 @@ function installReplay() {
     await until(() => replies.length);
     const { worker, data } = replies.shift();
     requireState(!replies.length && data.valid && data.frameId === id);
-    requireState(data.relativeTimestampUs === id * 50000 && data.taskTimestampMs === id * 50);
+    const timestampUs = Math.round((id * 1_000_000) / 30);
+    requireState(
+      data.relativeTimestampUs === timestampUs &&
+        data.taskTimestampMs === Math.floor(timestampUs / 1000),
+    );
     delivered++;
     worker.dispatchEvent(new MessageEvent("message", { data }));
   }
@@ -157,6 +161,7 @@ await run(
           frames.processed === 8 &&
           frames.replaced === 16 &&
           frames.largeGaps === 4 &&
+          timingMs.pose.max === 0 &&
           !frames.invalid &&
           !gestures.requested,
         "demo.scheduling.accounting",

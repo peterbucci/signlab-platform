@@ -1,10 +1,14 @@
 {
-  "attention-gru": {
-    "bytes": 830227,
-    "sha256": "sha256:eb53b637c35116f096694ab3bb5b2a1a0ae0c529ab53695716812c1816fbb4e7"
-  },
   "desktop-dense": {
     "bytes": 137548,
     "sha256": "sha256:4085987b81a0a713446537e62c9aa1fe6c274216f1eb4d21365c6460b6169388"
+  },
+  "desktop-tcn": {
+    "bytes": 794083,
+    "sha256": "sha256:f9cacfe293151054d5def82b465a2a8553fbb705df90fbf86ef0d048cd02cf69"
+  },
+  "desktop-lstm": {
+    "bytes": 1056800,
+    "sha256": "sha256:966ccf0868d6c6db9b4c8df2af61f22ee3d1d74a2e686f31eac8ee7fb0c9d823"
   }
 }

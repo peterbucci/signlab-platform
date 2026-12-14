@@ -4,8 +4,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { check, createCheckedContext, start, stop, waitMode } from "../browser/checks.mjs";
-import catalog from "../resources/comparison-models-v1.json" with { type: "json" };
-import { budgets } from "../scripts/assets.mjs";
+import { comparisonModels } from "../scripts/assets.mjs";
 import { startLocal } from "../scripts/local.mjs";
 import { aggregatePass } from "./report.mjs";
 
@@ -101,13 +100,9 @@ async function run() {
   const flags = process.argv.slice(4);
   check(
     new Set(flags).size === flags.length &&
-      flags.every((flag) =>
-        ["--hand-only", "--gpu", "--paired", "--visible", "--models"].includes(flag),
-      ),
+      flags.every((flag) => ["--paired", "--visible", "--models"].includes(flag)),
     "replay.arguments",
   );
-  const handOnly = flags.includes("--hand-only");
-  const gpu = flags.includes("--gpu");
   const visible = flags.includes("--visible");
   const paired = flags.includes("--paired");
   const models = flags.includes("--models");
@@ -130,38 +125,44 @@ async function run() {
   }
   let browser, server;
   try {
-    server = await startLocal({ port: 0, benchmark: true, profile: true, handOnly });
-    check(server.recognition, "replay.assets");
-    check(!models || server.comparisons.length > 0, "replay.no_alternatives");
+    server = await startLocal({ port: 0, benchmark: true, profile: true });
+    check(server.recognition && server.comparisons.length > 0, "replay.assets");
+    check(
+      !server.paths.some(
+        (url) => url.startsWith("/models/candidate/") || url.endsWith("pose_landmarker_lite.task"),
+      ),
+      "replay.desktop.staging",
+    );
     browser = await chromium.launch({ channel: "chromium", headless: !visible });
     const { context, traffic } = await createCheckedContext(browser, server, true);
     const page = await context.newPage();
     page.on("pageerror", () => traffic.errors++);
+    const downloads = [];
+    page.on("request", (request) => {
+      if (request.url().endsWith(".onnx")) downloads.push(request.url());
+    });
     async function prepare(modelId) {
-      if (modelId === "tcn") await page.goto(server.origin);
-      else await page.reload();
+      await page.goto(server.origin);
       await waitMode(page, "Recognition");
-      if (models) {
-        const selector = page.getByRole("combobox", { name: "Model", exact: true });
-        await selector.selectOption(modelId);
-        check((await selector.inputValue()) === modelId, "replay.model");
-      }
+      const selector = page.getByRole("combobox", { name: "Model", exact: true });
+      await selector.selectOption(modelId);
+      check((await selector.inputValue()) === modelId, "replay.model");
       await checkSource();
       await page.evaluate(installPlayback);
       await page.locator('input[type="file"]').setInputFiles(path);
     }
-    async function play(iteration) {
+    async function play(modelId, iteration) {
       if (iteration) await page.evaluate(() => window.__signlabBenchmark.repeat());
       await page.evaluate((input) => window.__signlabBenchmark.annotate(input), session);
-      // Starting a second camera session creates new workers. Require a fresh acknowledgment.
-      if (gpu)
-        await page.evaluate(() => {
-          window.__signlabBenchmarkGpu = "requested";
-        });
       await start(page, iteration);
       await page.waitForFunction(() => window.__signlabBenchmark.ready);
-      if (gpu)
-        check(await page.evaluate(() => window.__signlabBenchmarkGpu === "webgl2"), "replay.gpu");
+      check(
+        downloads.length === 1 &&
+          downloads[0] === server.origin + "/comparison/" + modelId + ".onnx",
+        "replay.desktop.model",
+      );
+      downloads.length = 0;
+      await checkSource();
       const requests = traffic.requests;
       await context.setOffline(true);
       await page.evaluate((input) => window.playSession(input), session);
@@ -169,6 +170,7 @@ async function run() {
       const score = await page.evaluate(() => window.__signlabBenchmark.score());
       await stop(page);
       const pass = aggregatePass(await page.evaluate(() => window.__signlabBenchmark.finish()));
+      check(pass.timingMs.pose.max === 0, "replay.desktop.pose");
       await context.setOffline(false);
       check(
         !traffic.errors && !traffic.forbidden && traffic.requests === requests,
@@ -176,40 +178,34 @@ async function run() {
       );
       return { score, pass };
     }
-    // Replay the same 20 Hz media timestamps for every profile. A desktop
+    // Replay the same 20 Hz media timestamps for every model. A desktop
     // camera targets 30 FPS, but synthesizing samples would change its inputs.
-    const tracking = handOnly ? "hands" : "hands-and-pose";
     const runs = [];
-    for (const modelId of models ? ["tcn", ...server.comparisons] : ["tcn"]) {
+    for (const modelId of models ? server.comparisons : server.comparisons.slice(0, 1)) {
       await prepare(modelId);
-      const first = await play(0);
-      const desktop = modelId === "desktop-dense";
-      if (desktop) check(first.pass.timingMs.pose.max === 0, "replay.desktop.pose");
       runs.push({
         modelId,
-        sha256: modelId === "tcn" ? budgets.candidateBundle.modelSha256 : catalog[modelId].sha256,
-        profile: desktop ? "desktop-459" : "popsign",
-        tracking: desktop ? "single-hand" : tracking,
-        cameraTargetFps: desktop ? 30 : 20,
-        ...first,
+        modelSha256: comparisonModels[modelId].sha256,
+        ...(await play(modelId, 0)),
       });
     }
-    const { score, pass } = paired ? await play(1) : runs[0];
+    const repeated = paired ? await play(runs[0].modelId, 1) : undefined;
     await checkSource();
     await context.close();
     check(!traffic.errors && !traffic.forbidden, "replay.teardown");
     process.stdout.write(
       JSON.stringify({
-        format: models ? "signlab-development-model-comparison/2" : "signlab-annotated/1",
-        delegate: gpu ? "unverified" : "CPU",
-        tracking: models ? "per-model" : tracking,
+        format: models ? "signlab-development-model-comparison/3" : "signlab-annotated/2",
+        delegate: "CPU",
+        tracking: "single-hand",
+        sourceFrameRate: 20,
+        cameraTargetFps: 30,
         buildSha256: server.buildSha256,
         browser: "Chromium " + browser.version(),
         visible,
-        requestedDelegate: gpu ? "GPU" : "CPU",
-        manifestSha256: budgets.candidateBundle.manifestSha256,
-        ...(models ? { sourceFrameRate: 20, runs } : { score, pass }),
-        ...(paired && { reference: runs[0].score, referencePass: runs[0].pass }),
+        requestedDelegate: "CPU",
+        ...(models ? { runs } : runs[0]),
+        ...(paired && { ...repeated, reference: runs[0].score, referencePass: runs[0].pass }),
       }) + "\n",
     );
   } finally {
@@ -221,8 +217,8 @@ async function run() {
 run().catch((error) => {
   if (error.message === "replay.conflicting_modes")
     console.error("Choose either --models for independent model runs or --paired for two passes.");
-  else if (error.message === "replay.no_alternatives")
-    console.error("The --models option needs at least one compatible local comparison model.");
+  else if (error.message === "replay.arguments")
+    console.error("Desktop playback supports --visible, --paired and --models.");
   else
     console.error(
       "Annotated playback failed. Check the development manifest, assets and media clock.",

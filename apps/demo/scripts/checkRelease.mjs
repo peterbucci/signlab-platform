@@ -8,6 +8,8 @@ const { candidateBundle, staticAssets: limits } = budgets;
 const forbidden = new Set([
   candidateBundle.manifestSha256,
   candidateBundle.modelSha256,
+  // Keep excluding the retired PopSign GRU even if renamed.
+  "sha256:eb53b637c35116f096694ab3bb5b2a1a0ae0c529ab53695716812c1816fbb4e7",
   ...Object.values(comparisonModels).map((model) => model.sha256),
   ...tasks.map((task) => task.sha256),
 ]);

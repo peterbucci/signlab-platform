@@ -166,7 +166,7 @@ export function Results({
           {previewOnly ? (
             <>
               <strong className="empty">Preview only</strong>
-              <p>Recognition needs a verified local model and both tracking files.</p>
+              <p>Recognition needs a verified desktop model and the hand tracker.</p>
             </>
           ) : (
             <Prediction

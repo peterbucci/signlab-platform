@@ -55,14 +55,14 @@ describe("recognition feedback", () => {
         comparisons: [
           { modelId: "desktop-dense", decision: { kind: "abstain" }, reason: "multiple_hands" },
           {
-            modelId: "attention-gru",
+            modelId: "desktop-lstm",
             decision: { kind: "target", label: "hello", confidence: 0.78 },
             reason: "accepted_target",
           },
           {
-            modelId: "tcn",
-            decision: { kind: "other", label: "other", confidence: 0.62 },
-            reason: "accepted_other",
+            modelId: "desktop-tcn",
+            decision: { kind: "target", label: "no", confidence: 0.62 },
+            reason: "accepted_target",
           },
         ],
       },
@@ -72,8 +72,8 @@ describe("recognition feedback", () => {
     expect(screen.getByText(/only one hand/)).toBeVisible();
     const comparison = screen.getByRole("group", { name: "Same gesture comparison" });
     expect(comparison).toHaveTextContent("Dense + Attention #459Use one hand");
-    expect(comparison).toHaveTextContent("Attention GRUHello");
-    expect(comparison).toHaveTextContent("Hand-local TCNOther motion");
+    expect(comparison).toHaveTextContent("LSTM #417Hello");
+    expect(comparison).toHaveTextContent("TCN #439No");
     rerender(<Results snapshot={null} previewOnly={false} />);
     expect(screen.queryByRole("group", { name: "Same gesture comparison" })).toBeNull();
   });

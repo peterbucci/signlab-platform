@@ -75,26 +75,35 @@ export class CandidateInferenceWorkerClient {
       throw new Error("candidate.inference.client.closed");
     this.initialized = true;
     try {
-      const [models, featurePlanBuffer, decisionPolicyBuffer] = await Promise.all([
-        loadSelectedModels(bundle, this.setup.signal),
+      const header = {
+        type: "initialize" as const,
+        protocolVersion: CANDIDATE_INFERENCE_PROTOCOL_VERSION,
+        bundle: { id: bundle.id, version: bundle.version },
+      };
+      if ("selection" in bundle) {
+        const models = await loadSelectedModels(bundle, this.setup.signal);
+        if (this.closed || this.closeTimer !== undefined) return;
+        const [primary, ...peers] = models;
+        if (!primary) throw new Error("candidate.inference.model.missing");
+        this.port.post(
+          { ...header, ...primary, peers },
+          models.map((model) => model.modelBuffer),
+        );
+        return;
+      }
+      // Standalone reference fixtures carry their own transforms. The desktop
+      // pipeline embeds its pinned plan and never fetches candidate assets.
+      const [modelBuffer, featurePlanBuffer, decisionPolicyBuffer] = await Promise.all([
+        bundle.bytesByRole.model.arrayBuffer(),
         bundle.bytesByRole.feature_plan.arrayBuffer(),
         bundle.bytesByRole.decision_policy.arrayBuffer(),
       ]);
       if (this.closed || this.closeTimer !== undefined) return;
-      const [primary, ...peers] = models;
-      if (!primary) throw new Error("candidate.inference.model.missing");
-      this.port.post(
-        {
-          type: "initialize",
-          protocolVersion: CANDIDATE_INFERENCE_PROTOCOL_VERSION,
-          bundle: { id: bundle.id, version: bundle.version },
-          ...primary,
-          peers,
-          featurePlanBuffer,
-          decisionPolicyBuffer,
-        },
-        [...models.map(({ modelBuffer }) => modelBuffer), featurePlanBuffer, decisionPolicyBuffer],
-      );
+      this.port.post({ ...header, modelBuffer, featurePlanBuffer, decisionPolicyBuffer }, [
+        modelBuffer,
+        featurePlanBuffer,
+        decisionPolicyBuffer,
+      ]);
     } catch {
       if (!this.setup.signal.aborted) this.failTransport();
     }
