@@ -9,6 +9,7 @@ import type { TimingEvent } from "./timing";
 // The benchmark keeps only labels and boundaries in memory, scoped to an explicitly
 // enabled annotated pass. Only the aggregate score may leave the page.
 export function annotatedPass(session: ReplaySession) {
+  const { sourceFrameRate = 20 } = session;
   const sourceTimesUs: number[] = [];
   const candidates = new Map<number, { startUs: number; endUs: number }>();
   const decisions = new Map<number, ReplayDecision>();
@@ -16,8 +17,11 @@ export function annotatedPass(session: ReplaySession) {
   return {
     candidate(id: number, startUs: number, lastUs: number) {
       if (candidates.has(id)) throw new Error("replay.duplicate_request");
-      // Detector timestamps mark frame starts. Scoring uses half-open intervals.
-      candidates.set(id, { startUs, endUs: Math.min(lastUs + 50_000, session.durationUs) });
+      // Detector timestamps mark frame starts. Compute the next boundary by index
+      // because rounding a fixed step at 30 Hz can introduce a one-microsecond error.
+      const lastFrame = Math.round((lastUs * sourceFrameRate) / 1_000_000);
+      const endUs = Math.round(((lastFrame + 1) * 1_000_000) / sourceFrameRate);
+      candidates.set(id, { startUs, endUs: Math.min(endUs, session.durationUs) });
     },
     commit(id: number, label: ReplayDecision["label"]) {
       const bounds = candidates.get(id);

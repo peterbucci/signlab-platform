@@ -317,7 +317,12 @@ export class LiveRecognitionSession {
   private classifyDesktop(event: DesktopEvent, seq: number): void {
     const firstTimestampUs = event.frames[0]!.relativeTimestampUs;
     const last = event.frames.at(-1)!;
-    this.options.timing?.record({ kind: "finalized", seq, endSeq: last.frameId });
+    this.options.timing?.record({
+      kind: "finalized",
+      seq,
+      startSeq: event.frames[0]!.frameId,
+      endSeq: last.frameId,
+    });
     if (this.active) return this.retry();
     // Desktop resamples only observed rows by index, including the quiet tail.
     // No time-grid interpolation or other model's pre-roll belongs here.

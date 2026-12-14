@@ -6,6 +6,8 @@ uses invented observations. The [historical clips and desktop attempts](MIGRATIO
 evidence of permission for this evaluation and independent continuous-session labels.
 The initial inventory found **zero verified sessions**. The shortfall is 100 target events
 across all five prompts and 30 minutes of known negative input for the first comparison.
+The guided webcam exercise is a development check. Its prompts are not independently reviewed
+annotations, and its results do not count toward this coverage.
 
 ## Before reading private material
 
@@ -38,16 +40,22 @@ underscores or hyphens. Each session has these fields.
 | `split` | `development` or `evaluation`, matching the supplied manifest. |
 | `video`, `sha256` | File named `<source>.y4m` beside the manifest and its lowercase SHA-256 hex digest. No subdirectories or symlinks. |
 | `orientation`, `timelineReviewed` | Require `not_mirrored` and `true` after reviewing playback against the original. |
-| `sourceStartUs`, `durationUs` | Original timestamp of playback frame zero and exact playback duration in integer microseconds. |
+| `sourceStartUs`, `durationUs` | Original timestamp of playback frame zero and playback duration rounded once to integer microseconds. |
 | `approval` | Object with opaque `reference`, UTC `capturedAt` and `expiresAt` in `YYYY-MM-DDTHH:MM:SSZ` format, `withdrawn` false, and `rawRetention`, `derivedFeatures`, `modelEvaluation` true. Use the earliest applicable expiry within the [730-day policy limit](https://github.com/peterbucci/signlab/blob/c923c4ae82e87f558ca1196b4861b581de29fa13/docs/governance/data-governance-policy.md). |
 | `intervals` | Chronological, non-overlapping array of reviewed intervals described below. |
 
-Use progressive 640 × 480, 20 FPS, 8-bit planar 4:2:0 playback. The Y4M header must include
-`W640 H480 F20:1 Ip` and one of `C420`, `C420jpeg` or `C420mpeg2`. Each frame begins with
-`FRAME` and LF followed by 460,800 bytes. Compare the beginning, middle and end to the source.
-Check orientation, cuts, speed and clock alignment. Frame *i* corresponds to
-`sourceStartUs + i × 50000`. Subtract `sourceStartUs` from annotation times for the replay clock.
-Exclude loops and incomplete playback from qualification.
+Use progressive 640 × 480, **native 30 FPS**, 8-bit planar 4:2:0 playback for the single-hand
+demo. The Y4M header must include `W640 H480 F30:1 Ip` and one of `C420`, `C420jpeg` or
+`C420mpeg2`. Each frame begins with `FRAME` and LF followed by 460,800 bytes. Keep historical
+`F20:1` input in separate manifests for historical comparisons. The checker reads the rate from
+the file and rejects mixed rates within a manifest. Never duplicate or interpolate frames to
+reach 30 FPS. The detector counts moving and quiet frames, so changing cadence changes the clip.
+
+Compare the beginning, middle and end to the original. Check orientation, cuts, speed and clock
+alignment. Frame *i* corresponds to `sourceStartUs + round(i × 1,000,000 / fps)`. For *N* frames
+set `durationUs = round(N × 1,000,000 / fps)`. For example, 11 frames at 30 FPS last 366,667 µs.
+Subtract `sourceStartUs` from annotation times for the replay clock. Exclude loops and incomplete
+playback from qualification.
 
 Each interval has integer `startUs` (inclusive) and `endUs` (exclusive) on the **original**
 clock, `reviewed` true, `truncated` false, `label` and an array of distinct `scenarios`.
@@ -74,7 +82,9 @@ python -B tools/check_sessions.py "<development.sessions.private.json>" --evalua
 
 The command reads every listed file to verify its digest. It writes a single
 `signlab-session-audit/1` JSON report to stdout or a fixed error code on failure.
-Review counts per prompt and scenario and remaining shortfalls for each split independently.
+Review `sourceFrameRate`, counts per prompt and scenario, and remaining shortfalls for each split
+independently. The rate is `null` for an empty manifest. Only 30 FPS sessions can establish
+coverage for the current desktop-model demo.
 An omitted evaluation split appears as `null` and leaves cross-split separation unverified.
 
 | Exit | Interpretation |
@@ -84,3 +94,19 @@ An omitted evaluation split appears as `null` and leaves cross-split separation 
 | 2 | Invalid arguments, review evidence, split, timeline, manifest or media. Correct the restricted source and rerun. |
 
 Run `python -B -m unittest discover -s tests -v` for synthetic checks without private inputs.
+
+## Replay a development session
+
+From `apps/demo` with local assets installed, run the first session with one model or all three.
+
+```sh
+node benchmark/annotated.mjs "<development.sessions.private.json>" 0 --model=desktop-dense --paired
+node benchmark/annotated.mjs "<development.sessions.private.json>" 0 --models
+```
+
+`--paired` repeats the same source with the same model. It requires a complete first pass.
+`--models` runs each installed model in isolation. Check each score's `sourceFrameRate` and
+`coverage.complete` before comparing results. A lost callback stays missing. The scorer uses
+the next source frame boundary for an exclusive clip end and allows one source frame of drift
+for paired agreement (33,334 µs at 30 FPS, 50,000 µs at 20 FPS). The browser camera target
+remains 30 FPS even when replaying historical material. Keep all reports private until reviewed.

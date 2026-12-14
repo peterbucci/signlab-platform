@@ -1,22 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 
-import type {
-  CandidateDecision,
-  CandidateLabel,
-  ScoredCandidateDecision,
-} from "../inference/candidateDecision";
+import type { CandidateDecision, ScoredCandidateDecision } from "../inference/candidateDecision";
 import type { LiveRecognitionSnapshot } from "../live/liveRecognitionSession";
 import { modelNames } from "../modelBundle/comparisonModels";
 import { Icon } from "./Icons";
-
-type Gesture = Exclude<CandidateLabel, "other">;
-const prompts = {
-  hello: ["Hello", "Bring your open hand to your forehead, then move it outward."],
-  no: ["No", "Bring your index and middle fingers down to meet your thumb."],
-  please: ["Please", "Move a flat hand in a small circle over your chest."],
-  thank_you: ["Thank you", "Start with fingertips at your chin and move your hand forward."],
-  yes: ["Yes", "Make a loose fist and nod it up and down at the wrist."],
-} as const satisfies Record<Gesture, readonly [string, string]>;
+import { prompts, type Gesture } from "./prompts";
 
 function percentage(value: number) {
   return value >= 0.9995 ? ">99.9%" : (value * 100).toFixed(1).replace(/\.0$/, "") + "%";

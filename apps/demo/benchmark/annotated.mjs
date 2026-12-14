@@ -33,10 +33,20 @@ function installPlayback() {
   window.playSession = async (session) => {
     file ??= input.files[0];
     input.remove();
-    const header = new Uint8Array(await file.slice(0, 1024).arrayBuffer()).indexOf(10) + 1;
+    const bytes = new Uint8Array(await file.slice(0, 1024).arrayBuffer());
+    const header = bytes.indexOf(10) + 1;
+    const rate = session.sourceFrameRate;
+    const tags = new TextDecoder().decode(bytes.subarray(0, header)).trim().split(/\s+/);
     const step = 460806;
-    const frames = session.durationUs / 50000;
-    if (!header || file.size !== header + frames * step || !callback)
+    const frames = Math.round((session.durationUs * rate) / 1_000_000);
+    const timeUs = (i) => Math.round((i * 1_000_000) / rate);
+    if (
+      !header ||
+      !tags.includes("F" + rate + ":1") ||
+      timeUs(frames) !== session.durationUs ||
+      file.size !== header + frames * step ||
+      !callback
+    )
       throw new Error("replay.source");
     const read = async (i) => {
       const offset = header + i * step + 6;
@@ -44,7 +54,7 @@ function installPlayback() {
         format: "I420",
         codedWidth: 640,
         codedHeight: 480,
-        timestamp: i * 50000,
+        timestamp: timeUs(i),
       });
     };
     const wait = async (t) => {
@@ -56,12 +66,15 @@ function installPlayback() {
       current = await read(i);
       try {
         origin ??= performance.now();
-        await wait(origin + 50 * i);
+        await wait(origin + current.timestamp / 1000);
         // Skip missed deadlines. Never feed late frames as a catch-up burst.
-        if (!callback || performance.now() - origin >= 50 * (i + 1)) continue;
+        if (!callback || performance.now() - origin >= timeUs(i + 1) / 1000) continue;
         const next = callback;
         callback = undefined;
-        next(performance.now(), { mediaTime: i / 20, presentedFrames: i + 1 });
+        next(performance.now(), {
+          mediaTime: current.timestamp / 1_000_000,
+          presentedFrames: i + 1,
+        });
       } finally {
         current.close();
       }
@@ -69,10 +82,28 @@ function installPlayback() {
     await wait(origin + session.durationUs / 1000);
   };
 }
+export function playbackOptions(flags) {
+  const selected = flags.filter((flag) => flag.startsWith("--model="));
+  const model = selected[0]?.slice("--model=".length);
+  check(
+    new Set(flags).size === flags.length &&
+      selected.length <= 1 &&
+      (model === undefined || Object.hasOwn(comparisonModels, model)) &&
+      flags.every((flag) => ["--paired", "--visible", "--models", ...selected].includes(flag)),
+    "replay.arguments",
+  );
+  const visible = flags.includes("--visible");
+  const paired = flags.includes("--paired");
+  const models = flags.includes("--models");
+  check(!(models && (paired || model)), "replay.conflicting_modes");
+  return { visible, paired, models, model };
+}
+
 async function run() {
-  const manifest = await realpath(resolve(process.argv[2] ?? ""));
+  const { visible, paired, models, model } = playbackOptions(process.argv.slice(4));
   const index = Number(process.argv[3] ?? 0);
-  check(Number.isSafeInteger(index) && index >= 0 && process.argv.length <= 8, "replay.arguments");
+  check(Number.isSafeInteger(index) && index >= 0, "replay.arguments");
+  const manifest = await realpath(resolve(process.argv[2] ?? ""));
   const audit = fileURLToPath(new URL("../../../tools/check_sessions.py", import.meta.url));
   // A failed Python process can also exit with 1. Require the checker's
   // explicit coverage result and ensure the audited manifest did not change.
@@ -83,8 +114,10 @@ async function run() {
   });
   check(result.status === 0 || result.status === 1, "replay.audit");
   const auditResult = JSON.parse(result.stdout);
+  const sourceFrameRate = auditResult.development?.sourceFrameRate;
   check(
     auditResult.format === "signlab-session-audit/1" &&
+      [20, 30].includes(sourceFrameRate) &&
       auditResult.development?.coverageMet === (result.status === 0) &&
       source.equals(await readFile(manifest)),
     "replay.audit",
@@ -95,18 +128,9 @@ async function run() {
   const session = {
     sourceStartUs,
     durationUs,
+    sourceFrameRate,
     intervals: intervals.map(({ label, startUs, endUs }) => ({ label, startUs, endUs })),
   };
-  const flags = process.argv.slice(4);
-  check(
-    new Set(flags).size === flags.length &&
-      flags.every((flag) => ["--paired", "--visible", "--models"].includes(flag)),
-    "replay.arguments",
-  );
-  const visible = flags.includes("--visible");
-  const paired = flags.includes("--paired");
-  const models = flags.includes("--models");
-  check(!(models && paired), "replay.conflicting_modes");
   const path = join(dirname(manifest), video);
   const audited = await stat(path, { bigint: true });
   async function checkSource() {
@@ -127,6 +151,8 @@ async function run() {
   try {
     server = await startLocal({ port: 0, benchmark: true, profile: true });
     check(server.recognition && server.comparisons.length > 0, "replay.assets");
+    const primary = model ?? server.comparisons[0];
+    check(server.comparisons.includes(primary), "replay.model");
     check(
       !server.paths.some(
         (url) => url.startsWith("/models/candidate/") || url.endsWith("pose_landmarker_lite.task"),
@@ -178,10 +204,10 @@ async function run() {
       );
       return { score, pass };
     }
-    // Replay the same 20 Hz media timestamps for every model. A desktop
-    // camera targets 30 FPS, but synthesizing samples would change its inputs.
+    // Preserve the audited native rate. Interpolating historical input would
+    // change the frame-count-based detector's clip boundaries.
     const runs = [];
-    for (const modelId of models ? server.comparisons : server.comparisons.slice(0, 1)) {
+    for (const modelId of models ? server.comparisons : [primary]) {
       await prepare(modelId);
       runs.push({
         modelId,
@@ -198,7 +224,7 @@ async function run() {
         format: models ? "signlab-development-model-comparison/3" : "signlab-annotated/2",
         delegate: "CPU",
         tracking: "single-hand",
-        sourceFrameRate: 20,
+        sourceFrameRate,
         cameraTargetFps: 30,
         buildSha256: server.buildSha256,
         browser: "Chromium " + browser.version(),
@@ -214,14 +240,19 @@ async function run() {
   }
 }
 
-run().catch((error) => {
-  if (error.message === "replay.conflicting_modes")
-    console.error("Choose either --models for independent model runs or --paired for two passes.");
-  else if (error.message === "replay.arguments")
-    console.error("Desktop playback supports --visible, --paired and --models.");
-  else
-    console.error(
-      "Annotated playback failed. Check the development manifest, assets and media clock.",
-    );
-  process.exitCode = 1;
-});
+if (import.meta.main)
+  run().catch((error) => {
+    if (error.message === "replay.conflicting_modes")
+      console.error(
+        "--models runs each model independently. Omit --model and --paired in this mode.",
+      );
+    else if (error.message === "replay.arguments")
+      console.error(
+        "Desktop playback supports --visible, --paired, --model=<desktop-id> and --models.",
+      );
+    else
+      console.error(
+        "Annotated playback failed. Check the development manifest, assets and media clock.",
+      );
+    process.exitCode = 1;
+  });

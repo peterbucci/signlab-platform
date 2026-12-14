@@ -94,6 +94,40 @@ describe("frozen chronological target matching", () => {
 });
 
 describe("media timeline integrity", () => {
+  it("uses one native 30 Hz frame for paired agreement and checks missing samples", () => {
+    const native = { ...session, sourceFrameRate: 30 as const };
+    const times = Array.from({ length: 30 }, (_, i) => Math.round((i * 1_000_000) / 30));
+    const baseline = { ...reference, sourceTimesUs: times };
+    const shifted = {
+      sourceTimesUs: times,
+      decisions: [
+        { ...first, startUs: 33_334 },
+        { ...second, endUs: 533_335 },
+      ],
+    };
+    expect(scoreReplay(native, shifted, baseline)).toMatchObject({
+      sourceFrameRate: 30,
+      coverage: { complete: true, gaps: 0 },
+      paired: { aligned: 1, correct: 2, agreement: 0.5 },
+    });
+    const partial = { ...baseline, sourceTimesUs: times.filter((_, i) => i !== 7 && i !== 29) };
+    expect(scoreReplay(native, partial).coverage).toMatchObject({
+      complete: false,
+      gaps: 1,
+      missingEnd: true,
+    });
+    expect(scoreReplay(session, reference).sourceFrameRate).toBe(20);
+    expect(() => scoreReplay(native, baseline, reference)).toThrow("invalid_input");
+    expect(() => scoreReplay({ ...native, durationUs: 1_000_001 }, baseline)).toThrow(
+      "invalid_input",
+    );
+    expect(() => scoreReplay({ ...native, sourceFrameRate: 25 as 30 }, baseline)).toThrow(
+      "invalid_input",
+    );
+    expect(() =>
+      scoreReplay(native, { ...baseline, decisions: [{ ...second, presentedUs: 300_000 }] }),
+    ).toThrow("invalid_input");
+  });
   it("keeps unobserved annotations in the denominator, even if a stale decision spans them", () => {
     const trial = scoreReplay(session, { ...reference, sourceTimesUs: sourceTimesUs.slice(5, -1) });
     expect(trial).toMatchObject({

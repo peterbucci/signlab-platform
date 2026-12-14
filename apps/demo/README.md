@@ -78,6 +78,35 @@ explicit paths. Paths may be absolute or relative to `apps/demo`.
 npm run demo -- --comparison-root="<export-directory>" --task-root="<task-directory>"
 ```
 
+## Guided accuracy test
+
+With the local models installed, choose **Accuracy**, **Start camera**, then **Begin test**. The
+camera preview is mirrored. Frame one signing hand and keep the tab visible for about six minutes.
+The test runs hands-free after startup. It compares every installed desktop classifier on the same
+detected clip, regardless of the selection in Demo.
+
+Each of ten rounds shuffles Hello, No, Please, Thank you and Yes. Wait through two seconds of
+preparation, then sign once when **Sign now** appears. Return to rest within four seconds. Each
+round ends with a four-second no-sign check, alternating between rest and ordinary movement. Follow
+each prompt once even if the last guess was wrong. **End test** stops early and scores finished
+prompts. Hiding the tab stops the camera. Leaving the page clears the test.
+
+The first visible prediction for a sign counts. Misses stay in the denominator. Additional
+predictions count as extras. A prediction during a no-sign check is a false activation. Each gesture
+belongs to the window containing the first frame kept by the detector, even if its prediction
+arrives later. Preparation movements are excluded. A one-second pause after the final check allows
+the last result to appear. The prompts assume the signer followed the instructions. Use
+[approved annotated replay](../../docs/EVALUATION.md) to measure actual sign boundaries.
+
+**Download summary** saves aggregate counts, per-sign confusions, control durations, processed FPS,
+frame loss and estimated finalization-to-display delay as JSON. Timing includes all models running
+together. A missing camera frame counter makes the loss total unknown. No frames, landmarks, device
+identifiers or individual attempts are exported. Keep summaries private.
+
+Run `npm run test:local` for a short offline integration check. Add `-- --full-accuracy` to exercise
+all 60 windows at normal speed with the same synthetic motion for every sign. These checks verify
+scoring and camera shutdown. They cannot determine a model's live accuracy.
+
 ## Recognition under load
 
 Tracking continues while a sign is being classified. The landmark worker accepts one active frame
@@ -182,11 +211,11 @@ Keep session identities, recordings and traces private.
 Run `node benchmark/annotated.mjs <development-manifest> <zero-based-session-index>` with Python
 3.10+ on the path. This first runs the [offline review checks](../../docs/EVALUATION.md). A
 development session can be evaluated before the corpus meets the coverage target. The file is read
-locally after worker setup. The benchmark supplies 640 × 480 Y4M frames once at 20 FPS through the
-same capture, tracking, classification and presentation code as live mode. The synthetic preview is
-a placeholder. Missing callbacks are skipped on the original timeline. Incomplete coverage, no
-decisions or missing presentations cannot establish release readiness. Only the aggregate pass and
-score leave the page. Never publish unreviewed reports.
+locally after worker setup. The benchmark supplies 640 × 480 Y4M frames once at their native rate
+through the same capture, tracking, classification and presentation code as live mode. The synthetic
+preview is a placeholder. Missing callbacks are skipped on the original timeline. Incomplete
+coverage, no decisions or missing presentations cannot establish release readiness. Only the
+aggregate pass and score leave the page. Never publish unreviewed reports.
 
 ### Compare a recording across installed models
 
@@ -194,8 +223,9 @@ Run `node benchmark/annotated.mjs <development-manifest> 0 --models` to evaluate
 recording with each primary in isolation. Each pass starts fresh, so frame delivery can differ.
 Inspect coverage alongside misses, false activations, abstentions and latency. This development
 report cannot qualify a release. Use the live comparison checkbox when identical detected frame
-sequences are required. The `--models` and `--paired` flags are separate modes. Replay preserves the
-20 FPS source timing for every classifier.
+sequences are required. Use `--model=desktop-tcn --paired` for a paired run of one model. Omit both
+flags when using `--models`. Supply one native rate per manifest. Use 30 FPS for desktop
+qualification. Historical 20 FPS sessions remain separate and are never upsampled.
 
 ## Measure camera performance
 

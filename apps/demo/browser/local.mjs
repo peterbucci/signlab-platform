@@ -4,6 +4,7 @@ import { expected, sweep, syntheticInput } from "../benchmark/synthetic.mjs";
 import { startLocal } from "../scripts/local.mjs";
 import { CANDIDATE_INFERENCE_PROTOCOL_VERSION } from "../src/inference/candidateInferenceProtocol.ts";
 import { LANDMARK_WORKER_PROTOCOL_VERSION } from "../src/landmarks/protocol.ts";
+import { exerciseAccuracy } from "./accuracy.mjs";
 import { check, run, start, stop, waitMode } from "./checks.mjs";
 
 const { values } = parseArgs({
@@ -11,6 +12,7 @@ const { values } = parseArgs({
     "comparison-root": { type: "string" },
     "task-root": { type: "string" },
     canvas: { type: "string" },
+    "full-accuracy": { type: "boolean" },
   },
 });
 
@@ -23,7 +25,7 @@ function prepare() {
 }
 
 // Observe the app's own workers. The camera generates pixels without hands.
-// Inject one sweep only after both workers are ready and the page is offline.
+// Inject sweeps only after both workers are ready and the page is offline.
 function observeWorkers({ landmark, inference }) {
   const probe = { active: new Set(), frames: 0, failures: 0, inference: null, last: null };
   window.__probe = probe;
@@ -36,8 +38,8 @@ function observeWorkers({ landmark, inference }) {
         if (data.type === "failure") probe.failures++;
         if (data.protocolVersion === landmark && data.type === "frame") {
           if (!data.valid) probe.failures++;
-          data.relativeTimestampUs = probe.frames * 50000;
-          data.taskTimestampMs = probe.frames++ * 50;
+          data.relativeTimestampUs = Math.round((probe.frames++ * 1_000_000) / 30);
+          data.taskTimestampMs = Math.floor(data.relativeTimestampUs / 1_000);
           if (probe.sweep?.length) data.hands = probe.sweep.shift();
         }
         if (data.protocolVersion !== inference) return;
@@ -315,6 +317,7 @@ async function exercise({ page, server, traffic, step }) {
   await start(page);
   await waitForFrames(page, 3);
   await stopWorkers(page, true);
+  await exerciseAccuracy({ page, traffic, step, ids, full: !!values["full-accuracy"] });
 }
 
 await run("on-device recognition", prepare, exercise, values.canvas);

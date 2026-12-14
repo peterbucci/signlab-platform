@@ -98,12 +98,44 @@ class SessionTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIsNone(report["evaluation"])
         result = report["development"]
+        self.assertEqual(result["sourceFrameRate"], 20)
         self.assertEqual(result["byPrompt"]["hello"], 1)
         self.assertEqual(result["byScenario"]["unrelated"], 1)
         self.assertEqual(result["missingEvents"], 99)
         self.assertEqual(result["negativeUs"], 100_000)  # Unannotated gap excluded.
         self.assertEqual(result["missingNegativeUs"], 1_799_900_000)
         self.assertFalse(result["coverageMet"])
+
+    def test_native_30_fps_rounds_once_at_the_end_of_the_file(self) -> None:
+        data = self.data.replace(b"F20:1", b"F30:1")
+        for frames, duration_us in ((10, 333_333), (11, 366_667), (12, 400_000)):
+            with self.subTest(frames=frames):
+                media = data + (b"FRAME\n" + bytes(check.FRAME_BYTES)) * (frames - 6)
+                self.video.write_bytes(media)
+                self.row.update(sha256=hashlib.sha256(media).hexdigest(), durationUs=duration_us)
+                code, report = self.run_check()
+                self.assertEqual(code, 1)
+                self.assertEqual(report["development"]["sourceFrameRate"], 30)
+                self.assertEqual(report["development"]["negativeUs"], 100_000)
+                self.row["durationUs"] = frames * 33_333
+                self.assertEqual(self.run_check(), (2, {"error": "duration"}))
+
+    def test_legacy_and_desktop_session_coverage_cannot_be_pooled(self) -> None:
+        media = self.data.replace(b"F20:1", b"F30:1") + (b"FRAME\n" + bytes(check.FRAME_BYTES)) * 3
+        (self.root / "source_b.y4m").write_bytes(media)
+        manifest = document(self.row)
+        manifest["sessions"].append(
+            dict(
+                self.row,
+                id="session_b",
+                source="source_b",
+                video="source_b.y4m",
+                sha256=hashlib.sha256(media).hexdigest(),
+            )
+        )
+        self.path.write_text(json.dumps(manifest), encoding="utf-8")
+        with self.assertRaisesRegex(check.InvalidSession, "mixed_frame_rates"):
+            check.audit(self.path)
 
     def test_exact_coverage_floor_requires_every_prompt_and_scenario(self) -> None:
         stats = check.Coverage(
@@ -176,6 +208,8 @@ class SessionTests(unittest.TestCase):
             self.data[:-1],
             self.data.replace(b"W640", b"W320"),
             self.data.replace(b"F20:1", b"F30:1"),
+            self.data.replace(b"F20:1", b"F25:1"),
+            self.data.replace(b"F20:1", b"F30:1 F20:1"),
             self.data.replace(b"FRAME", b"FRAMX"),
         ):
             self.video.write_bytes(bad)

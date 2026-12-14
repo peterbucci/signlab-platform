@@ -54,6 +54,7 @@ Keep related code together under `apps/demo/src/`. Use these boundaries when ada
 | `modelBundle/` | Manifest validation, file hashes, staging, verified cache and rollback |
 | `network/` | Bounded reads of approved static assets during setup |
 | `performance/` | Opt-in timing events, validation and aggregate browser metrics |
+| `accuracy/` | Guided sign and no-sign trials, scoring, and aggregate local summaries |
 | `corrections/` | Explicitly opted-in local feedback, isolated from recognition |
 
 Keep each worker with its protocol, client, implementation and tests. For example, a change
