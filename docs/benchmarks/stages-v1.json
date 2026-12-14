@@ -1,0 +1,1085 @@
+{
+  "format": "signlab-stage-baseline/1",
+  "workload": "generated canvas 640x480 at requested 20 FPS, no signer",
+  "tracking": "hands-and-pose",
+  "delegate": "CPU",
+  "environment": {
+    "os": "Windows 10.0.26300",
+    "cpu": "Core i9-14900HX",
+    "logicalCores": 32,
+    "ramGiB": 32,
+    "power": "Balanced",
+    "hardwareAcceleration": "browser default, not independently verified",
+    "thermalState": "unknown",
+    "load": "shared machine, uncontrolled background activity",
+    "loadSampling": "OS-wide CPU busy percentage, 5 s samples including launch and teardown"
+  },
+  "summaryKeys": [
+    "median",
+    "p95",
+    "max"
+  ],
+  "runs": [
+    {
+      "visible": false,
+      "stages": true,
+      "cpuPercent": [
+        14,
+        17.0,
+        26
+      ],
+      "cold": {
+        "source": 1064,
+        "processed": 1063,
+        "replaced": 1,
+        "missingCallbacks": 0,
+        "largeGaps": 0,
+        "processedFps": 17.713,
+        "lossPercent": 0.094,
+        "startupMs": 683.6,
+        "steadyMs": 60011.4,
+        "stageSamples": 1063,
+        "ms": {
+          "worker": [
+            34.3,
+            36.7,
+            147.9
+          ],
+          "hand": [
+            22.1,
+            23.6,
+            70.8
+          ],
+          "pose": [
+            12.1,
+            13.1,
+            76.9
+          ],
+          "tracking": [
+            0,
+            0,
+            0.1
+          ],
+          "normalization": [
+            0,
+            0,
+            0.1
+          ],
+          "transport": [
+            0.2,
+            0.4,
+            4
+          ],
+          "gap": [
+            47.9,
+            93.5,
+            96.06
+          ]
+        },
+        "longTasks": 0,
+        "fullWindowWorkerMedianMs": [
+          34.3,
+          34.2,
+          34.1,
+          34,
+          34,
+          34.3,
+          34.1,
+          34.2,
+          34.4,
+          34.3,
+          35.1,
+          34.6
+        ]
+      },
+      "warm": {
+        "source": 1082,
+        "processed": 1081,
+        "replaced": 1,
+        "missingCallbacks": 0,
+        "largeGaps": 0,
+        "processedFps": 18.014,
+        "lossPercent": 0.092,
+        "startupMs": 454.9,
+        "steadyMs": 60007.7,
+        "stageSamples": 1081,
+        "ms": {
+          "worker": [
+            34.4,
+            36.3,
+            141.8
+          ],
+          "hand": [
+            22.3,
+            23.8,
+            66.2
+          ],
+          "pose": [
+            12.1,
+            12.9,
+            75.4
+          ],
+          "tracking": [
+            0,
+            0,
+            0.1
+          ],
+          "normalization": [
+            0,
+            0,
+            0.1
+          ],
+          "transport": [
+            0.2,
+            0.4,
+            0.8
+          ],
+          "gap": [
+            47.62,
+            93.56,
+            97.87
+          ]
+        },
+        "longTasks": 0,
+        "fullWindowWorkerMedianMs": [
+          34.5,
+          34.3,
+          34,
+          34,
+          34.2,
+          34.3,
+          34.7,
+          34.8,
+          34.7,
+          34.6,
+          34.6,
+          34.6
+        ]
+      }
+    },
+    {
+      "visible": true,
+      "stages": true,
+      "cpuPercent": [
+        13,
+        15.0,
+        28
+      ],
+      "cold": {
+        "source": 1071,
+        "processed": 1070,
+        "replaced": 1,
+        "missingCallbacks": 0,
+        "largeGaps": 1,
+        "processedFps": 17.828,
+        "lossPercent": 0.093,
+        "startupMs": 842.2,
+        "steadyMs": 60017.6,
+        "stageSamples": 1070,
+        "ms": {
+          "worker": [
+            34.8,
+            38.9,
+            158.6
+          ],
+          "hand": [
+            22.4,
+            24.1,
+            76.4
+          ],
+          "pose": [
+            12.2,
+            16.3,
+            81.7
+          ],
+          "tracking": [
+            0,
+            0,
+            0.2
+          ],
+          "normalization": [
+            0,
+            0,
+            0.1
+          ],
+          "transport": [
+            0.2,
+            0.4,
+            0.6
+          ],
+          "gap": [
+            48.47,
+            93.62,
+            100.97
+          ]
+        },
+        "longTasks": 0,
+        "fullWindowWorkerMedianMs": [
+          35.1,
+          34.9,
+          34.6,
+          34.5,
+          34.4,
+          34.6,
+          34.3,
+          34.6,
+          34.7,
+          34.5,
+          38.7,
+          35.8
+        ]
+      },
+      "warm": {
+        "source": 1084,
+        "processed": 1083,
+        "replaced": 1,
+        "missingCallbacks": 0,
+        "largeGaps": 1,
+        "processedFps": 18.049,
+        "lossPercent": 0.092,
+        "startupMs": 472.5,
+        "steadyMs": 60004.2,
+        "stageSamples": 1083,
+        "ms": {
+          "worker": [
+            34.7,
+            38.6,
+            142.7
+          ],
+          "hand": [
+            22.5,
+            24.5,
+            67.2
+          ],
+          "pose": [
+            12.1,
+            16,
+            75.3
+          ],
+          "tracking": [
+            0,
+            0,
+            0.1
+          ],
+          "normalization": [
+            0,
+            0,
+            0.1
+          ],
+          "transport": [
+            0.2,
+            0.4,
+            1.5
+          ],
+          "gap": [
+            47.85,
+            93.24,
+            111.27
+          ]
+        },
+        "longTasks": 0,
+        "fullWindowWorkerMedianMs": [
+          34.5,
+          34.6,
+          34.4,
+          34.4,
+          34.4,
+          35,
+          34.7,
+          34.8,
+          34.7,
+          34.7,
+          34.8,
+          38.5
+        ]
+      }
+    },
+    {
+      "visible": false,
+      "stages": true,
+      "cpuPercent": [
+        13,
+        16.0,
+        27
+      ],
+      "cold": {
+        "source": 1060,
+        "processed": 1059,
+        "replaced": 1,
+        "missingCallbacks": 0,
+        "largeGaps": 1,
+        "processedFps": 17.646,
+        "lossPercent": 0.094,
+        "startupMs": 683.9,
+        "steadyMs": 60014.2,
+        "stageSamples": 1059,
+        "ms": {
+          "worker": [
+            34.4,
+            36.7,
+            147.7
+          ],
+          "hand": [
+            22.1,
+            23.7,
+            70.7
+          ],
+          "pose": [
+            12.1,
+            13.6,
+            76.8
+          ],
+          "tracking": [
+            0,
+            0,
+            0.1
+          ],
+          "normalization": [
+            0,
+            0,
+            0.1
+          ],
+          "transport": [
+            0.2,
+            0.4,
+            0.6
+          ],
+          "gap": [
+            47.84,
+            93.71,
+            137.96
+          ]
+        },
+        "longTasks": 0,
+        "fullWindowWorkerMedianMs": [
+          34.6,
+          34.3,
+          34.3,
+          34.3,
+          34.4,
+          34.4,
+          34.1,
+          34.1,
+          33.9,
+          34.2,
+          34.6,
+          35.5
+        ]
+      },
+      "warm": {
+        "source": 1068,
+        "processed": 1067,
+        "replaced": 1,
+        "missingCallbacks": 0,
+        "largeGaps": 1,
+        "processedFps": 17.78,
+        "lossPercent": 0.094,
+        "startupMs": 426.7,
+        "steadyMs": 60011.1,
+        "stageSamples": 1067,
+        "ms": {
+          "worker": [
+            34.5,
+            37,
+            143.6
+          ],
+          "hand": [
+            22.2,
+            23.6,
+            68.5
+          ],
+          "pose": [
+            12.2,
+            14.2,
+            74.8
+          ],
+          "tracking": [
+            0,
+            0,
+            0.1
+          ],
+          "normalization": [
+            0,
+            0,
+            0.1
+          ],
+          "transport": [
+            0.2,
+            0.4,
+            0.6
+          ],
+          "gap": [
+            47.95,
+            93.56,
+            108.02
+          ]
+        },
+        "longTasks": 0,
+        "fullWindowWorkerMedianMs": [
+          34.9,
+          34.5,
+          34.5,
+          34.1,
+          34.4,
+          34.1,
+          34.4,
+          34.5,
+          34.4,
+          34.4,
+          36.3,
+          35.2
+        ]
+      }
+    },
+    {
+      "visible": true,
+      "stages": true,
+      "cpuPercent": [
+        13,
+        15.0,
+        23
+      ],
+      "cold": {
+        "source": 1092,
+        "processed": 1090,
+        "replaced": 2,
+        "missingCallbacks": 0,
+        "largeGaps": 1,
+        "processedFps": 18.162,
+        "lossPercent": 0.183,
+        "startupMs": 800,
+        "steadyMs": 60016,
+        "stageSamples": 1090,
+        "ms": {
+          "worker": [
+            34.6,
+            36.8,
+            149.6
+          ],
+          "hand": [
+            22.4,
+            24.1,
+            71.5
+          ],
+          "pose": [
+            12.1,
+            13.6,
+            77.8
+          ],
+          "tracking": [
+            0,
+            0,
+            0.1
+          ],
+          "normalization": [
+            0,
+            0,
+            0.1
+          ],
+          "transport": [
+            0.2,
+            0.4,
+            2.5
+          ],
+          "gap": [
+            47.7,
+            93.47,
+            141.4
+          ]
+        },
+        "longTasks": 0,
+        "fullWindowWorkerMedianMs": [
+          34.3,
+          34.2,
+          34.7,
+          34.6,
+          34.8,
+          34.7,
+          34.3,
+          34.4,
+          34.6,
+          34.3,
+          34.7,
+          35.2
+        ]
+      },
+      "warm": {
+        "source": 1084,
+        "processed": 1083,
+        "replaced": 1,
+        "missingCallbacks": 0,
+        "largeGaps": 1,
+        "processedFps": 18.048,
+        "lossPercent": 0.092,
+        "startupMs": 504.4,
+        "steadyMs": 60006,
+        "stageSamples": 1083,
+        "ms": {
+          "worker": [
+            35,
+            37.5,
+            147.5
+          ],
+          "hand": [
+            22.5,
+            24.3,
+            71.1
+          ],
+          "pose": [
+            12.3,
+            14.7,
+            76.3
+          ],
+          "tracking": [
+            0,
+            0,
+            0.1
+          ],
+          "normalization": [
+            0,
+            0,
+            0.1
+          ],
+          "transport": [
+            0.2,
+            0.4,
+            1.3
+          ],
+          "gap": [
+            47.8,
+            93.5,
+            109.47
+          ]
+        },
+        "longTasks": 0,
+        "fullWindowWorkerMedianMs": [
+          34.9,
+          34.5,
+          34.2,
+          34.5,
+          35.2,
+          35.3,
+          34.8,
+          35,
+          34.7,
+          35,
+          37,
+          35.5
+        ]
+      }
+    },
+    {
+      "visible": false,
+      "stages": true,
+      "cpuPercent": [
+        12,
+        15.5,
+        33
+      ],
+      "cold": {
+        "source": 1081,
+        "processed": 1079,
+        "replaced": 2,
+        "missingCallbacks": 0,
+        "largeGaps": 1,
+        "processedFps": 17.979,
+        "lossPercent": 0.185,
+        "startupMs": 710.3,
+        "steadyMs": 60015.5,
+        "stageSamples": 1079,
+        "ms": {
+          "worker": [
+            34.5,
+            38.2,
+            147.9
+          ],
+          "hand": [
+            22.2,
+            23.6,
+            71.3
+          ],
+          "pose": [
+            12.2,
+            16.1,
+            76.4
+          ],
+          "tracking": [
+            0,
+            0,
+            0.1
+          ],
+          "normalization": [
+            0,
+            0,
+            0.1
+          ],
+          "transport": [
+            0.2,
+            0.4,
+            2.4
+          ],
+          "gap": [
+            47.77,
+            93.59,
+            139.33
+          ]
+        },
+        "longTasks": 0,
+        "fullWindowWorkerMedianMs": [
+          34.5,
+          34.2,
+          34.2,
+          34.4,
+          34.3,
+          34.9,
+          34.7,
+          34.7,
+          34.3,
+          34.5,
+          34.4,
+          38.1
+        ]
+      },
+      "warm": {
+        "source": 1063,
+        "processed": 1061,
+        "replaced": 2,
+        "missingCallbacks": 0,
+        "largeGaps": 1,
+        "processedFps": 17.678,
+        "lossPercent": 0.188,
+        "startupMs": 422.1,
+        "steadyMs": 60017,
+        "stageSamples": 1061,
+        "ms": {
+          "worker": [
+            34.5,
+            36.9,
+            145.1
+          ],
+          "hand": [
+            22.3,
+            24.2,
+            68.8
+          ],
+          "pose": [
+            12.2,
+            13.2,
+            76.1
+          ],
+          "tracking": [
+            0,
+            0,
+            0.1
+          ],
+          "normalization": [
+            0,
+            0,
+            0.1
+          ],
+          "transport": [
+            0.2,
+            0.4,
+            2.8
+          ],
+          "gap": [
+            48.11,
+            93.87,
+            141.03
+          ]
+        },
+        "longTasks": 0,
+        "fullWindowWorkerMedianMs": [
+          34.3,
+          34.4,
+          34.5,
+          34.7,
+          34.7,
+          34.7,
+          34.4,
+          34.6,
+          34.4,
+          34.5,
+          35,
+          34.4
+        ]
+      }
+    },
+    {
+      "visible": true,
+      "stages": true,
+      "cpuPercent": [
+        13,
+        16.0,
+        25
+      ],
+      "cold": {
+        "source": 1084,
+        "processed": 1082,
+        "replaced": 2,
+        "missingCallbacks": 0,
+        "largeGaps": 1,
+        "processedFps": 18.027,
+        "lossPercent": 0.185,
+        "startupMs": 783.9,
+        "steadyMs": 60020,
+        "stageSamples": 1082,
+        "ms": {
+          "worker": [
+            34.7,
+            36.6,
+            152.4
+          ],
+          "hand": [
+            22.5,
+            24,
+            74.9
+          ],
+          "pose": [
+            12.1,
+            13,
+            77.2
+          ],
+          "tracking": [
+            0,
+            0,
+            0.1
+          ],
+          "normalization": [
+            0,
+            0,
+            0.2
+          ],
+          "transport": [
+            0.2,
+            0.4,
+            1.6
+          ],
+          "gap": [
+            47.66,
+            93.53,
+            138.8
+          ]
+        },
+        "longTasks": 0,
+        "fullWindowWorkerMedianMs": [
+          34.9,
+          34.8,
+          34.8,
+          34.6,
+          34.6,
+          34.4,
+          34.4,
+          34.6,
+          34.6,
+          34.8,
+          34.8,
+          35.3
+        ]
+      },
+      "warm": {
+        "source": 1061,
+        "processed": 1060,
+        "replaced": 1,
+        "missingCallbacks": 0,
+        "largeGaps": 0,
+        "processedFps": 17.664,
+        "lossPercent": 0.094,
+        "startupMs": 496.2,
+        "steadyMs": 60009.1,
+        "stageSamples": 1060,
+        "ms": {
+          "worker": [
+            34.8,
+            37.2,
+            147.3
+          ],
+          "hand": [
+            22.6,
+            24.3,
+            69.3
+          ],
+          "pose": [
+            12.1,
+            13,
+            77.8
+          ],
+          "tracking": [
+            0,
+            0,
+            0.1
+          ],
+          "normalization": [
+            0,
+            0,
+            0.1
+          ],
+          "transport": [
+            0.2,
+            0.4,
+            1.2
+          ],
+          "gap": [
+            48.03,
+            93.64,
+            95.91
+          ]
+        },
+        "longTasks": 0,
+        "fullWindowWorkerMedianMs": [
+          35.3,
+          34.7,
+          34.8,
+          34.3,
+          34.8,
+          35.3,
+          34.4,
+          34.8,
+          34.4,
+          34.7,
+          35,
+          35
+        ]
+      }
+    },
+    {
+      "visible": false,
+      "stages": false,
+      "cpuPercent": [
+        20,
+        22,
+        28
+      ],
+      "cold": {
+        "source": 218,
+        "processed": 216,
+        "replaced": 2,
+        "missingCallbacks": 0,
+        "largeGaps": 1,
+        "processedFps": 17.984,
+        "lossPercent": 0.917,
+        "startupMs": 683.5,
+        "steadyMs": 12010.8,
+        "stageSamples": 0,
+        "ms": {
+          "worker": [
+            37.8,
+            40.8,
+            151.8
+          ],
+          "hand": [
+            null,
+            null,
+            null
+          ],
+          "pose": [
+            null,
+            null,
+            null
+          ],
+          "tracking": [
+            null,
+            null,
+            null
+          ],
+          "normalization": [
+            null,
+            null,
+            null
+          ],
+          "transport": [
+            0.2,
+            0.4,
+            0.6
+          ],
+          "gap": [
+            48.94,
+            93.76,
+            140.72
+          ]
+        },
+        "longTasks": 0,
+        "fullWindowWorkerMedianMs": [
+          35.2,
+          38.3
+        ]
+      },
+      "warm": {
+        "source": 217,
+        "processed": 216,
+        "replaced": 1,
+        "missingCallbacks": 0,
+        "largeGaps": 1,
+        "processedFps": 17.973,
+        "lossPercent": 0.461,
+        "startupMs": 492,
+        "steadyMs": 12017.9,
+        "stageSamples": 0,
+        "ms": {
+          "worker": [
+            34.4,
+            37.4,
+            143.3
+          ],
+          "hand": [
+            null,
+            null,
+            null
+          ],
+          "pose": [
+            null,
+            null,
+            null
+          ],
+          "tracking": [
+            null,
+            null,
+            null
+          ],
+          "normalization": [
+            null,
+            null,
+            null
+          ],
+          "transport": [
+            0.2,
+            0.4,
+            0.5
+          ],
+          "gap": [
+            47.61,
+            93.58,
+            107.65
+          ]
+        },
+        "longTasks": 0,
+        "fullWindowWorkerMedianMs": [
+          34.4,
+          34.4
+        ]
+      }
+    },
+    {
+      "visible": true,
+      "stages": false,
+      "cpuPercent": [
+        14,
+        17,
+        27
+      ],
+      "cold": {
+        "source": 213,
+        "processed": 212,
+        "replaced": 1,
+        "missingCallbacks": 0,
+        "largeGaps": 1,
+        "processedFps": 17.653,
+        "lossPercent": 0.469,
+        "startupMs": 788,
+        "steadyMs": 12009.2,
+        "stageSamples": 0,
+        "ms": {
+          "worker": [
+            34.8,
+            37.1,
+            151.2
+          ],
+          "hand": [
+            null,
+            null,
+            null
+          ],
+          "pose": [
+            null,
+            null,
+            null
+          ],
+          "tracking": [
+            null,
+            null,
+            null
+          ],
+          "normalization": [
+            null,
+            null,
+            null
+          ],
+          "transport": [
+            0.2,
+            0.4,
+            0.6
+          ],
+          "gap": [
+            48.18,
+            93.63,
+            106.8
+          ]
+        },
+        "longTasks": 0,
+        "fullWindowWorkerMedianMs": [
+          34.9,
+          34.8
+        ]
+      },
+      "warm": {
+        "source": 209,
+        "processed": 207,
+        "replaced": 2,
+        "missingCallbacks": 0,
+        "largeGaps": 1,
+        "processedFps": 17.23,
+        "lossPercent": 0.957,
+        "startupMs": 458.4,
+        "steadyMs": 12013.8,
+        "stageSamples": 0,
+        "ms": {
+          "worker": [
+            35.2,
+            37.3,
+            146
+          ],
+          "hand": [
+            null,
+            null,
+            null
+          ],
+          "pose": [
+            null,
+            null,
+            null
+          ],
+          "tracking": [
+            null,
+            null,
+            null
+          ],
+          "normalization": [
+            null,
+            null,
+            null
+          ],
+          "transport": [
+            0.2,
+            0.4,
+            1.0
+          ],
+          "gap": [
+            50.66,
+            93.67,
+            140.6
+          ]
+        },
+        "longTasks": 0,
+        "fullWindowWorkerMedianMs": [
+          35.5,
+          35.2
+        ]
+      }
+    }
+  ],
+  "browser": "Chromium 151.0.7922.34",
+  "node": "v24.20.0",
+  "manifestSha256": "sha256:a2277b8cd4f7f738080594977e59b9942dc31d456e0d00b365287325c14c2954",
+  "buildSha256": "sha256:5026a8cdb048319e6fdf67b58eaf812a4fe97cbb1536003232f70d255914d916",
+  "controlBuildSha256": "sha256:866ead25c83191a91fcd43b44725461a42e0e422fe6311a9c0b556baa4e2cdc6"
+}

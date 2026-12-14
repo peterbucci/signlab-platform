@@ -19,6 +19,7 @@ function settings() {
       pairs: { type: "string", default: "3" },
       seconds: { type: "string", default: "60" },
       video: { type: "string" },
+      canvas: { type: "boolean", default: false },
       visible: { type: "boolean", default: false },
       "no-stages": { type: "boolean", default: false },
       "bundle-root": { type: "string" },
@@ -38,6 +39,7 @@ function settings() {
   return {
     pairs,
     seconds,
+    canvas: values.canvas,
     visible: values.visible,
     profile: !values["no-stages"],
     video: values.video,
@@ -122,10 +124,10 @@ async function closeCheckedContext({ context, traffic }) {
   check(traffic.requests > 0 && !traffic.forbidden && !traffic.errors, "benchmark.browser.failed");
 }
 
-async function cameraWorkload(browser, server, options) {
+async function cameraWorkload(browser, server, options, canvas) {
   const pairs = [];
   for (let index = 0; index < options.pairs; index++) {
-    const checked = await createCheckedContext(browser, server);
+    const checked = await createCheckedContext(browser, server, canvas);
     try {
       stage = "cold camera pass";
       const cold = await measurePass(checked, server, options.seconds, true, options.profile);
@@ -159,7 +161,7 @@ async function run(server, options, video) {
   stage = "Chromium launch";
   const browser = await chromium.launch({ headless: !options.visible, channel: "chromium", args });
   try {
-    const camera = await cameraWorkload(browser, server, options);
+    const camera = await cameraWorkload(browser, server, options, !video && options.canvas);
     if (video) return { approved: camera };
     stage = "synthetic ONNX worker";
     const synthetic = await syntheticWorkload(browser, server);
@@ -188,6 +190,7 @@ try {
   const approved = video ? await run(server, options, video) : {};
   const report = {
     format: "signlab-browser-reference/3",
+    generatedSource: options.canvas ? "canvas" : "chromium-camera",
     visible: options.visible,
     stages: options.profile,
     browser: "Chromium " + browser,
@@ -199,8 +202,9 @@ try {
     forbiddenRequests,
   };
   process.stdout.write(JSON.stringify(report, null, 2) + "\n");
-} catch {
-  console.error("Benchmark failed during " + stage + ".");
+} catch (error) {
+  const code = error.message?.match(/(?:benchmark|demo)\.[a-zA-Z.]+/)?.[0] ?? "browser.error";
+  console.error("Benchmark failed during " + stage + " (" + code + ").");
   process.exitCode = 1;
 } finally {
   await server?.close();
