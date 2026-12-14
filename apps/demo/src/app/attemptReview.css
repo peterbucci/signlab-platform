@@ -1,8 +1,13 @@
 .review .row {
   flex-wrap: wrap;
 }
-.review .model-picker {
+.review-attempts {
   margin-top: 16px;
+}
+.review-attempts .model-picker,
+.review-attempts select {
+  max-width: 100%;
+  min-width: 0;
 }
 .review select {
   border-radius: 8px;
@@ -161,9 +166,6 @@
   }
   .review .model-picker {
     display: grid;
-  }
-  .review .model-picker select {
-    max-width: 100%;
   }
   .review-navigation button {
     font-size: 13px;

@@ -94,6 +94,27 @@ function processMessages(port: ManualWorkerPort): ProcessLandmarkFrame[] {
 }
 
 describe("LandmarkWorkerClient", () => {
+  it.each([true, false])(
+    "releases a queued frame from before review without dispatch or loss (paused %s)",
+    (paused) => {
+      const port = new ManualWorkerPort();
+      const timing = { record: vi.fn(), draining: false, paused: false, resumeSeq: 0 };
+      const client = new LandmarkWorkerClient(port, vi.fn(), timing);
+      client.initialize(new ArrayBuffer(1), new ArrayBuffer(0), true);
+      port.emit(ready());
+      const pending = frame();
+      client.submitFrame(frame().bitmap, 100);
+      client.submitFrame(pending.bitmap, 133);
+      timing.paused = paused;
+      timing.resumeSeq = 2;
+      if (!paused) client.submitFrame(frame().bitmap, 166);
+      port.emit(completedFrame(processMessages(port)[0]!));
+      expect(pending.close).toHaveBeenCalledOnce();
+      expect(client.metrics()).toMatchObject({ droppedFrames: 0, pendingFrames: 0 });
+      expect(processMessages(port).map((m) => m.frameId)).toEqual(paused ? [0] : [0, 2]);
+    },
+  );
+
   it("requests single-hand tracking only for an explicit desktop session", async () => {
     for (const desktop of [false, true]) {
       const port = new ManualWorkerPort();

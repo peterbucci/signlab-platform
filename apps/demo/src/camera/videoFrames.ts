@@ -1,4 +1,4 @@
-import type { TimingSink } from "../performance/timing";
+import { excludedByPause, type TimingSink } from "../performance/timing";
 
 export interface VideoFrames {
   request(
@@ -41,7 +41,12 @@ export function watchFrames(
       requestId = frames.request(video, (timestampMs, presented) => {
         requestId = null;
         if (stopped || timing?.draining) return;
+        if (timing?.paused) {
+          schedule();
+          return;
+        }
         if (timing) {
+          if (nextSeq === timing.resumeSeq) previousPresented = undefined;
           pendingCapture = nextSeq++;
           timing.record({ kind: "callback", seq: pendingCapture, mediaMs: timestampMs, presented });
         }
@@ -65,12 +70,18 @@ export function watchFrames(
       if (stopped) return bitmap.close();
       const seq = pendingCapture;
       pendingCapture = undefined;
-      if (seq !== undefined) timing?.record({ kind: "captured", seq });
-      submit(bitmap, timestampMs, skipped, seq);
+      if (seq !== undefined && excludedByPause(timing, seq)) {
+        bitmap.close();
+      } else {
+        if (seq !== undefined) timing?.record({ kind: "captured", seq });
+        submit(bitmap, timestampMs, skipped, seq);
+      }
     } catch {
       if (pendingCapture !== undefined) {
-        timing?.record({ kind: "captureFailed", seq: pendingCapture });
+        const seq = pendingCapture;
         pendingCapture = undefined;
+        if (excludedByPause(timing, seq)) return schedule();
+        timing?.record({ kind: "captureFailed", seq });
       }
       if (!stopped) onError();
       return;

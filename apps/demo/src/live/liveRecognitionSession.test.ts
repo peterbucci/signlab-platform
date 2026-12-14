@@ -213,6 +213,78 @@ function emitNextSign(
 }
 
 describe("LiveRecognitionSession", () => {
+  it.each([0, 60_000_000])(
+    "starts a fresh motion baseline after a %i us review without resetting workers",
+    async (reviewUs) => {
+      const timing = { record: vi.fn(), draining: false, paused: false, resumeSeq: 0 };
+      const traces: DesktopTrace[] = [];
+      const runtime = harness(timing, true, {
+        frame: (_, trace) => traces.push(trace),
+        result: vi.fn(),
+      });
+      await runtime.session.initialize();
+      for (let i = 0; i < 7; i++) runtime.emitLandmark(frame(i, i * 33_333, i * 0.02));
+      expect(traces.at(-1)?.state).toBe("recording");
+      timing.paused = true;
+      timing.resumeSeq = 9;
+      const close = vi.fn();
+      runtime.session.submitFrame({ close } as unknown as ImageBitmap, 233, 7);
+      expect(close).toHaveBeenCalledOnce();
+      expect(runtime.landmark.submitFrame).not.toHaveBeenCalled();
+      runtime.emitLandmark(frame(7, 233_331, 0.1));
+      timing.paused = false;
+      runtime.emitLandmark(frame(8, 266_664, 0.1));
+      runtime.emitLandmark(frame(9, 299_997 + reviewUs, 0.5));
+      expect(traces).toHaveLength(8);
+      expect(traces.at(-1)).toMatchObject({ state: "inactive", motion: null, retained: false });
+      expect(traces.at(-1)?.reason).toBeUndefined();
+      expect(runtime.snapshots.at(-1)?.failureCode).toBeNull();
+      for (let i = 1; i <= 12; i++)
+        runtime.emitLandmark(
+          frame(9 + i, (9 + i) * 33_333 + reviewUs, 0.5 + Math.min(i, 6) * 0.02),
+        );
+      expect(runtime.classifyCalls).toHaveLength(1);
+      expect(timing.record).toHaveBeenCalledWith({
+        kind: "finalized",
+        startSeq: 12,
+        seq: 21,
+        endSeq: 21,
+      });
+      expect(runtime.landmark.initialize).toHaveBeenCalledOnce();
+      expect(runtime.inference.initialize).toHaveBeenCalledOnce();
+      await runtime.session.close();
+    },
+  );
+
+  it.each([true, false])(
+    "drops a classifier reply from before review (paused %s) and accepts the next one",
+    async (paused) => {
+      const timing = { record: vi.fn(), draining: false, paused: false, resumeSeq: 0 };
+      const observer = { frame: vi.fn(), result: vi.fn() };
+      const runtime = harness(timing, true, observer);
+      await runtime.session.initialize();
+      const send = (i: number, offset: number) =>
+        runtime.emitLandmark(
+          frame(i + offset, i * 33_333 + offset * 1_000_000, Math.min(i, 6) * 0.02),
+        );
+      for (let i = 0; i <= 12; i++) send(i, 0);
+      timing.paused = paused;
+      timing.resumeSeq = 13;
+      if (!paused) send(0, 13);
+      const count = runtime.snapshots.length;
+      runtime.emitInference(result(0));
+      expect(runtime.snapshots).toHaveLength(count);
+      expect(observer.result).not.toHaveBeenCalled();
+      timing.paused = false;
+      if (paused) send(0, 13);
+      for (let i = 1; i <= 12; i++) send(i, 13);
+      runtime.emitInference(result(1));
+      expect(runtime.snapshots.at(-1)?.stableResult).toEqual(result(1));
+      expect(observer.result).toHaveBeenCalledOnce();
+      await runtime.session.close();
+    },
+  );
+
   it("preserves both close signs and separates classifier replies from visible results", async () => {
     const frames: number[] = [];
     const traces: DesktopTrace[] = [];

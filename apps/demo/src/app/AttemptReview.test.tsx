@@ -56,8 +56,30 @@ const attempt: ReviewAttempt = {
 };
 
 describe("attempt review", () => {
+  it("starts paused review at the latest attempt and offers only a single download", () => {
+    const latest = { ...attempt, cue: "yes" as const, clips: [], frames: [] };
+    render(<AttemptReview attempts={[attempt, latest]} />);
+    const select = screen.getByRole("combobox", { name: "Attempt" });
+    const previous = screen.getByRole("button", { name: "Previous attempt" });
+    const next = screen.getByRole("button", { name: "Next attempt" });
+    expect(select).toHaveDisplayValue(/2.*Yes.*Missed/);
+    expect(screen.getByRole("button", { name: "Download attempt" })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Download diagnostics" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Discard diagnostics" })).toBeNull();
+    expect(next).toBeDisabled();
+    fireEvent.click(previous);
+    expect(previous).toBeDisabled();
+    expect(select).toHaveDisplayValue(/1.*Hello/);
+    expect(screen.getByRole("slider")).toBeVisible();
+    fireEvent.click(next);
+    expect(select).toHaveDisplayValue(/2.*Yes/);
+    expect(screen.queryByRole("slider")).toBeNull();
+  });
+
   it("links the frame, hand, motion, coordinates and clip results", () => {
     render(<AttemptReview attempts={[attempt]} discard={vi.fn()} />);
+    expect(screen.getByRole("button", { name: "Download diagnostics" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Download attempt" })).toBeEnabled();
     expect(screen.getByRole("combobox", { name: "Attempt" })).toHaveDisplayValue(
       /Hello.*Mixed results/,
     );

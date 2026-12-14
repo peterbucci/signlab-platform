@@ -17,6 +17,13 @@ attempts. Ordinary motion and stillness have separate checks. The resulting repo
 signer followed the prompts. It cannot identify the exact end of a sign or explain why an
 attempt produced no visible result. Use [reviewed replay](EVALUATION.md) for those measurements.
 
+Use automatic pacing for continuous timing comparisons. Manual review allows a one-second
+settling interval after each prompt and suspends capture before rendering the review. The preview
+and loaded workers remain available. Resuming resets the motion baseline and frame gap counters.
+Time spent reviewing and preview frames during the pause are excluded from the measured interval.
+Compare runs with the same pacing. Separate diagnostic downloads contain private coordinates and
+must stay out of benchmark reports.
+
 The offline Chromium integration run completed 50 prompted signs and ten no-sign checks.
 The harness injected one identical synthetic landmark sweep on each sign. Dense and TCN always
 returned No. LSTM always returned Hello. The exported counts agreed with those predictions,
@@ -49,17 +56,28 @@ From `apps/demo`, run `npm run test:local -- --diagnostics` with all three verif
 models. The browser alternates the order of three off/on pairs, one completed sign prompt per
 pass. Each pass uses a generated 640 × 480 canvas at 30 FPS and injects the same 23-frame
 landmark sequence after tracking. The detector retained the same ten samples and all three
-models matched their expected labels and scores in both modes. Review runs after camera shutdown.
+models matched their expected labels and scores in both modes. This comparison used automatic
+pacing with review after camera shutdown.
 
 | Headless Chromium 151.0.7922.34 | Median processed FPS | Dropped frames across three passes | Median finalization to display |
 | --- | ---: | ---: | ---: |
-| Review off | 29.84 | 0 | 38.8 ms |
-| Review on | 29.78 | 0 | 43.9 ms |
+| Initial review implementation, off | 29.84 | 0 | 38.8 ms |
+| Initial review implementation, on | 29.78 | 0 | 43.9 ms |
+| Prediction tabs and downloads, off | 29.85 | 0 | 47.6 ms |
+| Prediction tabs and downloads, on | 29.84 | 0 | 46.2 ms |
 
-The observed difference was −0.06 FPS and +5.1 ms to display. Each mode had one pending frame
-per stop. These short passes include browser scheduling and paint variability. Three observations
-cannot establish a stable latency penalty. This check tests the capture and scoring paths. It
-does not measure physical sign-end latency or tracker accuracy and cannot qualify a device.
+With prediction tabs available, enabling capture changed the median by -0.01 FPS and -1.4 ms
+to display. The earlier pair showed -0.06 FPS and +5.1 ms. Each mode had one pending frame per
+stop. The latency difference changed direction across runs. These short passes include browser
+scheduling and paint variability and cannot establish a stable effect on latency. File creation
+happens only on request during review, outside these timing measurements. This check cannot
+measure physical sign-end latency or tracker accuracy and cannot qualify a device.
+
+The separate offline `npm run test:local -- --manual` check sends two sweeps during one prompt.
+The second sweep mirrors the first. The latest prediction updates while the first score stays
+fixed. The next prompt has no hand and records a miss for each model. The test checks that no
+new frames reach the workers during the pause, the first attempt downloads identically when
+revisited, and the aggregate summary excludes all individual observations.
 
 The deterministic tests exercise each failure independently. A seven-sample clip was rejected
 before inference. Six missing-hand frames closed a ten-sample clip without adding observations.

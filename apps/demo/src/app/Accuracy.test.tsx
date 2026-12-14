@@ -3,7 +3,7 @@ import axe from "axe-core";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { actionMs, prepareMs } from "../accuracy/guidedTest";
+import { actionMs, finishMs, prepareMs } from "../accuracy/guidedTest";
 import { DiagnosticCapture } from "../accuracy/diagnosticCapture";
 import { App } from "./App";
 
@@ -68,9 +68,82 @@ describe("guided accuracy screen", () => {
       expect(screen.queryByRole("region", { name: "Attempt review" })).toBeNull();
       if (action === "Discard diagnostics")
         expect(screen.getByRole("table", { name: "Model accuracy" })).toBeVisible();
-      if (action === "New test") expect(screen.getByRole("checkbox")).not.toBeChecked();
+      if (action === "New test")
+        expect(
+          screen.getByRole("checkbox", { name: "Review gestures after the test" }),
+        ).not.toBeChecked();
     },
   );
+
+  it("waits for Continue, keeps all attempts and resumes at the next unseen prompt", () => {
+    vi.useFakeTimers();
+    demo.camera.status = "active";
+    demo.snapshot.diagnostics.processedFrames = 1;
+    render(screenUnderTest());
+    const advance = (ms: number) =>
+      act(() => {
+        vi.advanceTimersByTime(ms);
+      });
+    const automatic = screen.getByRole("checkbox", { name: "Advance automatically" });
+    const review = screen.getByRole("checkbox", { name: "Review gestures after the test" });
+    expect(automatic).toBeChecked();
+    fireEvent.click(automatic);
+    expect(review).toBeChecked();
+    expect(review).toBeDisabled();
+    fireEvent.click(automatic);
+    expect(review).not.toBeChecked();
+    fireEvent.click(automatic);
+    fireEvent.click(screen.getByRole("button", { name: "Begin test" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Current sign" }));
+    for (let i = 0; i < 2; i++) {
+      expect(screen.getByTestId("cue")).toHaveTextContent("Get ready");
+      advance(prepareMs);
+      expect(screen.getByTestId("cue")).toHaveTextContent("Sign now");
+      advance(actionMs);
+      expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
+      advance(finishMs);
+      advance(60_000);
+      expect(screen.getAllByText("Missed")).toHaveLength(3);
+      expect(screen.getByRole("combobox", { name: "Attempt" })).toHaveValue(String(i));
+      expect(screen.queryByRole("button", { name: "Download diagnostics" })).toBeNull();
+      if (i === 1) fireEvent.click(screen.getByRole("button", { name: "Previous attempt" }));
+      expect(screen.getByRole("combobox", { name: "Attempt" })).toHaveValue("0");
+      fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+      expect(screen.queryByRole("region", { name: "Attempt review" })).toBeNull();
+      expect(screen.getAllByText("Waiting")).toHaveLength(3);
+    }
+    expect(screen.getByRole("progressbar")).toHaveAttribute("value", "2");
+    fireEvent.click(screen.getByRole("button", { name: "End test" }));
+    expect(screen.getByText(/2 of 50 signs/)).toBeVisible();
+    expect(screen.getByRole("button", { name: "Download diagnostics" })).toBeVisible();
+    expect(screen.getByRole("combobox", { name: "Attempt" }).children).toHaveLength(2);
+  });
+
+  it("pauses on every control and finishes with exactly 60 reviewed prompts", () => {
+    vi.useFakeTimers();
+    demo.camera.status = "active";
+    demo.snapshot.diagnostics.processedFrames = 1;
+    render(screenUnderTest());
+    fireEvent.click(screen.getByRole("checkbox", { name: "Advance automatically" }));
+    fireEvent.click(screen.getByRole("button", { name: "Begin test" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Current sign" }));
+    for (let prompt = 1; prompt <= 60; prompt++) {
+      for (const ms of [prepareMs, actionMs, finishMs]) {
+        act(() => {
+          vi.advanceTimersByTime(ms);
+        });
+      }
+      if (prompt % 6 === 0) expect(screen.getAllByText("Quiet")).toHaveLength(3);
+      if (prompt < 60) fireEvent.click(screen.getByText("Continue"));
+    }
+    expect(screen.getByRole("progressbar")).toHaveAttribute("value", "60");
+    expect(screen.queryByText("Continue")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "View results" }));
+    expect(demo.stop).toHaveBeenCalledOnce();
+    expect(screen.getByRole("heading", { name: "Test complete" })).toBeVisible();
+    expect(screen.getByText(/50 of 50 signs .* 10 of 10 no-sign checks/)).toBeVisible();
+    expect(screen.getByRole("combobox", { name: "Attempt" }).children).toHaveLength(60);
+  });
 
   it("requires camera readiness and drops an interrupted prompt on stream loss", () => {
     vi.useFakeTimers();

@@ -1,4 +1,5 @@
 // Playwright-only instrumentation. Never imported by the production app.
+import { json } from "node:stream/consumers";
 import { chromium, firefox, webkit } from "playwright";
 
 function observeCamera(canvasOnly) {
@@ -66,6 +67,15 @@ function observeCamera(canvasOnly) {
 
 export function check(condition, code) {
   if (!condition) throw new Error(code);
+}
+
+export async function downloadJson(page, name, filename) {
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name, exact: true }).click(),
+  ]);
+  check(download.suggestedFilename() === filename, "demo.download.name");
+  return json(await download.createReadStream());
 }
 
 export async function createCheckedContext(browser, server, canvasOnly = false) {

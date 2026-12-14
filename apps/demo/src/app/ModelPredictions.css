@@ -1,0 +1,48 @@
+.prediction-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  margin-top: 16px;
+  border-radius: 12px;
+  background: #f2f3fa;
+}
+.prediction-tabs button {
+  padding: 8px 4px;
+  justify-content: center;
+  background: transparent;
+  color: #4c5670;
+  font-size: 14px;
+  border-radius: 9px;
+}
+.prediction-tabs button:hover {
+  color: var(--purple);
+}
+.prediction-tabs button[aria-selected="true"] {
+  color: var(--purple);
+  background: white;
+  box-shadow: 0 1px 4px #191e3424;
+}
+.model-predictions .comparison > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  min-height: 36px;
+  align-items: center;
+}
+.prediction-wait {
+  color: var(--muted);
+}
+.prediction-score {
+  display: grid;
+  justify-items: end;
+}
+.prediction-score span {
+  font-size: 13px;
+  font-weight: 600;
+}
+.model-predictions .prediction-match {
+  color: #08765d;
+}
+.model-predictions .prediction-error {
+  color: #aa2944;
+}

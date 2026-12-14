@@ -7,7 +7,8 @@ import {
   type ReviewFrame,
   type ReviewPrediction,
 } from "../accuracy/attemptReview";
-import { modelNames } from "../modelBundle/comparisonModels";
+import { diagnosticExport } from "../accuracy/diagnosticExport";
+import { installedModels, modelNames } from "../modelBundle/comparisonModels";
 import { prompts } from "./prompts";
 import "./attemptReview.css";
 
@@ -327,33 +328,68 @@ function Clips({ attempt }: { attempt: ReviewAttempt }) {
   );
 }
 
+function download(attempts: readonly ReviewAttempt[], selected?: number) {
+  const data = diagnosticExport(attempts, installedModels, selected);
+  const url = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: "application/json" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download =
+    selected === undefined ? "signlab-diagnostics.json" : `signlab-attempt-${selected + 1}.json`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 export function AttemptReview({
   attempts,
   discard,
 }: {
   attempts: readonly ReviewAttempt[];
-  discard: () => void;
+  discard?: () => void;
 }) {
-  const [selected, setSelected] = useState(0);
+  const [selected, setSelected] = useState(discard ? 0 : Math.max(0, attempts.length - 1));
   const attempt = attempts[selected];
   return (
     <section className="panel review" aria-label="Attempt review">
       <div className="row">
         <h2>Attempt review</h2>
-        <button onClick={discard}>Discard diagnostics</button>
+        {discard && (
+          <div className="review-navigation">
+            {attempt && <button onClick={() => download(attempts)}>Download diagnostics</button>}
+            <button onClick={discard}>Discard diagnostics</button>
+          </div>
+        )}
       </div>
       {attempt ? (
         <>
-          <label className="model-picker">
-            Attempt
-            <select value={selected} onChange={(e) => setSelected(Number(e.target.value))}>
-              {attempts.map((item, i) => (
-                <option key={i} value={i}>
-                  {i + 1} · {attemptLabel(item)}
-                </option>
-              ))}
-            </select>
-          </label>
+          <p className="tip">
+            {discard && "Download diagnostics for all completed attempts or save just one below. "}
+            The private JSON includes hand coordinates and predictions. The app saves no video and
+            uploads nothing.
+          </p>
+          <div className="review-attempts row">
+            <label className="model-picker">
+              Attempt
+              <select value={selected} onChange={(e) => setSelected(Number(e.target.value))}>
+                {attempts.map((item, i) => (
+                  <option key={i} value={i}>
+                    {i + 1} · {attemptLabel(item)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="review-navigation">
+              <button disabled={selected === 0} onClick={() => setSelected(selected - 1)}>
+                Previous attempt
+              </button>
+              <button
+                disabled={selected === attempts.length - 1}
+                onClick={() => setSelected(selected + 1)}
+              >
+                Next attempt
+              </button>
+              <button onClick={() => download(attempts, selected)}>Download attempt</button>
+            </div>
+          </div>
           {attempt.truncated && (
             <p className="tip">The review buffer reached its limit. Some frames are missing.</p>
           )}

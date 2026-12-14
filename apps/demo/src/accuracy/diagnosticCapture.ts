@@ -98,11 +98,15 @@ export class DiagnosticCapture implements DesktopObserver {
 
   begin(first: number) {
     this.clear();
+    this.resume(first);
+  }
+
+  resume(first: number) {
     this.startSeq = first;
   }
 
   open(cue: Cue, first: number) {
-    if (this.windows.length >= maxAttempts) return;
+    if (this.review.length + this.windows.length >= maxAttempts) return;
     this.current = { cue, first, last: Infinity, truncated: this.clipped };
     this.phaseFrames = 0;
     this.clipped = false;
@@ -237,9 +241,17 @@ export class DiagnosticCapture implements DesktopObserver {
     return { ...data, issues: findings(data) };
   }
 
-  finish() {
-    this.review = this.windows.map((window, index) => this.attempt(window, index));
+  // Seal just the completed windows. Resuming starts a fresh preparation
+  // interval, so its context cannot overlap a previously reviewed attempt.
+  checkpoint() {
+    for (const [index, window] of this.windows.entries()) {
+      this.review.push(this.attempt(window, index));
+    }
     this.release();
+  }
+
+  finish() {
+    this.checkpoint();
   }
 
   private release() {

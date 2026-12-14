@@ -1,8 +1,7 @@
-import { json } from "node:stream/consumers";
-
 import { expected, sweep } from "../benchmark/synthetic.mjs";
 import { distribution } from "../src/performance/measurements.ts";
-import { check, start } from "./checks.mjs";
+import { check, downloadJson, start } from "./checks.mjs";
+import { manualPrompts, verifyDiagnostics } from "./manual.mjs";
 
 // Always replay the same landmark motion, regardless of the requested sign. The
 // known answers verify scoring and wiring. These are not human accuracy data.
@@ -35,7 +34,16 @@ async function signOnce(page, ids, attempt) {
   return prompt;
 }
 
-// Check the entire download, including nested fields. Review data belongs only in memory.
+async function automaticPrompts({ page, ids, step, full }) {
+  const prompts = [];
+  for (let index = 0; index < (full ? 50 : 1); index++) {
+    step("synthetic guided prompt " + (index + 1));
+    prompts.push(await signOnce(page, ids, index));
+  }
+  return { prompts };
+}
+
+// Even with diagnostics enabled, the summary must never include individual attempts.
 function verifyAggregate({ frames, finalizationToPresentationMs, models, ...summary }) {
   function scalars(record, fields) {
     const keys = fields.split(" ");
@@ -61,25 +69,23 @@ function verifyAggregate({ frames, finalizationToPresentationMs, models, ...summ
   }
 }
 
-async function verifySummary(page, ids, prompts, full) {
+async function verifySummary(page, ids, prompts, full, extras = 0) {
   const table = page.getByRole("table", { name: "Model accuracy" });
   await table.waitFor({ timeout: 20000 });
   const rows = await table.getByRole("row").allInnerTexts();
   check(rows.length === ids.length + 1, "demo.accuracy.rows");
-  const [download] = await Promise.all([
-    page.waitForEvent("download"),
-    page.getByText("Download summary", { exact: true }).click(),
-  ]);
-  const report = await json(await download.createReadStream());
+  const report = await downloadJson(page, "Download summary", "signlab-accuracy.json");
   verifyAggregate(report);
+  const answered = prompts.filter(Boolean).length;
+  const submissions = answered + extras;
   check(
     report.format === "signlab-guided-accuracy/1" &&
       report.complete === full &&
       report.attempts === prompts.length &&
       report.controls === (full ? 10 : 0) &&
-      report.finalizationToPresentationMs.count === prompts.length &&
+      report.finalizationToPresentationMs.count === submissions &&
       report.finalizationToPresentationMs.p95 > 0 &&
-      report.frames.processed >= sweep.length * prompts.length &&
+      report.frames.processed >= sweep.length * submissions &&
       report.frames.processedFps > 0 &&
       report.frames.pending >= 0 &&
       report.models.length === ids.length,
@@ -90,9 +96,9 @@ async function verifySummary(page, ids, prompts, full) {
     const model = report.models.find((row) => row.modelId === id);
     check(
       model?.correct === correct &&
-        model.wrong === prompts.length - correct &&
-        model.missed === 0 &&
-        model.extra === 0 &&
+        model.wrong === answered - correct &&
+        model.missed === prompts.length - answered &&
+        model.extra === extras &&
         model.falseActivations === 0,
       "demo.accuracy.scoring",
     );
@@ -119,7 +125,7 @@ async function verifyReview(review, ids, count) {
   const table = review.getByRole("table", { name: "Hand landmarks" });
   check((await table.locator("tbody tr").count()) === 21, "demo.review.xyz");
   const jump = review.getByRole("combobox", { name: "Jump to event" });
-  const last = jump.getByRole("option", { name: /Last retained/ });
+  const last = jump.getByRole("option", { name: /Last retained/ }).first();
   await jump.selectOption(await last.getAttribute("value"));
   check(Number(await slider.inputValue()) === first + 9, "demo.review.clipBounds");
   const text = await review.innerText();
@@ -135,9 +141,12 @@ async function verifyReview(review, ids, count) {
   await review.waitFor({ state: "detached" });
 }
 
-async function guidedPass({ page, traffic, step, ids, full, diagnostics }, enabled, previousCalls) {
+async function guidedPass(options, enabled, previousCalls) {
+  const { page, traffic, step, ids, full, diagnostics, manual } = options;
   const review = page.getByRole("region", { name: "Attempt review" });
   const optIn = page.getByRole("checkbox", { name: "Review gestures after the test" });
+  const advance = page.getByRole("checkbox", { name: "Advance automatically" });
+  check(await advance.isChecked(), "demo.accuracy.defaultPacing");
   check(!(await optIn.isChecked()) && !(await review.count()), "demo.review.optIn");
   await start(page, previousCalls);
   const begin = page.getByRole("button", { name: "Begin test", disabled: false });
@@ -152,21 +161,22 @@ async function guidedPass({ page, traffic, step, ids, full, diagnostics }, enabl
       }),
       "demo.review.source",
     );
-  if (enabled) await optIn.check();
+  if (manual) {
+    await advance.uncheck();
+    check(await optIn.isChecked(), "demo.manual.review");
+  } else if (enabled) await optIn.check();
   await begin.click();
   check(!(await review.count()), "demo.review.duringCapture");
-  const prompts = [];
-  for (let index = 0; index < (full ? 50 : 1); index++) {
-    step("synthetic guided prompt " + (index + 1));
-    prompts.push(await signOnce(page, ids, index));
-  }
+  const { prompts, extras, attempts } = manual
+    ? await manualPrompts(options, review)
+    : await automaticPrompts(options);
   step("guided test summary and camera release");
   if (full) {
     for (const sign of ["Hello", "No", "Please", "Thank you", "Yes"]) {
       check(prompts.filter((p) => p === sign).length === 10, "demo.accuracy.prompts");
     }
   } else await page.getByRole("button", { name: "End test" }).click();
-  const report = await verifySummary(page, ids, prompts, full);
+  const report = await verifySummary(page, ids, prompts, full, extras);
   await page.waitForFunction(
     () =>
       !window.__probe.active.size && window.__camera.tracks.every((t) => t.readyState === "ended"),
@@ -174,10 +184,20 @@ async function guidedPass({ page, traffic, step, ids, full, diagnostics }, enabl
   check(await page.evaluate(() => !window.__probe.failures), "demo.accuracy.worker");
   if (enabled) {
     step("offline gesture review and discard");
+    if (manual) await verifyDiagnostics(page, attempts);
     await verifyReview(review, ids, report.attempts + report.controls);
-  } else check(!(await review.count()), "demo.review.disabled");
+  } else {
+    check(
+      !(await review.count()) &&
+        !(await page.getByRole("button", { name: /Download (attempt|diagnostics)/ }).count()),
+      "demo.review.disabled",
+    );
+  }
   await page.getByRole("button", { name: "New test" }).click();
-  check(!(await optIn.isChecked()) && !(await review.count()), "demo.review.restart");
+  check(
+    (await advance.isChecked()) && !(await optIn.isChecked()) && !(await review.count()),
+    "demo.review.restart",
+  );
   check(requests === traffic.requests, "demo.accuracy.network");
   await page.context().setOffline(false);
   return report;
@@ -198,16 +218,19 @@ function summarize(reports) {
 }
 
 export async function exerciseAccuracy(options) {
-  const { page, step, diagnostics, full } = options;
+  const { page, step, diagnostics, full, manual } = options;
+  check(!(manual && full), "demo.accuracy.incompatibleModes");
   step("guided test with synthetic input");
   await page
     .getByRole("navigation", { name: "Main" })
     .getByRole("link", { name: "Accuracy", exact: true })
     .click();
   await page.waitForURL("**/#/accuracy");
-  if (!diagnostics || full) {
-    const report = await guidedPass(options, diagnostics, 1);
-    console.log("PASS guided scoring with " + report.attempts + " repeated synthetic sweep(s).");
+  if (!diagnostics || full || manual) {
+    const report = await guidedPass(options, diagnostics || manual, 1);
+    if (manual) console.log("PASS manual review, first prediction, extra, miss and downloads.");
+    else
+      console.log("PASS guided scoring with " + report.attempts + " repeated synthetic sweep(s).");
     return;
   }
 

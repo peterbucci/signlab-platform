@@ -242,6 +242,35 @@ describe("private attempt review", () => {
     expect(next!.frames[0]?.seq).toBe(1002);
   });
 
+  it("seals a review at each pause and keeps earlier attempts unchanged until discard", () => {
+    const { test, capture, moving, settle, reply, push } = run();
+    test.begin(capture);
+    test.open("hello");
+    moving();
+    test.close();
+    settle();
+    reply(1);
+    test.pause();
+    const first = capture.attempts[0]!;
+    const saved = JSON.stringify(first);
+    expect(test.observer()).toBeUndefined();
+    expect(first.clips[0]?.status).toBe("presented");
+    test.resume();
+    push(null);
+    test.open("yes");
+    push(null);
+    test.close();
+    test.pause();
+    expect(test.finish().models[0]).toMatchObject({ correct: 1, missed: 1 });
+    expect(capture.attempts).toHaveLength(2);
+    expect(JSON.stringify(capture.attempts[0])).toBe(saved);
+    expect(capture.attempts[1]?.frames[0]).toMatchObject({ seq: 19, gapUs: null });
+    expect(capture.attempts[1]?.clips).toEqual([]);
+    capture.clear();
+    expect(first.frames.every((frame) => !frame.xyz?.some((value) => value !== 0))).toBe(true);
+    expect(capture.attempts).toHaveLength(0);
+  });
+
   it("preserves a finalized clip that could not be sent for classification", () => {
     const { test, capture, moving, settle } = run();
     test.begin(capture);

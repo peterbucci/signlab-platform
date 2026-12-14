@@ -3,7 +3,7 @@ import {
   CANDIDATE_INFERENCE_PROTOCOL_VERSION,
   type CandidateInferenceResult,
 } from "../inference/candidateInferenceProtocol";
-import { GuidedTest, gestures, planTest, type Gesture } from "./guidedTest";
+import { GuidedTest, gestures, planTest, type FirstPredictions, type Gesture } from "./guidedTest";
 
 const ids = ["desktop-dense", "desktop-tcn", "desktop-lstm"] as const;
 
@@ -120,6 +120,66 @@ describe("guided test", () => {
     expect(report.models[0]?.bySign[1]?.missed).toBe(1);
     expect(report.finalizationToPresentationMs.count).toBe(1);
   });
+  it("publishes only the first visible label per model for the current prompt", () => {
+    const { test, detect, callback } = harness();
+    const changes: FirstPredictions[] = [];
+    test.begin(undefined, (change) => changes.push(change));
+    test.open("hello");
+    callback(0, 1);
+    test.record({ kind: "finalized", startSeq: 0, seq: 0, endSeq: 0 });
+    test.record({ kind: "request", requestId: 0 });
+    test.commit({ ...result(0), comparisons: [] });
+    expect(changes).toEqual([]);
+    test.record({ kind: "present", requestId: 0 });
+    detect(1, 1, "yes");
+    detect(2, 2, "please");
+    test.close();
+    test.open("no");
+    detect(3, 2, "no");
+    expect(changes).toEqual([
+      { index: 0, labels: { "desktop-dense": "hello" } },
+      {
+        index: 0,
+        labels: { "desktop-dense": "hello", "desktop-tcn": "no", "desktop-lstm": "yes" },
+      },
+    ]);
+    test.close();
+    detect(4, 3, "no");
+    expect(changes.at(-1)).toMatchObject({ index: 1, labels: { "desktop-dense": "no" } });
+    expect(test.finish().models[0]).toMatchObject({ correct: 2, extra: 3, missed: 0 });
+  });
+
+  it("excludes review time, canceled frames, skipped preview frames and stale results", () => {
+    const { test, callback, elapse } = harness();
+    test.begin();
+    test.open("yes");
+    callback(0, 1);
+    test.record({ kind: "detector", seq: 0, usable: true, valid: true });
+    test.record({ kind: "finalized", seq: 0, startSeq: 0, endSeq: 0 });
+    test.record({ kind: "request", requestId: 1 });
+    test.close();
+    callback(1, 2);
+    elapse(500);
+    test.pause();
+    expect(test.resumeSeq).toBe(2);
+    elapse(90_000);
+    test.resume();
+    test.commit(result(1, "yes"));
+    test.record({ kind: "present", requestId: 1 });
+    test.record({ kind: "detector", seq: 1, usable: true, valid: true });
+    test.open("no");
+    callback(2, 2703);
+    test.record({ kind: "detector", seq: 2, usable: true, valid: true });
+    test.close();
+    elapse(500);
+    test.pause();
+    elapse(60_000);
+    const report = test.finish();
+    expect(report.durationMs).toBe(1000);
+    expect(report.frames).toEqual({ processed: 2, processedFps: 2, dropped: 0, pending: 0 });
+    expect(report.models[0]).toMatchObject({ correct: 0, missed: 2, extra: 0 });
+  });
+
   it("counts skipped callbacks separately from replacements and frames still in flight", () => {
     const { test, callback, elapse } = harness();
     callback(0, 1);
