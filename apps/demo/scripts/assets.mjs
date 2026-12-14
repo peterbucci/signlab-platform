@@ -74,7 +74,21 @@ async function taskBytesFor(root, task, allowDownload) {
   }
 }
 
-export async function loadAssets(bundleRoot, taskRoot, allowDownload = false) {
+// Only the reviewed hand-local classifier may skip pose. Updating the general
+// release budget cannot implicitly opt a new model into this experiment.
+export function trackingTasks(manifest, handOnly) {
+  if (!handOnly) return tasks;
+  const digest = (role) => manifest.assets.find((asset) => asset.role === role)?.sha256;
+  if (
+    digest("feature_plan") !==
+      "sha256:e036ac13411efc5bba2c7a2f189968febf8526ee946d1b66f26bd967a788fe40" ||
+    digest("model") !== "sha256:0ceac237a035aaf5ee7de48dd1819c543a3f4eb9c39f2813430bd403f8542ef3"
+  )
+    throw new Error("demo.tracking.incompatible");
+  return tasks.filter((task) => task.task_kind === "hand_landmarker");
+}
+
+export async function loadAssets(bundleRoot, taskRoot, allowDownload = false, handOnly = false) {
   const files = new Map();
   try {
     // Check the independent pin before parsing any untrusted locator or asset size.
@@ -98,7 +112,7 @@ export async function loadAssets(bundleRoot, taskRoot, allowDownload = false) {
       throw new Error("demo.bundle.invalid");
     }
 
-    for (const task of tasks) {
+    for (const task of trackingTasks(manifest, handOnly)) {
       const bytes = await taskBytesFor(taskRoot, task, allowDownload);
       if (bytes === null) return new Map();
       files.set("/models/mediapipe/" + task.filename, bytes);

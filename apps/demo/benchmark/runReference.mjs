@@ -21,6 +21,7 @@ function settings() {
       video: { type: "string" },
       canvas: { type: "boolean", default: false },
       visible: { type: "boolean", default: false },
+      "hand-only": { type: "boolean", default: false },
       "no-stages": { type: "boolean", default: false },
       "bundle-root": { type: "string" },
       "task-root": { type: "string" },
@@ -41,6 +42,7 @@ function settings() {
     seconds,
     canvas: values.canvas,
     visible: values.visible,
+    handOnly: values["hand-only"],
     profile: !values["no-stages"],
     video: values.video,
     bundleRoot: values["bundle-root"],
@@ -182,10 +184,15 @@ try {
     port: 0,
     benchmark: true,
     profile: options.profile,
+    handOnly: options.handOnly,
     bundleRoot: options.bundleRoot,
     taskRoot: options.taskRoot,
   });
   check(server.recognition, "benchmark.assets.missing");
+  check(
+    server.paths.includes("/models/mediapipe/pose_landmarker_lite.task") === !options.handOnly,
+    "benchmark.pose.staging",
+  );
   const { browser, generated, synthetic } = await run(server, options);
   const approved = video ? await run(server, options, video) : {};
   const report = {
@@ -193,6 +200,7 @@ try {
     generatedSource: options.canvas ? "canvas" : "chromium-camera",
     visible: options.visible,
     stages: options.profile,
+    tracking: options.handOnly ? "hands" : "hands-and-pose",
     browser: "Chromium " + browser,
     node: process.version,
     buildSha256: server.buildSha256,

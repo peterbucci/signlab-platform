@@ -11,6 +11,7 @@ import wasmLoaderUrl from "@mediapipe/tasks-vision/vision_wasm_module_internal.j
 
 import {
   BODY_ANCHOR_NAMES,
+  absentBodyAnchors,
   type BodyAnchor,
   type BodyAnchors,
   type LandmarkPoint,
@@ -180,7 +181,7 @@ class BrowserMediaPipeDetector implements LandmarkDetector {
 
   constructor(
     private readonly handLandmarker: HandLandmarker,
-    private readonly poseLandmarker: PoseLandmarker,
+    private readonly poseLandmarker?: PoseLandmarker,
   ) {}
 
   infer(frame: ImageBitmap, taskTimestampMs: number): LandmarkDetectorResult {
@@ -188,23 +189,23 @@ class BrowserMediaPipeDetector implements LandmarkDetector {
     const start = profile ? performance.now() : 0;
     const handResult = this.handLandmarker.detectForVideo(frame, taskTimestampMs);
     const afterHand = profile ? performance.now() : 0;
-    const poseResult = this.poseLandmarker.detectForVideo(frame, taskTimestampMs);
+    const poseResult = this.poseLandmarker?.detectForVideo(frame, taskTimestampMs);
     const afterPose = profile ? performance.now() : 0;
     try {
       const hands = normalizeHandResult(handResult);
-      const bodyAnchors = normalizePoseResult(poseResult);
+      const bodyAnchors = poseResult ? normalizePoseResult(poseResult) : absentBodyAnchors();
       if (!profile) return { hands, bodyAnchors };
       return {
         hands,
         bodyAnchors,
         stages: {
           hand: afterHand - start,
-          pose: afterPose - afterHand,
+          pose: poseResult ? afterPose - afterHand : 0,
           normalization: performance.now() - afterPose,
         },
       };
     } finally {
-      poseResult.close();
+      poseResult?.close();
     }
   }
 
@@ -228,7 +229,11 @@ function closeTaskPair(
 
 export async function createMediaPipeDetector(
   models: LandmarkModelBuffers,
+  handOnly = import.meta.env.SIGNLAB_HAND_ONLY === true,
 ): Promise<LandmarkDetector> {
+  if (handOnly !== (models.poseModelBuffer.byteLength === 0)) {
+    throw new Error("extraction.runtime.initialization.failed");
+  }
   // MediaPipe clears its loader factory after each task is created. Distinct
   // import URLs make the module loader execute once for each task.
   const loaderSeparator = wasmLoaderUrl.includes("?") ? "&" : "?";
@@ -250,6 +255,7 @@ export async function createMediaPipeDetector(
       minHandPresenceConfidence: PINNED_MEDIAPIPE_CONFIG.minHandPresenceConfidence,
       minTrackingConfidence: PINNED_MEDIAPIPE_CONFIG.minHandTrackingConfidence,
     });
+    if (handOnly) return new BrowserMediaPipeDetector(handLandmarker);
     poseLandmarker = await PoseLandmarker.createFromOptions(wasmFileset("pose"), {
       baseOptions: {
         modelAssetBuffer: new Uint8Array(models.poseModelBuffer),

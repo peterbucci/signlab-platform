@@ -89,7 +89,13 @@ export async function serve(root, port = 0) {
   return listen(await staticFiles(root), port);
 }
 
-export async function buildSnapshot(build, recognition, benchmark = false, profile = false) {
+export async function buildSnapshot(
+  build,
+  recognition,
+  benchmark = false,
+  profile = false,
+  handOnly = false,
+) {
   const root = await mkdtemp(join(tmpdir(), "signlab-demo-"));
   try {
     await build({
@@ -98,6 +104,7 @@ export async function buildSnapshot(build, recognition, benchmark = false, profi
       publicDir: false,
       build: { outDir: root, emptyOutDir: false },
       define: {
+        "import.meta.env.SIGNLAB_HAND_ONLY": JSON.stringify(benchmark && handOnly),
         "import.meta.env.SIGNLAB_PROFILE": JSON.stringify(benchmark && profile),
         "import.meta.env.SIGNLAB_BENCHMARK": JSON.stringify(benchmark),
         "import.meta.env.VITE_SIGNLAB_MODEL_BUNDLE_URL": JSON.stringify(
@@ -121,17 +128,20 @@ export async function startLocal({
   taskRoot = process.env.SIGNLAB_TASK_ROOT,
   benchmark = false,
   profile = false,
+  handOnly = false,
   port = 0,
 } = {}) {
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error("demo.port.invalid");
+  if (handOnly && !benchmark) throw new Error("demo.tracking.benchmark_required");
   const assets = await loadAssets(
     resolve(appRoot, bundleRoot ?? "../../artifacts/story37-parity-bundle"),
     resolve(appRoot, taskRoot ?? "../../artifacts/mediapipe"),
     taskRoot === undefined,
+    handOnly,
   );
   const recognition = assets.size > 0;
   const { build } = await import("vite");
-  const files = await buildSnapshot(build, recognition, benchmark, profile);
+  const files = await buildSnapshot(build, recognition, benchmark, profile, handOnly);
   // Identify the exact benchmark build separately from its private inputs.
   const buildSha256 = benchmark
     ? sha256(JSON.stringify([...files.keys()].sort().map((url) => [url, sha256(files.get(url))])))
@@ -163,7 +173,7 @@ async function main() {
   });
   if (interrupted) return app.close();
   const mode = app.recognition ? "Verified local model" : "Preview only (local assets missing)";
-  console.log(`${mode} — ${app.origin}/\nPress Ctrl+C to stop.`);
+  console.log(`${mode} â€” ${app.origin}/\nPress Ctrl+C to stop.`);
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

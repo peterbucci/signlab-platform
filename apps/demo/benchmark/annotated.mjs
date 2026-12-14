@@ -70,7 +70,7 @@ function installPlayback() {
 async function run() {
   const manifest = await realpath(resolve(process.argv[2] ?? ""));
   const index = Number(process.argv[3] ?? 0);
-  check(Number.isSafeInteger(index) && index >= 0 && process.argv.length <= 4, "replay.arguments");
+  check(Number.isSafeInteger(index) && index >= 0 && process.argv.length <= 5, "replay.arguments");
   const audit = fileURLToPath(new URL("../../../tools/check_sessions.py", import.meta.url));
   // A failed Python process can also exit with 1. Require the checker's
   // explicit coverage result and ensure the audited manifest did not change.
@@ -95,9 +95,11 @@ async function run() {
     durationUs,
     intervals: intervals.map(({ label, startUs, endUs }) => ({ label, startUs, endUs })),
   };
+  const handOnly = process.argv[4] === "--hand-only";
+  check(process.argv.length <= 4 || handOnly, "replay.arguments");
   let browser, server;
   try {
-    server = await startLocal({ port: 0, benchmark: true, profile: true });
+    server = await startLocal({ port: 0, benchmark: true, profile: true, handOnly });
     check(server.recognition, "replay.assets");
     browser = await chromium.launch({ channel: "chromium" });
     const { context, traffic } = await createCheckedContext(browser, server, true);
@@ -125,6 +127,7 @@ async function run() {
     process.stdout.write(
       JSON.stringify({
         format: "signlab-annotated/1",
+        tracking: handOnly ? "hands" : "hands-and-pose",
         buildSha256: server.buildSha256,
         browser: browser.version(),
         score,

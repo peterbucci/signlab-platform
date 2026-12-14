@@ -1,13 +1,40 @@
 import assert from "node:assert/strict";
-import { lstat, mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { lstat, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { budgets, candidatePrefix, loadAssets, readAsset, sha256 } from "./assets.mjs";
+import {
+  budgets,
+  candidatePrefix,
+  loadAssets,
+  readAsset,
+  sha256,
+  trackingTasks,
+} from "./assets.mjs";
 import { staticFiles } from "./checkRelease.mjs";
-import { buildSnapshot, serve } from "./local.mjs";
+import { buildSnapshot, serve, startLocal } from "./local.mjs";
+
+test("pose omission requires the audited classifier, feature plan and benchmark runner", async () => {
+  const model = { role: "model", sha256: budgets.candidateBundle.modelSha256 };
+  const feature = {
+    role: "feature_plan",
+    sha256: sha256(
+      await readFile(new URL("../resources/hand-local-64-1.default.json", import.meta.url)),
+    ),
+  };
+  const manifest = { assets: [model, feature] };
+  assert.equal(trackingTasks(manifest, false).length, 2);
+  assert.deepEqual(
+    trackingTasks(manifest, true).map((task) => task.task_kind),
+    ["hand_landmarker"],
+  );
+  for (const assets of [[feature], [model], [feature, { ...model, sha256: "changed" }]]) {
+    assert.throws(() => trackingTasks({ assets }, true), /demo.tracking.incompatible/);
+  }
+  await assert.rejects(startLocal({ handOnly: true }), /demo.tracking.benchmark_required/);
+});
 
 async function fixture(t) {
   const root = await mkdtemp(join(tmpdir(), "signlab-test-"));
