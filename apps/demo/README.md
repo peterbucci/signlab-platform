@@ -40,6 +40,38 @@ original files and restart without changing the pinned hashes. Look for **Recogn
 trying a gesture. The browser can cache verified bundles for reuse. Clear site data on a shared
 device after testing.
 
+### Choose a local model
+
+**Hand-local TCN** is the default. When the launcher finds a verified alternative, use **Model**
+above the camera while stopped. The next start creates a fresh tracker and loads only the selected
+classifier. With **Compare on the same gesture** checked, each installed classifier processes the
+same landmark sequence with its own feature transform. The selected model drives the headline and
+optional speech. The extra computation can increase latency. The demo saves no video or gesture
+history.
+
+| Model                  | Model input          | Reason to compare                                                     |
+| ---------------------- | -------------------- | --------------------------------------------------------------------- |
+| Hand-local TCN         | 64 steps, 126 values | Low inference cost and a learned Other class                          |
+| Attention GRU          | 64 steps, 134 values | Can use hand position relative to the shoulders                       |
+| Dense + Attention #459 | 30 steps, 126 values | Original desktop model using single-hand image positions and velocity |
+
+All three use the browser's event boundaries. The desktop model needs at least 10 observations of a
+single tracked hand. Short or mixed-hand gestures skip that classifier. Neither five-class model has
+an Other class. A provisional rule requires a top score of at least 50% and a lead of at least 10
+percentage points. Otherwise the app shows **Uncertain**. The displayed score is the raw network
+output. Compare decisions on known gestures. A higher score by itself does not mean a more accurate
+model.
+
+The launcher looks for optional files under the repository's ignored `artifacts/comparison/`. Use
+`attention-gru.onnx` for the unchanged `model.onnx` from the
+[PopSign GRU compatibility run](https://github.com/peterbucci/signlab/blob/c923c4ae82e87f558ca1196b4861b581de29fa13/docs/reports/popsign-legacy-gru-compatibility-v1.md).
+To recreate `desktop-dense.onnx`, run `python tools/export_desktop_dense.py <verified-keras-file>`
+at the repository root with the dependencies listed in the
+[script](../../tools/export_desktop_dense.py). Only the pinned source works. Use
+`--comparison-root=<directory>` or `SIGNLAB_COMPARISON_ROOT` for another private directory. Missing
+optional files are omitted. Incorrect sizes or digests fail verification. Keep weights private and
+restart the local server after installing exports.
+
 ## Recognition under load
 
 Tracking continues while a sign is being classified. The landmark worker accepts one active frame
@@ -88,8 +120,10 @@ npm run test:local -- --bundle-root="<bundle-directory>" --task-root="<task-dire
 
 This check starts its own server and exercises tamper rejection, cache recovery, worker cleanup and
 network isolation. MediaPipe processes generated frames. The ONNX worker receives a separate
-synthetic landmark sequence with an expected decision of `yes`. Assess real gesture accuracy and
-latency separately using the [performance protocol](../../docs/PERFORMANCE.md).
+synthetic landmark sequence with an expected decision of `yes`. With optional models installed, this
+check also exercises each selection and compares their outputs on identical landmarks. Use
+`npm run test:local -- --canvas=chromium` to supply only canvas-generated frames. Assess real
+gesture accuracy and latency separately using the [performance protocol](../../docs/PERFORMANCE.md).
 
 ### Stress worker scheduling
 
@@ -107,7 +141,7 @@ From `apps/demo`, run `node benchmark/replay.mjs` for the JSON report. Run
 `npm test -- src/performance/controlledReplay.test.ts src/performance/replayScoring.test.ts` to
 check the expected outcomes. These commands use no camera, media files or model weights.
 
-Each of the 19 synthetic trials goes through the live landmark queue, detector, calibration policy
+Each of the 19 synthetic trials goes through the live landmark queue, detector, live decision policy
 and session. A virtual clock delivers scripted hand landmarks and completion times. Fixed scores
 derived from hand position stand in for the neural network. Compare each trial with its unloaded
 counterpart on the identical media timeline. This measures scheduling effects only. The separate
@@ -148,6 +182,14 @@ same capture, tracking, classification and presentation code as live mode. The s
 a placeholder. Missing callbacks are skipped on the original timeline. Incomplete coverage, no
 decisions or missing presentations cannot establish release readiness. Only the aggregate pass and
 score leave the page. Never publish unreviewed reports.
+
+### Compare a recording across installed models
+
+Run `node benchmark/annotated.mjs <development-manifest> 0 --models` to evaluate the same approved
+recording with each primary in isolation. Each pass starts fresh, so frame delivery can differ.
+Inspect coverage alongside misses, false activations, abstentions and latency. This development
+report cannot qualify a release. Use the live comparison checkbox when identical detected frame
+sequences are required. The `--models` and `--paired` flags are separate modes.
 
 ## Measure camera performance
 

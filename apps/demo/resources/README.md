@@ -1,6 +1,6 @@
 # Demo runtime resources
 
-The JSON files here and in [fixtures](../fixtures/) are byte-for-byte copies from
+The files in the two tables below are byte-for-byte copies from
 [SignLab at c923c4a](https://github.com/peterbucci/signlab/tree/c923c4ae82e87f558ca1196b4861b581de29fa13).
 The SignLab sources use the [MIT license](../LICENSE). Keep line endings and JSON formatting intact.
 The parity tests verify SHA-256 against the original file bytes.
@@ -36,3 +36,32 @@ inside this app. [The test probe](../src/inference/runtimeProbe.ts) generates th
 graph from SignLab's `tests/test_candidate_runtime_goldens.py` in memory. Its SHA-256 must match the
 public golden before its outputs are compared. This exercises the WASM runtime and preprocessing.
 Measuring sign recognition accuracy requires separate annotated sessions.
+
+## Live detection
+
+The browser verifies the original segmenter before applying the local
+[`live-detection-v1.json`](live-detection-v1.json) policy. It compares palm speed with the
+second-fastest fingertip speed relative to the palm. This allows two moving fingers to start a
+gesture. A single errant tip cannot start one. The noise floor is 4,000 millionths of a normalized
+image coordinate per sample, measured as the sum of absolute x and y changes.
+
+Live smoothing weights the newest speed at 75%. After 100 ms of settling, a new sign can start
+immediately. Source interruptions and maximum-duration cutoffs still require cooldown. Reference
+replay keeps the original palm-only motion, smoothing, settling and cooldown rules. These live
+settings are experimental. The deterministic tests cover timing and boundaries. They cannot
+establish accuracy or false activation rates on signers.
+
+## Local model comparison
+
+[comparison-models-v1.json](comparison-models-v1.json) pins the exact byte counts and SHA-256
+digests of the private PopSign attention GRU and the
+[reproducible #459 export](../../../tools/export_desktop_dense.py). The GRU uses the combined
+64-step hand and shoulder representation. Synthetic tensor hashes in the preprocessing tests cover
+the Python feature transforms. The desktop model uses
+[desktop-pos-vel-30-v1.json](desktop-pos-vel-30-v1.json), including the original normalization and
+smoothing. These model exports are for local development only.
+
+The verified constructed calibration policy remains part of the original bundle and the archived
+parity checks. For live predictions [live-decision-v1.json](live-decision-v1.json) uses raw class
+scores, a minimum winning score and a minimum margin over the runner-up. These thresholds are
+provisional. Calibrate on separate development sessions before evaluating on held-out signers.

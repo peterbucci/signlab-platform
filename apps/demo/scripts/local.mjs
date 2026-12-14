@@ -5,7 +5,7 @@ import { extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
-import { budgets, candidatePrefix, loadAssets, sha256 } from "./assets.mjs";
+import { budgets, candidatePrefix, loadAssets, loadComparisons, sha256 } from "./assets.mjs";
 import { staticFiles } from "./checkRelease.mjs";
 
 const appRoot = fileURLToPath(new URL("../", import.meta.url));
@@ -95,6 +95,7 @@ export async function buildSnapshot(
   benchmark = false,
   profile = false,
   handOnly = false,
+  comparisons = [],
 ) {
   const root = await mkdtemp(join(tmpdir(), "signlab-demo-"));
   try {
@@ -104,6 +105,7 @@ export async function buildSnapshot(
       publicDir: false,
       build: { outDir: root, emptyOutDir: false },
       define: {
+        "import.meta.env.SIGNLAB_COMPARISONS": JSON.stringify(recognition ? comparisons : []),
         "import.meta.env.SIGNLAB_HAND_ONLY": JSON.stringify(benchmark && handOnly),
         "import.meta.env.SIGNLAB_PROFILE": JSON.stringify(benchmark && profile),
         "import.meta.env.SIGNLAB_BENCHMARK": JSON.stringify(benchmark),
@@ -126,6 +128,7 @@ export async function buildSnapshot(
 export async function startLocal({
   bundleRoot = process.env.SIGNLAB_BUNDLE_ROOT,
   taskRoot = process.env.SIGNLAB_TASK_ROOT,
+  comparisonRoot = process.env.SIGNLAB_COMPARISON_ROOT,
   benchmark = false,
   profile = false,
   handOnly = false,
@@ -140,14 +143,22 @@ export async function startLocal({
     handOnly,
   );
   const recognition = assets.size > 0;
+  const models = recognition
+    ? await loadComparisons(
+        resolve(appRoot, comparisonRoot ?? "../../artifacts/comparison"),
+        handOnly,
+      )
+    : new Map();
+  const comparisons = [...models.keys()];
   const { build } = await import("vite");
-  const files = await buildSnapshot(build, recognition, benchmark, profile, handOnly);
+  const files = await buildSnapshot(build, recognition, benchmark, profile, handOnly, comparisons);
   // Identify the exact benchmark build separately from its private inputs.
   const buildSha256 = benchmark
     ? sha256(JSON.stringify([...files.keys()].sort().map((url) => [url, sha256(files.get(url))])))
     : undefined;
   for (const [route, bytes] of assets) files.set(route, bytes);
-  return { ...(await listen(files, port)), recognition, buildSha256 };
+  for (const [id, bytes] of models) files.set(`/comparison/${id}.onnx`, bytes);
+  return { ...(await listen(files, port)), recognition, comparisons, buildSha256 };
 }
 
 async function main() {
@@ -155,6 +166,7 @@ async function main() {
     options: {
       "bundle-root": { type: "string" },
       "task-root": { type: "string" },
+      "comparison-root": { type: "string" },
       port: { type: "string", default: "4176" },
     },
   });
@@ -169,6 +181,7 @@ async function main() {
   app = await startLocal({
     bundleRoot: values["bundle-root"],
     taskRoot: values["task-root"],
+    comparisonRoot: values["comparison-root"],
     port: Number(values.port),
   });
   if (interrupted) return app.close();

@@ -48,6 +48,49 @@ function processMessage(
 }
 
 describe("LandmarkWorkerSession", () => {
+  it.each([
+    { pause: "a four-second withdrawal", emptyFrames: 80, returnUs: 4_050_000 },
+    { pause: "a source timestamp jump", emptyFrames: 0, returnUs: 100_001 },
+  ])("assigns the next hand like a fresh clip after $pause", async ({ emptyFrames, returnUs }) => {
+    async function capture(previous: HandDetection[]) {
+      const output: LandmarkWorkerOutputMessage[] = [];
+      let hands = previous;
+      const detector: LandmarkDetector = {
+        infer: () => ({ hands, bodyAnchors: absentBodyAnchors() }),
+        close: vi.fn(),
+      };
+      const session = new LandmarkWorkerSession(
+        () => Promise.resolve(detector),
+        (message) => output.push(message),
+      );
+      await session.handle({
+        type: "initialize",
+        protocolVersion: LANDMARK_WORKER_PROTOCOL_VERSION,
+        handModelBuffer: new ArrayBuffer(1),
+        poseModelBuffer: new ArrayBuffer(1),
+      });
+      const submit = (index: number, timeUs: number) =>
+        session.handle({
+          ...processMessage(frame().image, index, Math.floor(timeUs / 1_000)),
+          relativeTimestampUs: timeUs,
+        });
+      await submit(0, 0);
+      hands = [];
+      for (let i = 1; i <= emptyFrames; i++) await submit(i, i * 50_000);
+      for (let i = 0; i <= 5; i++) {
+        hands = [hand(0, 0.8 - i * 0.02, "right")];
+        await submit(emptyFrames + 1 + i, returnUs + i * 50_000);
+      }
+      await session.handle({ type: "stop", protocolVersion: LANDMARK_WORKER_PROTOCOL_VERSION });
+      return output.filter((message) => message.type === "frame").slice(-6);
+    }
+    const fresh = await capture([]);
+    expect(fresh).toHaveLength(6);
+    expect(fresh[0]).toMatchObject({ valid: true, hands: [{ present: true }, { present: false }] });
+    const withHistory = await capture([hand(0, 0.2, "left"), hand(1, 0.8, "right")]);
+    expect(withHistory.map((sample) => sample.hands)).toEqual(fresh.map((sample) => sample.hands));
+  });
+
   it("initializes once, preserves identity through a failed frame, and releases resources", async () => {
     const outputs: LandmarkWorkerOutputMessage[] = [];
     const first = frame();

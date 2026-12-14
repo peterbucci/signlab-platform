@@ -1,6 +1,5 @@
 import config from "../../resources/candidate-event-detector-v1.json";
-import policy from "../../resources/popsign-constructed-calibration-policy-v1.json";
-import { scoreCandidate } from "../inference/candidateDecision";
+import { scoreLive } from "../inference/candidateDecision";
 import { CANDIDATE_INFERENCE_PROTOCOL_VERSION } from "../inference/candidateInferenceProtocol";
 import { LandmarkWorkerClient } from "../landmarks/LandmarkWorkerClient";
 import {
@@ -31,10 +30,12 @@ const inference = {
   bundle: { id: bundle.id, version: bundle.version },
   backend: "wasm" as const,
 };
-const stallPhases = { onset: 50, motion: 200, settling: 550 };
+// The 300 ms pulse starts settling at 400 ms with the live detector.
+const stallPhases = { onset: 50, motion: 200, settling: 400 };
+const HELD_HAND_RESTART_MS = 500;
 const durations = [50, 100, 150, 250] as const;
 type Scenario =
-  | { kind: "normal" | "occluded" | "dropped" }
+  | { kind: "normal" | "occluded" | "dropped" | "held-hand" }
   | { kind: "slow-classification"; ms?: 380 | 520 }
   | { kind: "jitter"; seed: number }
   | { kind: "gap"; ms: 100 | 101 }
@@ -46,7 +47,14 @@ function handAt(ms: number, second: number, occluded: boolean): HandSlots {
   const active = first ? ms : ms - second;
   if ((first && active > (second === 700 ? 300 : 700)) || (!first && (occluded || active > 250)))
     return empty;
-  const x = (first ? 0.1 : 0.8) + ((first ? 1 : -1) * Math.min(active, 300)) / 1000;
+  // Keep the hand visible at x=0.6, then reverse on the same frame that
+  // finalizes the first motion. Both the unloaded and delayed runs use this path.
+  const x =
+    second === HELD_HAND_RESTART_MS
+      ? first
+        ? 0.3 + Math.min(active, 300) / 1000
+        : 0.6 - (active + 50) / 1000
+      : (first ? 0.1 : 0.8) + ((first ? 1 : -1) * Math.min(active, 300)) / 1000;
   const points = Array.from({ length: 21 }, (_, index) => ({
     x,
     y: index / 100,
@@ -181,9 +189,9 @@ async function simulate(scenario: Scenario, second: number, sourceTimesUs: numbe
       close() {},
       classify(id, { frames }) {
         // Stand-in probabilities depend on the hand position, never the annotations.
-        // Use the actual calibration, label order, rejection and publication paths.
+        // Use the live label order, rejection and publication paths.
         const x = frames[0]!.hands[0].imageLandmarks![0]!.x;
-        const scored = scoreCandidate(x < 0.5 ? [1, 0, 0, 0, 0, 0] : [0, 0, 0, 0, 1, 0], policy)!;
+        const scored = scoreLive(x < 0.5 ? [1, 0, 0, 0, 0, 0] : [0, 0, 0, 0, 1, 0], 6)!;
         boundaries.set(id, { startUs: endUs - frames.at(-1)!.relativeTimestampUs, endUs });
         const delay =
           scenario.kind === "slow-classification" && id === 0 ? (scenario.ms ?? 380) : 2;
@@ -226,7 +234,8 @@ async function simulate(scenario: Scenario, second: number, sourceTimesUs: numbe
 }
 
 export async function controlledReplay(scenario: Scenario) {
-  const second = scenario.kind === "stall" ? 1000 : 700;
+  const second =
+    scenario.kind === "stall" ? 1000 : scenario.kind === "held-hand" ? HELD_HAND_RESTART_MS : 700;
   const session: ReplaySession = {
     sourceStartUs: 0,
     durationUs: 2_000_000,

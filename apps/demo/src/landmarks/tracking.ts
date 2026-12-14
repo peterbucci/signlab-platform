@@ -1,3 +1,4 @@
+import policy from "../../resources/landmark-quality-policy-1.default.json";
 import type { LandmarkPoint, ReportedHandedness } from "./protocol";
 
 const PALM_LANDMARK_INDICES = [0, 5, 9, 13, 17] as const;
@@ -37,12 +38,12 @@ function pointCoordinates(point: LandmarkPoint): readonly [number, number, numbe
   return [point.x, point.y, point.z];
 }
 
-function palmCentroid(detection: HandDetection): readonly [number, number, number] {
+function palmCentroid(points: readonly LandmarkPoint[]): readonly [number, number, number] {
   let x = 0;
   let y = 0;
   let z = 0;
   for (const index of PALM_LANDMARK_INDICES) {
-    const point = detection.imageLandmarks[index];
+    const point = points[index];
     if (point === undefined) {
       throw new Error("A hand detection must contain exactly 21 image landmarks");
     }
@@ -54,9 +55,12 @@ function palmCentroid(detection: HandDetection): readonly [number, number, numbe
   return [x / count, y / count, z / count];
 }
 
-function spatialCost(previous: HandDetection, current: HandDetection): number {
-  const previousWrist = previous.imageLandmarks[0];
-  const currentWrist = current.imageLandmarks[0];
+export function handTransitionCost(
+  previous: readonly LandmarkPoint[],
+  current: readonly LandmarkPoint[],
+): number {
+  const previousWrist = previous[0];
+  const currentWrist = current[0];
   if (previousWrist === undefined || currentWrist === undefined) {
     throw new Error("A hand detection must contain exactly 21 image landmarks");
   }
@@ -70,7 +74,7 @@ function assignmentCost(
   previous: HandDetection,
   current: HandDetection,
 ): readonly [number, number] {
-  const spatial = spatialCost(previous, current);
+  const spatial = handTransitionCost(previous.imageLandmarks, current.imageLandmarks);
   const handednessPenalty =
     previous.reportedHandedness === current.reportedHandedness
       ? 0
@@ -92,8 +96,8 @@ function compareDetections(left: HandDetection, right: HandDetection): number {
   if (leftWrist === undefined || rightWrist === undefined) {
     throw new Error("A hand detection must contain exactly 21 image landmarks");
   }
-  const leftPalm = palmCentroid(left);
-  const rightPalm = palmCentroid(right);
+  const leftPalm = palmCentroid(left.imageLandmarks);
+  const rightPalm = palmCentroid(right.imageLandmarks);
   const numericComparisons = [
     compareNumber(leftWrist.x, rightWrist.x),
     compareNumber(leftWrist.y, rightWrist.y),
@@ -254,13 +258,40 @@ function fallbackPairs(
 }
 
 export class HandIdentityTracker {
-  private previous: TrackedDetections = [null, null];
+  private previous: [HandDetection | null, HandDetection | null] = [null, null];
+  private readonly lastSeenUs: [number, number] = [0, 0];
+  private readonly missing: [number, number] = [0, 0];
 
   reset(): void {
     this.previous = [null, null];
+    this.missing.fill(0);
+    this.lastSeenUs.fill(0);
   }
 
-  track(detections: readonly HandDetection[]): TrackedDetections {
+  private miss(slot: 0 | 1): void {
+    if (this.previous[slot] && ++this.missing[slot] > policy.max_interpolated_missing_frames)
+      this.previous[slot] = null;
+  }
+
+  missingFrame(): void {
+    this.miss(0);
+    this.miss(1);
+  }
+
+  private remember(tracked: TrackedDetections, sourceUs: number): TrackedDetections {
+    for (const slot of [0, 1] as const) {
+      if (tracked[slot]) {
+        this.previous[slot] = tracked[slot];
+        this.lastSeenUs[slot] = sourceUs;
+        this.missing[slot] = 0;
+      } else {
+        this.miss(slot);
+      }
+    }
+    return tracked;
+  }
+
+  track(detections: readonly HandDetection[], sourceUs: number): TrackedDetections {
     if (detections.length > 2) {
       throw new Error("HandIdentityTracker accepts at most two detections per frame");
     }
@@ -268,19 +299,24 @@ export class HandIdentityTracker {
     if (new Set(detectorIndices).size !== detectorIndices.length) {
       throw new Error("detectorIndex values must be unique within a frame");
     }
-    if (detections.length === 0) return [null, null];
+    // Expire slots independently so a stale second detection cannot steal a
+    // continuously observed hand as it moves across the old position.
+    for (const slot of [0, 1] as const) {
+      if (sourceUs - this.lastSeenUs[slot] > policy.max_interpolation_bridge_us)
+        this.previous[slot] = null;
+    }
+    if (detections.length === 0) {
+      this.missingFrame();
+      return [null, null];
+    }
 
-    const activeSlots = [0, 1].filter((index) => this.previous[index] !== null);
-    if (activeSlots.length === 0) {
+    if (this.previous.every((hand) => hand === null)) {
       const ordered = [...detections].sort(compareDetections);
-      const initialized: TrackedDetections = [ordered[0] ?? null, ordered[1] ?? null];
-      this.previous = initialized;
-      return initialized;
+      return this.remember([ordered[0] ?? null, ordered[1] ?? null], sourceUs);
     }
 
     const pairs = unambiguousPairs(enumerateAssignments(this.previous, detections), detections);
     const tracked: [HandDetection | null, HandDetection | null] = [null, null];
-    const nextPrevious: [HandDetection | null, HandDetection | null] = [...this.previous];
     const usedSlots = new Set<number>();
     const usedPositions = new Set<number>();
 
@@ -288,7 +324,6 @@ export class HandIdentityTracker {
       const detection = detections[position];
       if (detection === undefined || (slot !== 0 && slot !== 1)) continue;
       tracked[slot] = detection;
-      nextPrevious[slot] = detection;
       usedSlots.add(slot);
       usedPositions.add(position);
     }
@@ -306,10 +341,8 @@ export class HandIdentityTracker {
       const detection = detections[position];
       if (detection === undefined || (slot !== 0 && slot !== 1)) continue;
       tracked[slot] = detection;
-      nextPrevious[slot] = detection;
     }
 
-    this.previous = nextPrevious;
-    return tracked;
+    return this.remember(tracked, sourceUs);
   }
 }

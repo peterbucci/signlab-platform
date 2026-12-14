@@ -209,3 +209,33 @@ Keep full CPU tracking. GPU requests are unverified even if WebGL initialization
 No sign latency or class errors could be measured. Repeat on approved sessions before adoption.
 
 Use the [device qualification guide](QUALIFICATION.md) to combine timing and approved replay evidence.
+
+## Live recognition and model comparison
+
+The [detector tests](../apps/demo/src/inference/candidateEvents.test.ts) use a scripted 20 FPS
+sweep with the last movement at 400 ms. The live policy finalizes it at 600 ms, compared with
+750 ms for the pinned reference policy. This measures the detector's wait after movement.
+Camera, processing, classification and presentation delays are separate.
+
+In `apps/demo`, run `node benchmark/runReference.mjs --paced-canvas --pairs=1 --seconds=60`
+to repeat the following development check. Both optional models were staged. Only the default
+TCN was selected, with comparison off and CPU hand and pose tracking. The source was a generated
+640 x 480 canvas at 20 FPS without hands. Chromium 151.0.7922.34 and Node.js 24.20.0 ran on Windows.
+
+| Pass | Processed / source | Loss | FPS | Worker p95 | Gap p95 | Largest gap | Gaps over 100 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Cold | 1197 / 1200 | 0.25% | 19.95 | 49.6 ms | 63.1 ms | 149.4 ms | 2 |
+| Warm | 1197 / 1200 | 0.25% | 19.95 | 50.2 ms | 62.7 ms | 155.5 ms | 1 |
+
+Both passes had one large gap in the first five seconds. The other cold gap was 105.1 ms
+in the 10 to 15 second window. A gap that long can interrupt a gesture. Neither pass had a worker
+failure or a forbidden request. In a separate synthetic TCN worker probe, 50 requests after
+five warmups took 0.4 ms median and 0.6 ms p95, excluding transport and display.
+
+Benchmark build `sha256:b502e81ee4f2d63c7c8aee722ee9de8a72878d4268608b64f4b5e59f2e175c45`
+preceded minor edits to interface copy. The primary manifest digest was
+`sha256:a2277b8cd4f7f738080594977e59b9942dc31d456e0d00b365287325c14c2954`.
+
+Use the [development comparison](../apps/demo/README.md#compare-a-recording-across-installed-models)
+on reviewed sessions to assess misses, accuracy and presentation latency. This timing check alone
+cannot rank the three classifiers or establish release readiness.

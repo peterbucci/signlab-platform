@@ -8,7 +8,9 @@ import { test } from "node:test";
 import {
   budgets,
   candidatePrefix,
+  comparisonModels,
   loadAssets,
+  loadComparisons,
   readAsset,
   sha256,
   trackingTasks,
@@ -55,6 +57,36 @@ test("missing candidate selects preview, untrusted or oversized manifests fail b
   await assert.rejects(loadAssets(root, root), /demo.asset.integrity/);
 });
 
+test("comparison staging ignores unknown or absent exports and rejects tampered files", async (t) => {
+  const root = await fixture(t);
+  assert.deepEqual(Object.keys(comparisonModels).sort(), ["attention-gru", "desktop-dense"]);
+  await writeFile(join(root, "unreviewed.onnx"), "unexpected");
+  assert.equal((await loadComparisons(root)).size, 0);
+  await writeFile(
+    join(root, "attention-gru.onnx"),
+    Buffer.alloc(comparisonModels["attention-gru"].bytes),
+  );
+  await assert.rejects(loadComparisons(root), /demo.asset.integrity/);
+  // Hand-only experiments must never offer the pose-dependent GRU.
+  assert.equal((await loadComparisons(root, true)).size, 0);
+  await writeFile(join(root, "desktop-dense.onnx"), "mismatch");
+  await assert.rejects(loadComparisons(root, true), /demo.asset.integrity/);
+});
+
+test("only a recognition build receives the staged comparison IDs", async () => {
+  const ids = ["desktop-dense"];
+  for (const recognition of [true, false]) {
+    const build = async ({ build, define }) => {
+      assert.deepEqual(
+        JSON.parse(define["import.meta.env.SIGNLAB_COMPARISONS"]),
+        recognition ? ids : [],
+      );
+      await writeFile(join(build.outDir, "index.html"), "snapshot");
+    };
+    await buildSnapshot(build, recognition, false, false, false, ids);
+  }
+});
+
 test("asset reads enforce size, digest, relative names and non-linked paths", async (t) => {
   const root = await fixture(t);
   const bytes = Buffer.from("synthetic");
@@ -96,6 +128,15 @@ test("release guard rejects candidate configuration, models and oversized chunks
   }
   await writeFile(script, Buffer.alloc(budgets.staticAssets.largestJavaScriptBytesMaximum + 1));
   await assert.rejects(staticFiles(root), /demo.dist.largestJavaScriptBytes/);
+});
+
+test("release and local builds reserve the comparison directory for verified assets", async (t) => {
+  const root = await fixture(t);
+  await mkdir(join(root, "comparison"));
+  await writeFile(join(root, "comparison", "desktop-dense.js"), "invalid");
+  for (const local of [false, true]) {
+    await assert.rejects(staticFiles(root, { local }), /demo.dist.unexpected_file/);
+  }
 });
 
 test("staging removes temporary output after success, build failure or failed checks", async () => {
@@ -141,6 +182,7 @@ test("loopback serves only exact verified assets and closes idempotently", async
   assert.equal((await fetch(server.origin, { method: "HEAD" })).status, 200);
   assert.equal((await fetch(server.origin, { method: "POST" })).status, 405);
   for (const path of [
+    "/comparison/desktop-dense.onnx",
     "/models/candidate/manifest.json",
     "/index.html?x=1",
     "/.env",

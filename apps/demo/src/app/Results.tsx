@@ -1,7 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 
-import type { CandidateDecision, CandidateLabel } from "../inference/candidateDecision";
+import type {
+  CandidateDecision,
+  CandidateLabel,
+  ScoredCandidateDecision,
+} from "../inference/candidateDecision";
 import type { LiveRecognitionSnapshot } from "../live/liveRecognitionSession";
+import { modelNames } from "../modelBundle/comparisonModels";
 import { Icon } from "./Icons";
 
 type Gesture = Exclude<CandidateLabel, "other">;
@@ -13,14 +18,26 @@ const prompts = {
   yes: ["Yes", "Make a loose fist and nod it up and down at the wrist."],
 } as const satisfies Record<Gesture, readonly [string, string]>;
 
-export function Prediction({ decision }: { decision?: CandidateDecision }) {
+function percentage(value: number) {
+  return value >= 0.9995 ? ">99.9%" : (value * 100).toFixed(1).replace(/\.0$/, "") + "%";
+}
+
+export function Prediction({
+  decision,
+  reason,
+  leadingScore,
+}: {
+  decision?: CandidateDecision;
+  reason?: ScoredCandidateDecision["reason"];
+  leadingScore?: number;
+}) {
   if (decision?.kind === "target" || decision?.kind === "other") {
-    const score = Math.round(decision.confidence * 100);
+    const score = decision.confidence * 100;
     return (
       <>
         <strong>{decision.kind === "target" ? prompts[decision.label][0] : "Other motion"}</strong>
         <p>
-          Model score <b>{score}%</b>
+          Model score <b>{percentage(decision.confidence)}</b>
         </p>
         <meter aria-label="Model score" min={0} max={100} value={score} />
       </>
@@ -30,7 +47,18 @@ export function Prediction({ decision }: { decision?: CandidateDecision }) {
     return (
       <>
         <strong>Uncertain</strong>
-        <p>Return to rest and try again.</p>
+        <p>
+          {reason === "multiple_hands" ? (
+            "Keep only one hand in view for the desktop model."
+          ) : reason === "too_short" ? (
+            "Too few hand frames. Try a slightly longer sign."
+          ) : (
+            <>
+              {leadingScore !== undefined && <>Top score {percentage(leadingScore)}. </>}Return to
+              rest and try again.
+            </>
+          )}
+        </p>
       </>
     );
   return (
@@ -39,6 +67,17 @@ export function Prediction({ decision }: { decision?: CandidateDecision }) {
       <p>Results appear here after a gesture.</p>
     </>
   );
+}
+
+function comparisonLabel({
+  decision,
+  reason,
+}: Pick<ScoredCandidateDecision, "decision" | "reason">) {
+  if (decision.kind === "target") return prompts[decision.label][0];
+  if (decision.kind === "other") return "Other motion";
+  if (reason === "multiple_hands") return "Use one hand";
+  if (reason === "too_short") return "Too short";
+  return "Uncertain";
 }
 
 const stages = {
@@ -104,6 +143,7 @@ export function Results({
 }) {
   const [gesture, setGesture] = useState<Gesture>("hello");
   const diagnostics = snapshot?.diagnostics;
+  const result = snapshot?.stableResult;
   return (
     <aside aria-label="Gesture results">
       <section className="panel">
@@ -113,7 +153,13 @@ export function Results({
             Last prediction
           </h2>
           <span className="phase" data-testid="phase">
-            {snapshot ? stages[snapshot.phase] : previewOnly ? "Disabled" : "Idle"}
+            {snapshot?.phase === "watching" && diagnostics?.detectorState === "cooldown"
+              ? "Resetting"
+              : snapshot
+                ? stages[snapshot.phase]
+                : previewOnly
+                  ? "Disabled"
+                  : "Idle"}
           </span>
         </div>
         <div className="prediction" role="status">
@@ -123,9 +169,27 @@ export function Results({
               <p>Recognition needs a verified local model and both tracking files.</p>
             </>
           ) : (
-            <Prediction decision={snapshot?.stableResult?.decision} />
+            <Prediction
+              decision={result?.decision}
+              reason={result?.reason}
+              leadingScore={result?.rankedScores[0]?.confidence}
+            />
           )}
         </div>
+        {result?.comparisons && (
+          <div className="comparison" aria-label="Same gesture comparison" role="group">
+            {result.comparisons.map(({ modelId, decision, reason }) => (
+              <div key={modelId}>
+                <span>{modelNames[modelId]}</span>
+                <b>{comparisonLabel({ decision, reason })}</b>
+              </div>
+            ))}
+            <p>
+              Scores show how strongly a model favors a gesture. They can be high even for an
+              incorrect prediction.
+            </p>
+          </div>
+        )}
         <dl>
           <div>
             <dt>Hands</dt>

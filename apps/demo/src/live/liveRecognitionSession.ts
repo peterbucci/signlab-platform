@@ -22,6 +22,7 @@ import {
 } from "../landmarks/LandmarkWorkerClient";
 import type { LandmarkModelAssetBuffers } from "../landmarks/landmarkModelAssets";
 import type { LandmarkFrameMessage } from "../landmarks/protocol";
+import { candidateQuality } from "../landmarks/quality";
 import type { VerifiedModelBundle } from "../modelBundle/modelBundleSession";
 import type { TimingSink } from "../performance/timing";
 
@@ -75,13 +76,12 @@ interface Classification {
   expired: boolean;
 }
 
-const QUALITY_EVIDENCE = { timestampDiscontinuityCount: 0, gaps: [] } as const;
 const INITIAL_SNAPSHOT = { phase: "loading", stableResult: null, failureCode: null } as const;
 
 export class LiveRecognitionSession {
   private snapshotValue: LiveRecognitionSnapshot;
   private diagnosticsValue: LiveRecognitionDiagnostics;
-  private readonly projector = new CandidateObservationProjector();
+  private readonly projector = new CandidateObservationProjector("live");
   private detector: CandidateEventDetector | null = null;
   private landmarkClient: LiveLandmarkClient | null = null;
   private inferenceClient: LiveInferenceClient | null = null;
@@ -115,7 +115,7 @@ export class LiveRecognitionSession {
 
   async initialize(): Promise<void> {
     try {
-      this.detector = await createCandidateEventDetector(this.options.bundle);
+      this.detector = await createCandidateEventDetector(this.options.bundle, "live");
       if (this.closed) return;
       this.updateDiagnostics({ detectorState: this.detector.state });
       const config = this.detector.config;
@@ -332,25 +332,18 @@ export class LiveRecognitionSession {
       frames.length !== expectedCount ||
       frames[0]?.[1].relativeTimestampUs !== event.firstTimestampUs ||
       frames.at(-1)?.[1].relativeTimestampUs !== event.lastTimestampUs ||
-      frames.some(
-        ([detectorIndex, frame], index) =>
-          detectorIndex !== event.firstFrameIndex + index ||
-          !frame.valid ||
-          (index > 0 && frame.relativeTimestampUs <= frames[index - 1]![1].relativeTimestampUs),
-      )
+      frames.some(([detectorIndex], index) => detectorIndex !== event.firstFrameIndex + index)
     )
       return null;
-    const firstTimestampUs = event.firstTimestampUs;
-    return {
-      frames: frames.map(([, frame]) => ({
-        relativeTimestampUs: frame.relativeTimestampUs - firstTimestampUs,
-        valid: frame.valid,
-        hands: frame.hands,
-        bodyAnchors: frame.bodyAnchors,
-      })),
-      sourceMirrorState: "not_mirrored",
-      quality: QUALITY_EVIDENCE,
-    };
+    const rebased = frames.map(([, frame]) => ({
+      relativeTimestampUs: frame.relativeTimestampUs - event.firstTimestampUs,
+      valid: frame.valid,
+      hands: frame.hands,
+      bodyAnchors: frame.bodyAnchors,
+    }));
+    const quality = candidateQuality(rebased);
+    if (quality === null) return null;
+    return { frames: rebased, sourceMirrorState: "not_mirrored", quality };
   }
 
   private handleInferenceEvent(event: CandidateInferenceClientEvent): void {

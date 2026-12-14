@@ -31,7 +31,7 @@ function prepare() {
 // Observe the application's own workers. The generated camera has no signing hands.
 // Reserve one request for synthetic landmarks and keep its reply out of live UI state.
 function observeWorkers() {
-  const probe = { active: new Set(), frames: 0, failures: 0, inference: null, accepted: null };
+  const probe = { active: new Set(), frames: 0, failures: 0, inference: null, last: null };
   window.__probe = probe;
   window.Worker = class extends Worker {
     constructor(...args) {
@@ -44,16 +44,11 @@ function observeWorkers() {
           if (data.valid) probe.frames++;
           else probe.failures++;
         }
-        if (data.protocolVersion !== "signlab-candidate-inference-worker/1") return;
+        if (data.protocolVersion !== "signlab-candidate-inference-worker/2") return;
         if (data.type === "ready") probe.inference = this;
         if (data.requestId === Number.MAX_SAFE_INTEGER) {
           event.stopImmediatePropagation();
-          probe.accepted =
-            data.type === "result" &&
-            data.backend === "wasm" &&
-            data.decision.kind === "target" &&
-            data.decision.label === "yes" &&
-            data.rankedScores.length === 6;
+          probe.last = data;
         }
       });
     }
@@ -87,18 +82,123 @@ async function stopWorkers(page, navigate = false) {
   check(await page.evaluate(() => window.__probe.failures === 0), "demo.worker.failed");
 }
 
+async function infer(page, event) {
+  await page.evaluate((input) => {
+    window.__probe.last = null;
+    window.__probe.inference.postMessage({
+      type: "classify",
+      protocolVersion: "signlab-candidate-inference-worker/2",
+      requestId: Number.MAX_SAFE_INTEGER,
+      input,
+    });
+  }, event);
+  await page.waitForFunction(() => !!window.__probe.last);
+  const result = await page.evaluate(() => window.__probe.last);
+  check(result.type === "result" && result.backend === "wasm", "demo.inference.failed");
+  return result;
+}
+
+async function exerciseAlternatives(page, server, traffic, step) {
+  const selector = page.getByRole("combobox", { name: "Model", exact: true });
+  if (!server.comparisons.length) {
+    check((await selector.count()) === 0, "demo.selector.unavailable");
+    return;
+  }
+  const ids = ["tcn", ...server.comparisons];
+  check(
+    (
+      await selector.locator("option").evaluateAll((options) => options.map((o) => o.value))
+    ).join() === ids.join(),
+    "demo.selector.options",
+  );
+  const compare = page.getByRole("checkbox", { name: "Compare on the same gesture" });
+  const input = syntheticInput();
+  const longer = {
+    ...input,
+    frames: Array.from({ length: 16 }, (_, index) => ({
+      ...input.frames[0],
+      hands: [input.frames[0].hands[0], input.frames[1].hands[1]],
+      relativeTimestampUs: index * 50000,
+    })),
+    quality: { timestampDiscontinuityCount: 0, gaps: [] },
+  };
+  const decisions = new Map();
+  let calls = 1;
+  for (const id of [...server.comparisons, "tcn"]) {
+    const all = id === "tcn";
+    step(all ? "compare identical landmarks" : "single alternative " + id);
+    await selector.selectOption(id);
+    if (all) await compare.check();
+    await start(page, calls++);
+    await waitForFrames(page, 1);
+    check((await selector.isDisabled()) && (await compare.isDisabled()), "demo.selector.busy");
+    const requests = traffic.requests;
+    await page.context().setOffline(true);
+    if (id === "desktop-dense") {
+      const multiple = await infer(page, input);
+      check(multiple.reason === "multiple_hands", "demo.desktop.mixed");
+      const short = await infer(page, { ...longer, frames: longer.frames.slice(0, 9) });
+      check(
+        short.decision.kind === "abstain" && short.reason === "too_short",
+        "demo.desktop.short",
+      );
+    }
+    const result = await infer(page, longer);
+    if (all) {
+      check(result.comparisons?.length === ids.length, "demo.compare.count");
+      decisions.set(id, result.decision);
+      const mixed = await infer(page, input);
+      check(
+        mixed.comparisons.every((row) =>
+          row.modelId === "desktop-dense"
+            ? row.reason === "multiple_hands"
+            : row.reason !== "multiple_hands",
+        ),
+        "demo.compare.mixed",
+      );
+      for (const [index, item] of result.comparisons.entries())
+        check(
+          item.modelId === ids[index] &&
+            JSON.stringify(item.decision) === JSON.stringify(decisions.get(item.modelId)),
+          "demo.compare.mismatch",
+        );
+    } else {
+      check(
+        result.bundle.id === id && result.rankedScores.length === 5 && !result.comparisons,
+        "demo.model.contract",
+      );
+      decisions.set(id, result.decision);
+    }
+    check(requests === traffic.requests, "demo.network.duringRecognition");
+    await stopWorkers(page);
+    await page.context().setOffline(false);
+    check(await selector.isEnabled(), "demo.selector.stopped");
+  }
+
+  // Flip a byte after the server has verified the private snapshot. Even in
+  // compare mode no partially initialized set of classifiers may go live.
+  step("tampered alternative rejected by inference worker");
+  traffic.interceptOnce.set("/comparison/" + server.comparisons[0] + ".onnx", corruptModel);
+  await page.getByRole("button", { name: "Start camera", exact: true }).click();
+  await page.getByRole("button", { name: "Retry setup" }).waitFor();
+  await page.waitForFunction(
+    () =>
+      window.__probe.active.size === 0 &&
+      window.__camera.tracks.every((t) => t.readyState === "ended"),
+  );
+  check(
+    await page.evaluate(() => window.__probe.failures === 1 && !window.__probe.inference),
+    "demo.comparison.corrupt",
+  );
+}
+
 async function exercise({ page, server, traffic, step }) {
   step("verified local model and MediaPipe tasks");
   check(server.recognition, "demo.verifiedAssets.required");
   await page.addInitScript(observeWorkers);
 
   step("tampered model rejected");
-  traffic.interceptOnce.set(candidatePrefix + "model.onnx", async (route) => {
-    const response = await route.fetch({ maxRedirects: 0 });
-    const bytes = await response.body();
-    bytes[0] ^= 1;
-    await route.fulfill({ response, body: bytes });
-  });
+  traffic.interceptOnce.set(candidatePrefix + "model.onnx", corruptModel);
   await page.goto(server.origin);
   if (values.canvas !== undefined) {
     step("simulated camera prerequisites");
@@ -135,22 +235,22 @@ async function exercise({ page, server, traffic, step }) {
   step("offline ONNX synthetic event");
   const requests = traffic.requests;
   await page.context().setOffline(true);
-  const count = await page.evaluate((input) => {
-    window.__probe.inference.postMessage({
-      type: "classify",
-      protocolVersion: "signlab-candidate-inference-worker/1",
-      requestId: Number.MAX_SAFE_INTEGER,
-      input,
-    });
-    return window.__probe.frames;
-  }, syntheticInput());
-  await page.waitForFunction(() => window.__probe.accepted !== null);
-  check(await page.evaluate(() => window.__probe.accepted), "demo.inference.mismatch");
+  const count = await page.evaluate(() => window.__probe.frames);
+  const { decision, rankedScores } = await infer(page, syntheticInput());
+  check(
+    decision.kind === "target" &&
+      decision.label === "yes" &&
+      Math.abs(decision.confidence - 0.52652) < 0.001 &&
+      rankedScores.length === 6,
+    "demo.inference.mismatch",
+  );
   await waitForFrames(page, count + 3);
   check(requests === traffic.requests, "demo.network.duringRecognition");
   step("stop tracks and workers");
   await stopWorkers(page);
   await page.context().setOffline(false);
+
+  await exerciseAlternatives(page, server, traffic, step);
 
   step("verified cache with manifest unavailable");
   traffic.interceptOnce.set(candidatePrefix + "manifest.json", (route) =>
@@ -162,6 +262,13 @@ async function exercise({ page, server, traffic, step }) {
   await waitForFrames(page, 2);
   step("release on navigation");
   await stopWorkers(page, true);
+}
+
+async function corruptModel(route) {
+  const response = await route.fetch({ maxRedirects: 0 });
+  const bytes = await response.body();
+  bytes[0] ^= 1;
+  await route.fulfill({ response, body: bytes });
 }
 
 await run("on-device recognition", prepare, exercise, values.canvas);

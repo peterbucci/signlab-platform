@@ -1,0 +1,10 @@
+{
+  "attention-gru": {
+    "bytes": 830227,
+    "sha256": "sha256:eb53b637c35116f096694ab3bb5b2a1a0ae0c529ab53695716812c1816fbb4e7"
+  },
+  "desktop-dense": {
+    "bytes": 137548,
+    "sha256": "sha256:4085987b81a0a713446537e62c9aa1fe6c274216f1eb4d21365c6460b6169388"
+  }
+}

@@ -512,6 +512,16 @@ describe("recognition and recovery", () => {
       if (before !== result.current.snapshot) published.push(frame);
     }
     expect(published).toEqual([5, 10, 15, 20]);
+    const cooldown = watching(22);
+    act(() =>
+      onState({
+        ...cooldown,
+        diagnostics: { ...cooldown.diagnostics!, detectorState: "cooldown" },
+      }),
+    );
+    expect(result.current.snapshot?.diagnostics?.detectorState).toBe("cooldown");
+    act(() => onState(watching(22)));
+    expect(result.current.snapshot?.diagnostics?.detectorState).toBe("not_ready");
     act(() => onState({ ...watching(23), phase: "recording" }));
     expect(result.current.snapshot?.phase).toBe("recording");
     act(() => onState({ ...watching(24), phase: "classifying" }));

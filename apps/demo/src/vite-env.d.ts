@@ -1,6 +1,7 @@
 /// <reference types="vite/client" />
 
 interface ImportMetaEnv {
+  readonly SIGNLAB_COMPARISONS?: readonly string[];
   readonly SIGNLAB_HAND_ONLY?: boolean;
   readonly SIGNLAB_PROFILE?: boolean;
   readonly SIGNLAB_BENCHMARK?: boolean;

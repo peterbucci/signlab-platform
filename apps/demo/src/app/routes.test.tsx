@@ -31,7 +31,7 @@ describe("demo", () => {
       <Prediction decision={{ kind: "target", label: "thank_you", confidence: 0.812 }} />,
     );
     expect(screen.getByText("Thank you")).toBeVisible();
-    expect(screen.getByText("81%")).toBeVisible();
+    expect(screen.getByText("81.2%")).toBeVisible();
     rerender(<Prediction decision={{ kind: "other", label: "other", confidence: 0.97 }} />);
     expect(screen.getByText("Other motion")).toBeVisible();
     rerender(<Prediction decision={{ kind: "abstain" }} />);

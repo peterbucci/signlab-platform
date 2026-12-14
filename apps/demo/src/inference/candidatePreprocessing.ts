@@ -10,6 +10,8 @@ import candidateFeaturePlan from "../../resources/hand-local-64-1.default.json";
 const FRAME_COUNT = 64;
 const HAND_WIDTH = 63;
 const FEATURE_WIDTH = 126;
+const TRAJECTORY_WIDTH = 4;
+const COMBINED_WIDTH = FEATURE_WIDTH + HAND_SLOT_IDS.length * TRAJECTORY_WIDTH;
 const SCALE = 1_000_000;
 const SHAPE = [1, FRAME_COUNT, FEATURE_WIDTH] as const;
 const GAP_SIGNALS = [...HAND_SLOT_IDS, "left_shoulder", "right_shoulder"] as const;
@@ -36,7 +38,11 @@ export interface CandidateQualityEvidence {
 }
 
 type Point = readonly [number, number, number];
-type HandValue = { readonly world: readonly Point[]; readonly handedness: ReportedHandedness };
+type HandValue = {
+  readonly world: readonly Point[];
+  readonly handedness: ReportedHandedness;
+  readonly palm: readonly Point[] | null;
+};
 type Sample<T> = { readonly value: T; readonly evidence: "observed" | "interpolated" };
 
 function deepEqual(value: unknown, expected: unknown): boolean {
@@ -74,7 +80,7 @@ function xyz(point: LandmarkPoint | null): Point {
   return [point.x, point.y, point.z];
 }
 
-function handAt(frame: CandidateFrame, slotIndex: number): HandValue | null {
+function handAt(frame: CandidateFrame, slotIndex: number, includeBody = false): HandValue | null {
   const slot = HAND_SLOT_IDS[slotIndex];
   const hand = frame.hands[slotIndex];
   if (slot === undefined || hand?.slotId !== slot) {
@@ -91,7 +97,16 @@ function handAt(frame: CandidateFrame, slotIndex: number): HandValue | null {
   ) {
     throw new Error("candidate.preprocessing.invalid_hand");
   }
-  return { world: hand.worldLandmarks.map(xyz), handedness: hand.handedness };
+  const image = hand.imageLandmarks;
+  if (includeBody && image?.length !== 21) {
+    throw new Error("candidate.preprocessing.invalid_hand");
+  }
+  // The combined plan uses just these four image points. Keep image geometry
+  // out of the hand-local model's hot path.
+  const palm = includeBody
+    ? candidateFeaturePlan.body_relative.palm_landmarks.map((index) => xyz(image?.[index] ?? null))
+    : null;
+  return { world: hand.worldLandmarks.map(xyz), handedness: hand.handedness, palm };
 }
 
 function anchorAt(frame: CandidateFrame, name: "left_shoulder" | "right_shoulder"): Point | null {
@@ -110,6 +125,7 @@ function signalAt(frame: CandidateFrame, signal: CandidateGapSignal): HandValue 
 function validateInputs(
   frames: readonly CandidateFrame[],
   quality: CandidateQualityEvidence,
+  includeBody: boolean,
 ): void {
   if (
     frames.length === 0 ||
@@ -128,7 +144,7 @@ function validateInputs(
     ) {
       throw new Error("candidate.preprocessing.invalid_timeline");
     }
-    HAND_SLOT_IDS.forEach((_, slotIndex) => void handAt(frame, slotIndex));
+    HAND_SLOT_IDS.forEach((_, slotIndex) => void handAt(frame, slotIndex, includeBody));
   });
   quality.gaps.forEach((gap) => {
     const interior = frames.slice(gap.leftObservedFrameIndex + 1, gap.rightObservedFrameIndex);
@@ -233,13 +249,14 @@ function sampleHand(
   quality: CandidateQualityEvidence,
   slotIndex: number,
   targetUs: number,
+  includeBody: boolean,
 ): Sample<HandValue> | null {
   return sample(
     frames,
     quality,
     HAND_SLOT_IDS[slotIndex] ?? "hand_0",
     targetUs,
-    (frame) => handAt(frame, slotIndex),
+    (frame) => handAt(frame, slotIndex, includeBody),
     (left, right, ratio) =>
       left.handedness !== right.handedness
         ? null
@@ -248,6 +265,10 @@ function sampleHand(
             world: left.world.map((point, index) =>
               interpolatePoint(point, right.world[index]!, ratio),
             ),
+            palm:
+              left.palm?.map((point, index) =>
+                interpolatePoint(point, right.palm![index]!, ratio),
+              ) ?? null,
           },
   );
 }
@@ -272,13 +293,16 @@ function localPoints(hand: HandValue, mirrored: boolean): readonly Point[] | nul
   ]);
 }
 
-function modelValue(value: number): number {
+function modelValue(value: number, combined: boolean): number {
   const scaled = Math.abs(value) * SCALE;
   if (!Number.isFinite(scaled) || scaled > Number.MAX_SAFE_INTEGER) {
     throw new Error("candidate.preprocessing.invalid_feature_value");
   }
   const integer = Math.floor(scaled + 0.5) * (value < 0 ? -1 : 1);
-  return Math.fround(integer === 0 ? 0 : integer / SCALE);
+  // The GRU loader casts values_q to float32 *before* division. This matters
+  // above 2^24, possible when the two tracked shoulders nearly coincide.
+  if (integer === 0) return 0;
+  return Math.fround((combined ? Math.fround(integer) : integer) / SCALE);
 }
 
 function selectionIndices(count: number): number[] {
@@ -288,6 +312,31 @@ function selectionIndices(count: number): number[] {
   );
 }
 
+const imageX = (point: Point, mirrored: boolean) => (mirrored ? 1 - point[0] : point[0]);
+
+function sampleBody(
+  frames: readonly CandidateFrame[],
+  quality: CandidateQualityEvidence,
+  targetUs: number,
+  mirrored: boolean,
+) {
+  const shoulder = (name: "left_shoulder" | "right_shoulder") =>
+    sample(frames, quality, name, targetUs, (frame) => anchorAt(frame, name), interpolatePoint);
+  const left = shoulder("left_shoulder");
+  const right = shoulder("right_shoulder");
+  if (left === null || right === null) return null;
+  const leftX = imageX(left.value, mirrored);
+  const rightX = imageX(right.value, mirrored);
+  const scale = Math.hypot(rightX - leftX, right.value[1] - left.value[1]);
+  if (!Number.isFinite(scale) || scale <= 0) return null;
+  return {
+    centerX: (leftX + rightX) / 2,
+    centerY: (left.value[1] + right.value[1]) / 2,
+    scale,
+    observed: left.evidence === "observed" && right.evidence === "observed",
+  };
+}
+
 export function preprocessCandidate(
   frames: readonly CandidateFrame[],
   sourceMirrorState: SourceMirrorState,
@@ -295,13 +344,33 @@ export function preprocessCandidate(
   featurePlan: unknown,
 ) {
   requireCandidatePlan(featurePlan);
+  return { ...preprocess(frames, sourceMirrorState, quality, false), shape: SHAPE };
+}
+
+// PopSign GRU combined_64_frames v1 shares all local, timeline and quantization
+// rules with hand_local_64_frames. Only the eight trailing values differ.
+export function preprocessCombined(
+  frames: readonly CandidateFrame[],
+  sourceMirrorState: SourceMirrorState,
+  quality: CandidateQualityEvidence,
+): Float32Array {
+  return preprocess(frames, sourceMirrorState, quality, true).values;
+}
+
+function preprocess(
+  frames: readonly CandidateFrame[],
+  sourceMirrorState: SourceMirrorState,
+  quality: CandidateQualityEvidence,
+  includeBody: boolean,
+) {
   if (sourceMirrorState !== "mirrored" && sourceMirrorState !== "not_mirrored") {
     throw new Error("candidate.preprocessing.invalid_mirror_state");
   }
-  validateInputs(frames, quality);
+  validateInputs(frames, quality, includeBody);
   const sourceGrid = elapsedGrid(frames.at(-1)!.relativeTimestampUs);
   const selected = selectionIndices(sourceGrid.length);
-  const values = new Float32Array(FRAME_COUNT * FEATURE_WIDTH);
+  const width = includeBody ? COMBINED_WIDTH : FEATURE_WIDTH;
+  const values = new Float32Array(FRAME_COUNT * width);
   const validMask = new Uint8Array(values.length);
   const observedMask = new Uint8Array(values.length);
   const interpolatedMask = new Uint8Array(values.length);
@@ -311,36 +380,42 @@ export function preprocessCandidate(
   const timestampsUs = selected.map((index) => sourceGrid[index]!);
   const mirrored = sourceMirrorState === "mirrored";
 
+  const write = (index: number, value: number, observed: boolean) => {
+    values[index] = modelValue(value, includeBody);
+    validMask[index] = 1;
+    if (observed) observedMask[index] = 1;
+    else interpolatedMask[index] = 1;
+  };
+
   selected.forEach((sourceIndex, outputIndex) => {
     const targetUs = sourceGrid[sourceIndex]!;
+    const offset = outputIndex * width;
+    const body = sampleBody(frames, quality, targetUs, mirrored);
+    if (body !== null) bodyAvailableMask[outputIndex] = 1;
     HAND_SLOT_IDS.forEach((_, slotIndex) => {
-      const sampled = sampleHand(frames, quality, slotIndex, targetUs);
+      const sampled = sampleHand(frames, quality, slotIndex, targetUs, includeBody);
       if (sampled === null) return;
       handPresentMask[outputIndex * 2 + slotIndex] = 1;
+      const observed = sampled.evidence === "observed";
       localPoints(sampled.value, mirrored)?.forEach((coordinates, landmarkIndex) =>
         coordinates.forEach((value, axisIndex) => {
-          const index =
-            outputIndex * FEATURE_WIDTH + slotIndex * HAND_WIDTH + landmarkIndex * 3 + axisIndex;
-          values[index] = modelValue(value);
-          validMask[index] = 1;
-          if (sampled.evidence === "observed") observedMask[index] = 1;
-          else interpolatedMask[index] = 1;
+          write(offset + slotIndex * HAND_WIDTH + landmarkIndex * 3 + axisIndex, value, observed);
         }),
       );
+      const { palm } = sampled.value;
+      if (body === null || palm === null) return;
+      // Undo source mirroring before computing the centroid. Do not apply
+      // anatomical handedness correction to the image-space trajectory.
+      const wrist = palm[0]!;
+      const palmX = palm.reduce((sum, point) => sum + imageX(point, mirrored), 0) / palm.length;
+      const palmY = palm.reduce((sum, point) => sum + point[1], 0) / palm.length;
+      const start = offset + FEATURE_WIDTH + slotIndex * TRAJECTORY_WIDTH;
+      const observedTrajectory = observed && body.observed;
+      write(start, (imageX(wrist, mirrored) - body.centerX) / body.scale, observedTrajectory);
+      write(start + 1, (wrist[1] - body.centerY) / body.scale, observedTrajectory);
+      write(start + 2, (palmX - body.centerX) / body.scale, observedTrajectory);
+      write(start + 3, (palmY - body.centerY) / body.scale, observedTrajectory);
     });
-    const shoulder = (name: "left_shoulder" | "right_shoulder") =>
-      sample(frames, quality, name, targetUs, (frame) => anchorAt(frame, name), interpolatePoint)
-        ?.value;
-    const left = shoulder("left_shoulder");
-    const right = shoulder("right_shoulder");
-    if (left !== undefined && right !== undefined) {
-      const leftX = mirrored ? 1 - left[0] : left[0];
-      const rightX = mirrored ? 1 - right[0] : right[0];
-      const bodyScale = Math.hypot(rightX - leftX, right[1] - left[1]);
-      if (Number.isFinite(bodyScale) && bodyScale > 0) {
-        bodyAvailableMask[outputIndex] = 1;
-      }
-    }
   });
 
   const lastSelectedTimestamp = timestampsUs.at(-1)!;
@@ -352,7 +427,6 @@ export function preprocessCandidate(
   if (!values.every(Number.isFinite)) throw new Error("candidate.preprocessing.invalid_tensor");
   return {
     values,
-    shape: SHAPE,
     validMask,
     observedMask,
     interpolatedMask,

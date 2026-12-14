@@ -1,9 +1,13 @@
 import candidateEventConfig from "../../resources/candidate-event-detector-v1.json";
+import qualityPolicy from "../../resources/landmark-quality-policy-1.default.json";
+import liveDetection from "../../resources/live-detection-v1.json";
 
-import type { LandmarkFrameMessage, LandmarkPoint } from "../landmarks/protocol";
+import type { HandSlot, LandmarkFrameMessage, LandmarkPoint } from "../landmarks/protocol";
+import { HAND_TRACKING_CONFIG, handTransitionCost } from "../landmarks/tracking";
 import type { VerifiedModelBundle } from "../modelBundle/modelBundleSession";
 
 const PALM_LANDMARK_INDICES = [0, 5, 9, 17] as const;
+const FINGERTIP_INDICES = [4, 8, 12, 16, 20] as const;
 const COORDINATE_QUANTIZATION = 1_000_000;
 const PPM = 1_000_000;
 const CURRENT_SEGMENTER_SHA256 =
@@ -11,6 +15,7 @@ const CURRENT_SEGMENTER_SHA256 =
 
 export type CandidateEventState = "inactive" | "arming" | "recording" | "finalizing" | "cooldown";
 export type CandidateTerminationReason = "settled" | "signal_gap" | "max_duration" | "stream_end";
+type DetectionMode = "reference" | "live";
 
 export interface CandidateObservation {
   readonly timestampUs: number;
@@ -25,7 +30,9 @@ export interface CandidateEvent {
   readonly firstTimestampUs: number;
   readonly lastTimestampUs: number;
   readonly terminationReason: CandidateTerminationReason;
+  /** The verified bundle segmenter, before any local live adjustments. */
   readonly configSha256: string;
+  readonly livePolicyId?: string;
 }
 
 export type CandidateSourceFrame = Pick<
@@ -69,8 +76,8 @@ function roundHalfEven(value: number): number {
   return lower % 2 === 0 ? lower : lower + 1;
 }
 
-function palmCentroidQ(points: readonly LandmarkPoint[] | null): readonly [number, number] {
-  if (points === null || points.length <= PALM_LANDMARK_INDICES.at(-1)!) {
+function palmCentroidQ(points: readonly LandmarkPoint[]): readonly [number, number] {
+  if (points.length <= PALM_LANDMARK_INDICES.at(-1)!) {
     return fail("candidate.events.invalid_landmarks");
   }
   const coordinates = PALM_LANDMARK_INDICES.map((index) => points[index]);
@@ -86,13 +93,43 @@ function palmCentroidQ(points: readonly LandmarkPoint[] | null): readonly [numbe
   return [quantize("x"), quantize("y")];
 }
 
+// Use the second-largest displacement so one mistracked fingertip cannot start a
+// gesture. Subtract palm translation before comparing the two motion signals.
+function fingerMotionQ(
+  points: readonly LandmarkPoint[],
+  previous: readonly LandmarkPoint[],
+  palmDxQ: number,
+  palmDyQ: number,
+): number {
+  let largest = 0;
+  let second = 0;
+  for (const index of FINGERTIP_INDICES) {
+    const tip = points[index];
+    const prior = previous[index];
+    if (!tip || !prior) return fail("candidate.events.invalid_landmarks");
+    const dx = (tip.x - prior.x) * COORDINATE_QUANTIZATION - palmDxQ;
+    const dy = (tip.y - prior.y) * COORDINATE_QUANTIZATION - palmDyQ;
+    const distance = roundHalfEven(Math.abs(dx) + Math.abs(dy));
+    if (!isSafeNonnegative(distance)) return fail("candidate.events.invalid_landmarks");
+    second = Math.max(second, Math.min(largest, distance));
+    largest = Math.max(largest, distance);
+  }
+  return second <= liveDetection.fingertip_noise_floor_q ? 0 : second;
+}
+
 /** Project landmark-worker frames into the runtime-neutral Python detector contract. */
 export class CandidateObservationProjector {
   private previous: Array<{
     readonly point: readonly [number, number];
+    readonly landmarks: readonly LandmarkPoint[];
     readonly timestampUs: number;
+    readonly identity: HandSlot["handedness"];
+    moving: boolean;
+    missing: number;
   } | null> = [null, null];
   private lastTimestampUs: number | null = null;
+
+  constructor(private readonly mode: DetectionMode = "reference") {}
 
   project(frame: CandidateSourceFrame): CandidateObservation {
     const timestampUs = frame.relativeTimestampUs;
@@ -104,23 +141,61 @@ export class CandidateObservationProjector {
     }
     this.lastTimestampUs = timestampUs;
     if (!frame.valid) {
+      if (this.mode === "live") this.previous.fill(null);
       return Object.freeze({ timestampUs, handPresent: false, qualityOk: false, motionQ: 0 });
     }
 
     const speeds: number[] = [];
     frame.hands.forEach((hand, slotIndex) => {
+      const prior = this.previous[slotIndex];
+      const other = frame.hands[1 - slotIndex]!;
       if (!hand.present) {
+        // A brief hand dropout is not evidence that a sign has settled. Preserve
+        // a moving baseline only. Re-entry after rest must not start a sign.
+        if (
+          this.mode === "live" &&
+          prior?.moving &&
+          prior.identity !== null &&
+          (!other.present || other.handedness !== prior.identity) &&
+          prior.missing < qualityPolicy.max_interpolated_missing_frames &&
+          timestampUs - prior.timestampUs < qualityPolicy.max_interpolation_bridge_us
+        ) {
+          prior.missing++;
+          return;
+        }
         this.previous[slotIndex] = null;
         return;
       }
-      const point = palmCentroidQ(hand.imageLandmarks);
-      const prior = this.previous[slotIndex];
-      this.previous[slotIndex] = { point, timestampUs };
+      const landmarks = hand.imageLandmarks;
+      if (!landmarks) return fail("candidate.events.invalid_landmarks");
+      const point = palmCentroidQ(landmarks);
+      const identity =
+        hand.trackingId === hand.slotId &&
+        hand.handednessConfidence !== null &&
+        hand.handednessConfidence * PPM >= qualityPolicy.handedness_confidence_diagnostic_ppm &&
+        (!other.present || other.handedness !== hand.handedness)
+          ? hand.handedness
+          : null;
+      const current = { point, landmarks, timestampUs, identity, moving: false, missing: 0 };
+      this.previous[slotIndex] = current;
       if (prior === null || prior === undefined) return;
       const elapsedUs = timestampUs - prior.timestampUs;
-      const distanceQ = Math.abs(point[0] - prior.point[0]) + Math.abs(point[1] - prior.point[1]);
+      if (
+        prior.missing > 0 &&
+        (identity !== prior.identity ||
+          elapsedUs > qualityPolicy.max_interpolation_bridge_us ||
+          handTransitionCost(prior.landmarks, landmarks) > HAND_TRACKING_CONFIG.maxSpatialCost)
+      )
+        return;
+      const dx = point[0] - prior.point[0];
+      const dy = point[1] - prior.point[1];
+      const fingersQ = this.mode === "live" ? fingerMotionQ(landmarks, prior.landmarks, dx, dy) : 0;
+      const distanceQ = Math.max(Math.abs(dx) + Math.abs(dy), fingersQ);
       const speed = Math.floor((distanceQ * PPM + Math.floor(elapsedUs / 2)) / elapsedUs);
       if (!isSafeNonnegative(speed)) fail("candidate.events.invalid_motion");
+      current.moving =
+        speed > candidateEventConfig.stop_motion_q &&
+        speed <= candidateEventConfig.maximum_motion_q;
       speeds.push(speed);
     });
     return Object.freeze({
@@ -137,7 +212,7 @@ export class CandidateObservationProjector {
   }
 }
 
-/** Online parity port of the validated Python candidate-event state machine. */
+/** The Python state machine is the reference. Live sessions opt into local timing. */
 export class CandidateEventDetector {
   readonly config: Readonly<typeof candidateEventConfig>;
   readonly configSha256: string;
@@ -155,7 +230,11 @@ export class CandidateEventDetector {
   private cooldownQuietSinceUs: number | null = null;
   private finished = false;
 
-  constructor(config: unknown, configSha256: string) {
+  constructor(
+    config: unknown,
+    configSha256: string,
+    private readonly mode: DetectionMode = "reference",
+  ) {
     this.config = validateConfig(config);
     if (configSha256 !== CURRENT_SEGMENTER_SHA256) {
       fail("candidate.events.invalid_config_identity");
@@ -212,7 +291,7 @@ export class CandidateEventDetector {
       observation.qualityOk &&
       observation.motionQ <= this.config.maximum_motion_q;
     if (usable) {
-      const alpha = this.config.smoothing_alpha_ppm;
+      const alpha = this.timing.smoothing_alpha_ppm;
       this.smoothedMotionQ =
         this.smoothedMotionQ === null
           ? observation.motionQ
@@ -224,6 +303,10 @@ export class CandidateEventDetector {
             );
     }
     return usable;
+  }
+
+  private get timing() {
+    return this.mode === "live" ? liveDetection : this.config;
   }
 
   private consumeInactive(observation: CandidateObservation, index: number, usable: boolean): void {
@@ -310,6 +393,7 @@ export class CandidateEventDetector {
     }
     this.gapFrames = 0;
     const current: Boundary = [index, observation.timestampUs];
+    const previous = this.lastUsable;
     this.lastUsable = current;
     if (observation.timestampUs === deadlineUs) {
       return this.terminate(current, "max_duration", observation, usable);
@@ -324,7 +408,16 @@ export class CandidateEventDetector {
     if (this.quietSinceUs === null || this.lastActive === null) {
       return fail("candidate.events.internal_state");
     }
-    if (observation.timestampUs - this.quietSinceUs >= this.config.finalization_duration_us) {
+    if (observation.timestampUs - this.quietSinceUs >= this.timing.finalization_duration_us) {
+      if (this.mode === "live") {
+        // Settling already supplied quiet. Keep the last still sample as pre-roll
+        // and let this very frame start the next gesture, even at the deadline.
+        const event = this.buildEvent(this.lastActive, "settled");
+        this.resetState("inactive");
+        this.preRoll.push(previous);
+        this.consumeInactive(observation, index, usable);
+        return event;
+      }
       return this.terminate(this.lastActive, "settled", observation, usable);
     }
     if (this.motionAtLeast(this.config.start_motion_q)) {
@@ -393,6 +486,7 @@ export class CandidateEventDetector {
       lastTimestampUs: end[1],
       terminationReason: reason,
       configSha256: this.configSha256,
+      ...(this.mode === "live" && { livePolicyId: liveDetection.id }),
     });
   }
 
@@ -413,6 +507,7 @@ export class CandidateEventDetector {
 /** Create the detector only from the segmenter already verified by the bundle loader. */
 export async function createCandidateEventDetector(
   bundle: CandidateEventBundle,
+  mode: DetectionMode = "reference",
 ): Promise<CandidateEventDetector> {
   let value: unknown;
   try {
@@ -426,5 +521,5 @@ export async function createCandidateEventDetector(
   ) {
     return fail("candidate.events.incompatible_config");
   }
-  return new CandidateEventDetector(value, CURRENT_SEGMENTER_SHA256);
+  return new CandidateEventDetector(value, CURRENT_SEGMENTER_SHA256, mode);
 }

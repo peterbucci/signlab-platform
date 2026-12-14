@@ -1,3 +1,4 @@
+import livePolicy from "../../resources/live-decision-v1.json";
 import candidateDecisionPolicy from "../../resources/popsign-constructed-calibration-policy-v1.json";
 
 export const CANDIDATE_LABELS = ["hello", "no", "please", "thank_you", "yes", "other"] as const;
@@ -13,7 +14,13 @@ export type CandidateDecision =
   | { readonly kind: "other"; readonly label: "other"; readonly confidence: number };
 export interface ScoredCandidateDecision {
   readonly decision: Exclude<CandidateDecision, { readonly kind: "inactive" }>;
-  readonly reason: "accepted_target" | "accepted_other" | "below_threshold";
+  readonly reason:
+    | "accepted_target"
+    | "accepted_other"
+    | "below_threshold"
+    | "close_scores"
+    | "too_short"
+    | "multiple_hands";
   readonly rankedScores: readonly {
     readonly label: CandidateLabel;
     readonly confidence: number;
@@ -45,10 +52,10 @@ export function exactJson(value: unknown, expected: unknown = candidateDecisionP
   return value === expected;
 }
 
-function validProbabilities(value: unknown): number[] | null {
+function validProbabilities(value: unknown, classes: 5 | 6 = 6): number[] | null {
   if (!Array.isArray(value) && !(value instanceof Float32Array)) return null;
   const values: readonly unknown[] = value instanceof Float32Array ? Array.from(value) : value;
-  if (values.length !== CANDIDATE_LABELS.length) return null;
+  if (values.length !== classes) return null;
 
   const probabilities: number[] = [];
   for (const entry of values) {
@@ -69,18 +76,38 @@ function calibratedProbabilities(probabilities: readonly number[]): number[] {
   return exponentials.map((value) => value / total);
 }
 
+/** Raw softmax scores are useful for ranking. They do not estimate live accuracy. */
+export function scoreLive(probabilities: unknown, classes: 5 | 6): ScoredCandidateDecision | null {
+  const checked = validProbabilities(probabilities, classes);
+  if (!checked || checked.some((score) => score > 1)) return null;
+  return rank(checked, livePolicy.minimumTopScore, livePolicy.minimumLead);
+}
+
+/** Retain the original constructed policy for archived parity checks only. */
 export function scoreCandidate(
   probabilities: unknown,
   policy: unknown,
 ): ScoredCandidateDecision | null {
   const checked = validProbabilities(probabilities);
   if (!exactJson(policy) || checked === null) return null;
-  const rankedScores = calibratedProbabilities(checked)
+  return rank(calibratedProbabilities(checked), THRESHOLD, 0);
+}
+
+function rank(
+  scores: readonly number[],
+  threshold: number,
+  minimumLead: number,
+): ScoredCandidateDecision {
+  const rankedScores = scores
     .map((confidence, index) => ({ label: CANDIDATE_LABELS[index]!, confidence }))
     .sort((left, right) => right.confidence - left.confidence);
   const selected = rankedScores[0]!;
-  if (selected.confidence < THRESHOLD) {
+  if (selected.confidence < threshold) {
     return { decision: { kind: "abstain" }, reason: "below_threshold", rankedScores };
+  }
+  // Compare at float32 precision so a nominal 0.5 vs 0.4 meets a 0.1 margin.
+  if (selected.confidence - rankedScores[1]!.confidence + 2 ** -24 < minimumLead) {
+    return { decision: { kind: "abstain" }, reason: "close_scores", rankedScores };
   }
   const decision =
     selected.label === "other"

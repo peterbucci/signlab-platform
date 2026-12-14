@@ -8,6 +8,7 @@ import decisionPolicy from "../../resources/popsign-constructed-calibration-poli
 import featurePlan from "../../resources/hand-local-64-1.default.json";
 import parityFixture from "../../fixtures/candidate-runtime-goldens-v1.json";
 import replayFixture from "../../fixtures/live-post-landmark-v1.json";
+import { scoreCandidate, CANDIDATE_LABELS } from "../inference/candidateDecision";
 import { createRuntimeProbe } from "../inference/runtimeProbe";
 import {
   CandidateInferenceWorkerClient,
@@ -232,11 +233,21 @@ describe("live post-landmark replay", () => {
     expect(first.result).toMatchObject({
       bundle: replay.bundle,
       backend: expected.backend,
+      decision: { kind: "abstain" },
+      reason: "below_threshold",
+    });
+    // Keep checking the archived calibrated golden independently of the live
+    // rejection rule. Reconstruct class order from the raw worker scores.
+    expect(first.result.rankedScores).toHaveLength(expected.rankedScores.length);
+    const probabilities = CANDIDATE_LABELS.map(
+      (label) => first.result.rankedScores.find((row) => row.label === label)?.confidence,
+    );
+    const archived = scoreCandidate(probabilities, decisionPolicy);
+    expect(archived).toMatchObject({
       decision: { kind: expected.decision.kind, label: expected.decision.label },
       reason: expected.decision.reason,
     });
-    expect(first.result.rankedScores).toHaveLength(expected.rankedScores.length);
-    first.result.rankedScores.forEach((score, index) => {
+    archived!.rankedScores.forEach((score, index) => {
       expect(score.label).toBe(expected.rankedScores[index]?.label);
       expect(
         Math.abs(score.confidence - expected.rankedScores[index]!.confidence),

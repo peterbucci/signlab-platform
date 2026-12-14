@@ -7,6 +7,7 @@ import { join } from "node:path";
 const readJson = async (file) => JSON.parse(await readFile(new URL(file, import.meta.url), "utf8"));
 export const budgets = await readJson("../benchmark/budgets.v1.json");
 export const { tasks } = await readJson("../resources/mediapipe-tasks-1.0.1.lock.json");
+export const comparisonModels = await readJson("../resources/comparison-models-v1.json");
 export const sha256 = (bytes) => `sha256:${createHash("sha256").update(bytes).digest("hex")}`;
 export const candidatePrefix = "/models/candidate/";
 
@@ -42,6 +43,26 @@ export async function readAsset(root, relative, spec) {
   return verified(await readFile(path), spec);
 }
 
+// Only reviewed model IDs can become routes. Missing exports are optional, while
+// corruption of a staged export must never silently substitute another model.
+export async function loadComparisons(root, handOnly = false) {
+  const models = new Map();
+  for (const [id, spec] of Object.entries(comparisonModels)) {
+    // The desktop export consumes one hand. The GRU also needs pose landmarks.
+    if (handOnly && id !== "desktop-dense") continue;
+    try {
+      const bytes = await readAsset(root, id + ".onnx", {
+        size_bytes: spec.bytes,
+        sha256: spec.sha256,
+      });
+      models.set(id, bytes);
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error;
+    }
+  }
+  return models;
+}
+
 async function downloadTask(task) {
   let response;
   try {
@@ -74,7 +95,7 @@ async function taskBytesFor(root, task, allowDownload) {
   }
 }
 
-// Only the reviewed hand-local classifier may skip pose. Updating the general
+// Only the reviewed hand-local primary bundle may skip pose. Updating the general
 // release budget cannot implicitly opt a new model into this experiment.
 export function trackingTasks(manifest, handOnly) {
   if (!handOnly) return tasks;

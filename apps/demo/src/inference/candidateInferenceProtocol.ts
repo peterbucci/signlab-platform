@@ -1,3 +1,4 @@
+import type { ModelBytes, ModelId } from "../modelBundle/comparisonModels";
 import type { ScoredCandidateDecision } from "./candidateDecision";
 import type {
   CandidateFrame,
@@ -5,7 +6,7 @@ import type {
   SourceMirrorState,
 } from "./candidatePreprocessing";
 
-export const CANDIDATE_INFERENCE_PROTOCOL_VERSION = "signlab-candidate-inference-worker/1" as const;
+export const CANDIDATE_INFERENCE_PROTOCOL_VERSION = "signlab-candidate-inference-worker/2" as const;
 
 export interface CandidateInferenceInput {
   readonly frames: readonly CandidateFrame[];
@@ -17,7 +18,9 @@ export interface InitializeCandidateInference {
   readonly type: "initialize";
   readonly protocolVersion: typeof CANDIDATE_INFERENCE_PROTOCOL_VERSION;
   readonly bundle: { readonly id: string; readonly version: string };
+  readonly modelId?: ModelId;
   readonly modelBuffer: ArrayBuffer;
+  readonly peers?: readonly ModelBytes[];
   readonly featurePlanBuffer: ArrayBuffer;
   readonly decisionPolicyBuffer: ArrayBuffer;
 }
@@ -62,6 +65,9 @@ export interface CandidateInferenceResult
   readonly bundle: { readonly id: string; readonly version: string };
   readonly backend: "wasm";
   readonly timings: CandidateInferenceTimings;
+  readonly comparisons?: readonly (Pick<ScoredCandidateDecision, "decision" | "reason"> & {
+    readonly modelId: ModelId;
+  })[];
 }
 
 export type CandidateInferenceFailureCode =

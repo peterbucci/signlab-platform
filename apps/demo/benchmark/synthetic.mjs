@@ -27,7 +27,7 @@ async function classify({ workerUrl, prefix, input, warmups, count }) {
     }),
   );
   const worker = new Worker(workerUrl, { type: "module" });
-  const protocolVersion = "signlab-candidate-inference-worker/1";
+  const protocolVersion = "signlab-candidate-inference-worker/2";
   function exchange(request, transfer = []) {
     return new Promise((resolve, reject) => {
       const timeout = setTimeout(reject, 30000);

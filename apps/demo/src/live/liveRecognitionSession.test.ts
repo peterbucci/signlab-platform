@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 
+import fixture from "../../fixtures/candidate-runtime-goldens-v1.json";
 import config from "../../resources/candidate-event-detector-v1.json";
+import plan from "../../resources/hand-local-64-1.default.json";
 import overload from "../../resources/live-overload-v1.json";
 import type { CandidateInferenceClientEvent } from "../inference/CandidateInferenceWorkerClient";
 import {
@@ -8,6 +10,7 @@ import {
   type CandidateInferenceInput,
   type CandidateInferenceResult,
 } from "../inference/candidateInferenceProtocol";
+import { preprocessCandidate } from "../inference/candidatePreprocessing";
 import type { LandmarkClientEvent } from "../landmarks/LandmarkWorkerClient";
 import {
   LANDMARK_WORKER_PROTOCOL_VERSION,
@@ -315,6 +318,49 @@ describe("LiveRecognitionSession", () => {
     expect(runtime.snapshots.at(-1)).toMatchObject({ phase: "result", stableResult: stable });
     expect(runtime.snapshots.at(-1)).not.toHaveProperty("feedbackContext");
     expect(JSON.stringify(runtime.snapshots)).not.toContain("bodyAnchors");
+  });
+
+  it("reconstructs the same tensor after a brief hand dropout inside a live event", async () => {
+    const source = fixture.preprocessingCases[0]!.frames[0]!.hands[1] as unknown as HandSlot;
+    async function capture(dropout: boolean) {
+      const runtime = harness();
+      await runtime.session.initialize();
+      for (let i = 0; i < 20; i++) {
+        const sample = frame(i, 500_000 + i * 50_000, null);
+        const moving: HandSlot = {
+          ...source,
+          slotId: "hand_0",
+          trackingId: "hand_0",
+          imageLandmarks: source.imageLandmarks!.map((p) => ({
+            ...p,
+            x: p.x - Math.min(i, 7) * 0.02,
+          })),
+        };
+        runtime.emitLandmark(
+          dropout && i === 4 ? sample : { ...sample, hands: [moving, sample.hands[1]] },
+        );
+      }
+      await runtime.session.close();
+      expect(runtime.classifyCalls).toHaveLength(1);
+      const { frames, sourceMirrorState, quality } = runtime.classifyCalls[0]!.input;
+      return { quality, tensor: preprocessCandidate(frames, sourceMirrorState, quality, plan) };
+    }
+
+    const baseline = await capture(false);
+    const recovered = await capture(true);
+    expect(recovered.quality.gaps).toEqual([
+      {
+        signal: "hand_0",
+        decision: "interpolate_linear",
+        leftObservedFrameIndex: 3,
+        leftObservedTimestampUs: 150_000,
+        rightObservedFrameIndex: 5,
+        rightObservedTimestampUs: 250_000,
+      },
+    ]);
+    expect(recovered.tensor.validMask.some(Boolean)).toBe(true);
+    expect(recovered.tensor.validMask).toEqual(baseline.tensor.validMask);
+    expect(recovered.tensor.values).toEqual(baseline.tensor.values);
   });
 
   it("passes incoming frames to tracking while classifying and counts only actual queue loss", async () => {

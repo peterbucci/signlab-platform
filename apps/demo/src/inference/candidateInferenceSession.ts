@@ -2,23 +2,45 @@ import * as ort from "onnxruntime-web/wasm";
 
 import decisionPolicy from "../../resources/popsign-constructed-calibration-policy-v1.json";
 import featurePlan from "../../resources/hand-local-64-1.default.json";
-import { exactJson, scoreCandidate } from "./candidateDecision";
+import { isAlternative, verifyAlternative, type ModelId } from "../modelBundle/comparisonModels";
+import { exactJson, scoreLive, type ScoredCandidateDecision } from "./candidateDecision";
 import {
   CANDIDATE_INFERENCE_PROTOCOL_VERSION,
   type CandidateInferenceFailureCode,
+  type CandidateInferenceInput,
   type CandidateInferenceWorkerInput,
   type CandidateInferenceWorkerOutput,
   type ClassifyCandidate,
   type InitializeCandidateInference,
 } from "./candidateInferenceProtocol";
-import { preprocessCandidate } from "./candidatePreprocessing";
+import { preprocessCandidate, preprocessCombined } from "./candidatePreprocessing";
+import { desktopRejection, preprocessDesktop } from "./desktopPreprocessing";
+
+// All share the first five labels. Only the hand-local TCN learned an Other class.
+const contracts = {
+  tcn: { steps: 64, width: 126, output: "probabilities", classes: 6 },
+  "attention-gru": { steps: 64, width: 134, output: "Identity:0", classes: 5 },
+  "desktop-dense": { steps: 30, width: 126, output: "probabilities", classes: 5 },
+} as const satisfies Record<ModelId, object>;
+
+function features(id: ModelId, { frames, sourceMirrorState, quality }: CandidateInferenceInput) {
+  switch (id) {
+    case "tcn":
+      return preprocessCandidate(frames, sourceMirrorState, quality, featurePlan).values;
+    case "attention-gru":
+      return preprocessCombined(frames, sourceMirrorState, quality);
+    case "desktop-dense":
+      if (sourceMirrorState !== "not_mirrored") throw new Error("desktop.mirror.invalid");
+      return desktopRejection(frames) ?? preprocessDesktop(frames);
+  }
+}
 
 export interface CandidateInferenceEngine {
   run(values: Float32Array): Promise<unknown>;
   close(): Promise<void> | void;
 }
 
-type EngineFactory = (model: ArrayBuffer) => Promise<CandidateInferenceEngine>;
+type EngineFactory = (model: ArrayBuffer, id: ModelId) => Promise<CandidateInferenceEngine>;
 
 export const CANDIDATE_BROWSER_RUNTIME = Object.freeze({
   backend: "wasm",
@@ -27,7 +49,9 @@ export const CANDIDATE_BROWSER_RUNTIME = Object.freeze({
 
 export async function createCandidateInferenceEngine(
   modelBuffer: ArrayBuffer,
+  id: ModelId = "tcn",
 ): Promise<CandidateInferenceEngine> {
+  const { steps, width, output: outputName, classes } = contracts[id];
   ort.env.wasm.numThreads = CANDIDATE_BROWSER_RUNTIME.wasmThreads;
   ort.env.wasm.proxy = false;
   const session = await ort.InferenceSession.create(new Uint8Array(modelBuffer), {
@@ -42,32 +66,32 @@ export async function createCandidateInferenceEngine(
     input.type !== "float32" ||
     input.shape.length !== 3 ||
     input.shape[0] !== 1 ||
-    input.shape[1] !== 64 ||
-    input.shape[2] !== 126 ||
+    input.shape[1] !== steps ||
+    input.shape[2] !== width ||
     !output?.isTensor ||
-    output.name !== "probabilities" ||
+    output.name !== outputName ||
     output.type !== "float32" ||
     output.shape.length !== 2 ||
     output.shape[0] !== 1 ||
-    output.shape[1] !== 6
+    output.shape[1] !== classes
   ) {
     await session.release();
     throw new Error("candidate.inference.model_contract.invalid");
   }
   return {
     async run(values) {
-      if (values.length !== 64 * 126) {
+      if (values.length !== steps * width) {
         throw new Error("candidate.inference.tensor.invalid");
       }
       const results = await session.run({
-        input: new ort.Tensor("float32", values, [1, 64, 126]),
+        input: new ort.Tensor("float32", values, [1, steps, width]),
       });
-      const output = results.probabilities;
+      const output = results[outputName];
       if (
         output?.type !== "float32" ||
-        output.dims.join() !== "1,6" ||
+        output.dims.join() !== "1," + String(classes) ||
         !(output.data instanceof Float32Array) ||
-        output.data.length !== 6
+        output.data.length !== classes
       ) {
         throw new Error("candidate.inference.output_contract.invalid");
       }
@@ -90,7 +114,7 @@ const safeId = (value: number) => Number.isSafeInteger(value) && value >= 0;
 const elapsed = (start: number, end: number) => Math.max(0, end - start);
 
 export class CandidateInferenceSession {
-  private engine: CandidateInferenceEngine | null = null;
+  private readonly engines = new Map<ModelId, CandidateInferenceEngine>();
   private bundle: { readonly id: string; readonly version: string } | null = null;
   private initializing = false;
   private busy = false;
@@ -115,7 +139,7 @@ export class CandidateInferenceSession {
     if (
       this.stopped ||
       this.initializing ||
-      this.engine !== null ||
+      this.engines.size !== 0 ||
       message.bundle.id.length === 0 ||
       message.bundle.version.length === 0
     ) {
@@ -127,13 +151,28 @@ export class CandidateInferenceSession {
     try {
       requireExactJson(message.featurePlanBuffer, featurePlan);
       requireExactJson(message.decisionPolicyBuffer, decisionPolicy);
-      const engine = await this.createEngine(message.modelBuffer);
-      if (this.stopped) {
-        await engine.close();
-        return;
+      const primary = message.modelId ?? "tcn";
+      const models = [
+        { modelId: primary, modelBuffer: message.modelBuffer },
+        ...(message.peers ?? []),
+      ];
+      if (models.length > Object.keys(contracts).length) throw new Error();
+      for (const { modelId, modelBuffer } of models) {
+        if (this.engines.has(modelId)) throw new Error();
+        if (modelId !== "tcn") {
+          if (!isAlternative(modelId)) throw new Error();
+          await verifyAlternative(modelId, modelBuffer);
+        }
+        if (this.stopped) return;
+        const engine = await this.createEngine(modelBuffer, modelId);
+        if (this.stopped) {
+          await engine.close();
+          return;
+        }
+        this.engines.set(modelId, engine);
       }
-      this.engine = engine;
-      this.bundle = Object.freeze({ ...message.bundle });
+      this.bundle =
+        primary === "tcn" ? Object.freeze({ ...message.bundle }) : { id: primary, version: "1" };
       this.post({
         type: "ready",
         protocolVersion: CANDIDATE_INFERENCE_PROTOCOL_VERSION,
@@ -142,14 +181,15 @@ export class CandidateInferenceSession {
         startupMs: elapsed(started, this.now()),
       });
     } catch {
-      this.fail("candidate.inference.initialization.failed", null, true);
+      await this.releaseEngines();
+      if (!this.stopped) this.fail("candidate.inference.initialization.failed", null, true);
     } finally {
       this.initializing = false;
     }
   }
 
   private async classify(message: ClassifyCandidate): Promise<void> {
-    if (!safeId(message.requestId) || !this.engine || !this.bundle || this.stopped) {
+    if (!safeId(message.requestId) || this.engines.size === 0 || !this.bundle || this.stopped) {
       this.fail("candidate.inference.protocol.invalid", message.requestId, true);
       return;
     }
@@ -160,53 +200,70 @@ export class CandidateInferenceSession {
     this.busy = true;
     const started = this.now();
     try {
-      let tensor: Float32Array;
-      try {
-        const { frames, sourceMirrorState, quality } = message.input;
-        tensor = preprocessCandidate(frames, sourceMirrorState, quality, featurePlan).values;
-      } catch {
-        this.fail("candidate.inference.input.invalid", message.requestId, false);
-        return;
-      }
-      const preprocessed = this.now();
-      let probabilities: unknown;
-      try {
-        probabilities = await this.engine.run(tensor);
-      } catch (error) {
-        if (!this.stopped) {
-          const invalidOutput =
-            error instanceof Error &&
-            error.message === "candidate.inference.output_contract.invalid";
-          this.fail(
-            invalidOutput
-              ? "candidate.inference.output.invalid"
-              : "candidate.inference.runtime.failed",
-            message.requestId,
-            false,
-          );
+      // Comparison is opt-in. Reuse this exact bounded event and discard it
+      // immediately. Never enqueue competing events or rerun the landmarker.
+      const comparisons = [];
+      let scored: ScoredCandidateDecision | undefined;
+      let preprocessingMs = 0,
+        inferenceMs = 0,
+        decisionMs = 0;
+      let cursor = started;
+      for (const [modelId, engine] of this.engines) {
+        let tensor;
+        try {
+          tensor = features(modelId, message.input);
+        } catch {
+          this.fail("candidate.inference.input.invalid", message.requestId, false);
+          return;
         }
-        return;
+        const preprocessed = this.now();
+        let probabilities: unknown;
+        try {
+          if (typeof tensor !== "string") probabilities = await engine.run(tensor);
+        } catch (error) {
+          if (!this.stopped)
+            this.fail(
+              error instanceof Error &&
+                error.message === "candidate.inference.output_contract.invalid"
+                ? "candidate.inference.output.invalid"
+                : "candidate.inference.runtime.failed",
+              message.requestId,
+              false,
+            );
+          return;
+        }
+        if (this.stopped) return;
+        const inferred = this.now();
+        const result: ScoredCandidateDecision | null =
+          typeof tensor === "string"
+            ? { decision: { kind: "abstain" }, reason: tensor, rankedScores: [] }
+            : scoreLive(probabilities, contracts[modelId].classes);
+        if (!result) {
+          this.fail("candidate.inference.output.invalid", message.requestId, false);
+          return;
+        }
+        scored ??= result;
+        if (this.engines.size > 1)
+          comparisons.push({ modelId, decision: result.decision, reason: result.reason });
+        preprocessingMs += elapsed(cursor, preprocessed);
+        cursor = this.now();
+        inferenceMs += elapsed(preprocessed, inferred);
+        decisionMs += elapsed(inferred, cursor);
       }
-      const inferred = this.now();
-      const scored = scoreCandidate(probabilities, decisionPolicy);
-      if (scored === null) {
-        this.fail("candidate.inference.output.invalid", message.requestId, false);
-        return;
-      }
-      const decided = this.now();
-      if (this.stopped) return;
+      if (!scored || this.stopped) return;
       this.post({
         type: "result",
         protocolVersion: CANDIDATE_INFERENCE_PROTOCOL_VERSION,
         requestId: message.requestId,
         ...scored,
+        ...(comparisons.length && { comparisons }),
         bundle: this.bundle,
         backend: CANDIDATE_BROWSER_RUNTIME.backend,
         timings: {
-          preprocessingMs: elapsed(started, preprocessed),
-          inferenceMs: elapsed(preprocessed, inferred),
-          decisionMs: elapsed(inferred, decided),
-          totalMs: elapsed(started, decided),
+          preprocessingMs,
+          inferenceMs,
+          decisionMs,
+          totalMs: elapsed(started, cursor),
         },
       });
     } finally {
@@ -214,12 +271,16 @@ export class CandidateInferenceSession {
     }
   }
 
+  private async releaseEngines() {
+    const engines = [...this.engines.values()];
+    this.engines.clear();
+    await Promise.allSettled(engines.map(async (engine) => engine.close()));
+  }
+
   private async stop(): Promise<void> {
     if (this.stopped) return;
     this.stopped = true;
-    const engine = this.engine;
-    this.engine = null;
-    await Promise.resolve(engine?.close()).catch(() => undefined);
+    await this.releaseEngines();
     this.post({
       type: "stopped",
       protocolVersion: CANDIDATE_INFERENCE_PROTOCOL_VERSION,

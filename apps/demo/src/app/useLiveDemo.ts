@@ -10,6 +10,7 @@ import {
   LiveRecognitionSession,
   type LiveRecognitionSnapshot,
 } from "../live/liveRecognitionSession";
+import type { InferenceBundle, ModelSelection } from "../modelBundle/comparisonModels";
 import { ModelBundleSession, type VerifiedModelBundle } from "../modelBundle/modelBundleSession";
 import type { TimingSink } from "../performance/timing";
 
@@ -20,7 +21,7 @@ type LiveSession = Pick<LiveRecognitionSession, "initialize" | "close" | "submit
 export interface LiveRuntime extends VideoFrames {
   loadAssets(signal: AbortSignal): Promise<LandmarkModelAssetBuffers>;
   createSession(
-    bundle: VerifiedModelBundle,
+    bundle: InferenceBundle,
     buffers: LandmarkModelAssetBuffers,
     onState: (snapshot: LiveRecognitionSnapshot) => void,
     timing?: TimingSink,
@@ -95,7 +96,7 @@ const DIAGNOSTIC_INTERVAL_MS = 250;
 
 function runRecognition(
   video: HTMLVideoElement,
-  bundle: VerifiedModelBundle,
+  bundle: InferenceBundle,
   runtime: LiveRuntime,
   publish: (state: LiveRecognitionSnapshot) => void,
   timing?: TimingSink,
@@ -130,9 +131,12 @@ function runRecognition(
     if (phase === "failed") return fail(failureCode ?? undefined);
     if (phase === "ready" && !stopFrames) timing?.record({ kind: "ready" });
     const now = performance.now();
-    // Throttle only diagnostics. A new phase, result or failure is always immediate.
+    // Keep the visible change between Resetting and Watching immediate too.
+    const cooling = diagnostics?.detectorState === "cooldown";
+    const wasCooling = last?.diagnostics?.detectorState === "cooldown";
     if (
       phase !== last?.phase ||
+      (phase === "watching" && cooling !== wasCooling) ||
       stableResult !== last.stableResult ||
       failureCode !== last.failureCode ||
       now >= nextUpdateMs
@@ -194,6 +198,7 @@ export function useLiveDemo({
   timing,
 }: LiveDemoOptions = {}) {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const [selection, setSelection] = useState<ModelSelection>({ primary: "tcn", compare: false });
   const loader = useMemo(
     () => modelBundleSession ?? new ModelBundleSession(),
     [modelBundleSession],
@@ -227,7 +232,7 @@ export function useLiveDemo({
     if (!video || !bundle || !running || runtimeFailed) return;
     const close = runRecognition(
       video,
-      bundle,
+      { ...bundle, selection },
       liveRuntime,
       (next) => {
         setSnapshot(next);
@@ -239,7 +244,7 @@ export function useLiveDemo({
       close();
       setSnapshot((current) => (current?.phase === "failed" ? current : null));
     };
-  }, [bundle, running, runtimeFailed, liveRuntime, camera.stream, stop, timing]);
+  }, [bundle, selection, running, runtimeFailed, liveRuntime, camera.stream, stop, timing]);
 
   const requestId =
     running && bundle && !runtimeFailed ? snapshot?.stableResult?.requestId : undefined;
@@ -277,6 +282,12 @@ export function useLiveDemo({
 
   return {
     videoRef,
+    selection,
+    selectModels(next: ModelSelection) {
+      if (camera.stream || camera.status === "requesting" || camera.status === "switching") return;
+      setSelection(next);
+      setSnapshot(null);
+    },
     camera,
     ...controls,
     stop,

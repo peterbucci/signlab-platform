@@ -1,0 +1,5 @@
+{
+  "version": "live-decision/1",
+  "minimumTopScore": 0.5,
+  "minimumLead": 0.1
+}

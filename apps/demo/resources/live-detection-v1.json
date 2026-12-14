@@ -1,0 +1,6 @@
+{
+  "id": "live-detection-v1",
+  "smoothing_alpha_ppm": 750000,
+  "finalization_duration_us": 100000,
+  "fingertip_noise_floor_q": 4000
+}

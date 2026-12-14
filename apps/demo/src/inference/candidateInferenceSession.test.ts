@@ -133,12 +133,13 @@ describe("candidate inference session", () => {
     expect(results).toHaveLength(2);
     expect(results.map(({ requestId }) => requestId)).toEqual([7, 8]);
     expect(results[0]).toMatchObject({
-      decision: { kind: "target", label: "hello" },
-      reason: "accepted_target",
+      decision: { kind: "abstain" },
+      reason: "below_threshold",
       bundle,
       backend: "wasm",
       timings: { preprocessingMs: 1, inferenceMs: 1, decisionMs: 1, totalMs: 3 },
     });
+    expect(results[0]!.rankedScores[0]?.confidence).toBeCloseTo(runtime.probabilities[0]!, 6);
     expect(results[0]!.rankedScores.map(({ label }) => label)).toEqual([
       "hello",
       "yes",
@@ -157,6 +158,24 @@ describe("candidate inference session", () => {
       type: "stopped",
       protocolVersion: CANDIDATE_INFERENCE_PROTOCOL_VERSION,
     });
+  });
+
+  it("rejects unknown, corrupt and duplicate models and releases partial setup", async () => {
+    for (const modelId of ["desktop-dense", "attention-gru", "tcn", "unsupported"] as const) {
+      const messages: CandidateInferenceWorkerOutput[] = [];
+      const close = vi.fn();
+      const make = vi.fn(() => Promise.resolve({ run: vi.fn(), close }));
+      const session = new CandidateInferenceSession(make, (msg) => messages.push(msg));
+      await session.handle({
+        ...initialize(),
+        peers: [{ modelId, modelBuffer: new ArrayBuffer(1) }],
+      } as InitializeCandidateInference);
+      expect(make).toHaveBeenCalledOnce();
+      expect(close).toHaveBeenCalledOnce();
+      expect(messages).toMatchObject([
+        { type: "failure", fatal: true, code: "candidate.inference.initialization.failed" },
+      ]);
+    }
   });
 
   it("rejects changed configs before engine creation and sanitizes engine startup failures", async () => {
