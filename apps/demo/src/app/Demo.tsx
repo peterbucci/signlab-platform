@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
+import { benchmarkTiming } from "../performance/benchmark";
 import { HandMark, Icon } from "./Icons";
 import { Results } from "./Results";
 import { useLiveDemo } from "./useLiveDemo";
 
 export function Demo() {
-  const { videoRef, ...demo } = useLiveDemo();
+  const { videoRef, ...demo } = useLiveDemo({ timing: benchmarkTiming });
   const { camera, bundleStatus, snapshot, previewOnly } = demo;
   const [mirror, setMirror] = useState(true);
   const active = camera.status === "active";

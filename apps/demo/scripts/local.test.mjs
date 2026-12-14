@@ -61,6 +61,8 @@ test("release guard rejects candidate configuration, models and oversized chunks
     await rm(path);
   }
   const script = join(root, "app.js");
+  await writeFile(script, "window.__signlabBenchmark = {}");
+  await assert.rejects(staticFiles(root), /demo.dist.benchmark/);
   for (const config of [candidatePrefix, budgets.candidateBundle.manifestSha256]) {
     await writeFile(script, config);
     await assert.rejects(staticFiles(root), /demo.dist.private_candidate/);

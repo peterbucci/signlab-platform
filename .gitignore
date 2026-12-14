@@ -46,6 +46,7 @@ sweeps/
 *.tflite
 *.mp4
 *.webm
+*.y4m
 *.avi
 *.mov
 *.wav

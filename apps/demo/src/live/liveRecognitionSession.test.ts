@@ -17,6 +17,7 @@ import {
   type LandmarkPoint,
 } from "../landmarks/protocol";
 import type { VerifiedModelBundle } from "../modelBundle/modelBundleSession";
+import type { TimingEvent, TimingSink } from "../performance/timing";
 import {
   LiveRecognitionSession,
   type LiveInferenceClient,
@@ -101,7 +102,7 @@ const result = (requestId: number): CandidateInferenceResult => ({
   timings: { preprocessingMs: 1, inferenceMs: 2, decisionMs: 1, totalMs: 4 },
 });
 
-function harness() {
+function harness(timing?: TimingSink) {
   let emitLandmark: (event: LandmarkClientEvent) => void = () => undefined;
   let emitInference: (event: CandidateInferenceClientEvent) => void = () => undefined;
   let frameId = 0;
@@ -137,6 +138,7 @@ function harness() {
   };
   const session = new LiveRecognitionSession({
     bundle,
+    timing,
     taskBuffers: { handModelBuffer: new ArrayBuffer(1), poseModelBuffer: new ArrayBuffer(1) },
     onState: (snapshot) => snapshots.push(snapshot),
     createLandmarkClient: (onEvent) => {
@@ -177,6 +179,67 @@ function emitActiveEvent(emit: (event: LandmarkClientEvent) => void, invalidInsi
 }
 
 describe("LiveRecognitionSession", () => {
+  it("correlates source sequence gaps, finalization and inference without recording content", async () => {
+    const trace: TimingEvent[] = [];
+    const runtime = harness({ record: (event) => trace.push(event), draining: false });
+    const bitmap = { close: vi.fn() } as unknown as ImageBitmap;
+    runtime.session.submitFrame(bitmap, 5, 3);
+    await runtime.session.initialize();
+    const input = { close: vi.fn() } as unknown as ImageBitmap;
+    runtime.session.submitFrame(input, 10, 6);
+    expect(runtime.landmark.submitFrame).toHaveBeenCalledWith(input, 10, 6);
+    runtime.emitLandmark({ type: "frame-dropped", frameId: 6, droppedFrames: 1 });
+    emitActiveEvent((event) => {
+      if (event.type === "frame")
+        runtime.emitLandmark({ ...event, frameId: 7 + event.frameId * 2 });
+    });
+
+    // One frame was already in the landmark worker and one is new during classification.
+    runtime.emitLandmark(frame(22, 300_000, null));
+    runtime.session.submitFrame({ close: vi.fn() } as unknown as ImageBitmap, 350, 23);
+    runtime.emitInference(result(0));
+    await runtime.session.close();
+    runtime.emitInference(result(0));
+    runtime.emitLandmark(frame(24, 400_000, null));
+    runtime.emitLandmark({
+      type: "stopped",
+      protocolVersion: LANDMARK_WORKER_PROTOCOL_VERSION,
+      failureCount: 0,
+    });
+
+    expect(trace.filter(({ kind }) => kind !== "landmark" && kind !== "detector")).toEqual([
+      { kind: "rejected", seq: 3 },
+      { kind: "replaced", seq: 6 },
+      { kind: "finalized", seq: 21, endSeq: 15 },
+      { kind: "request", requestId: 0 },
+      { kind: "classificationDrop", seq: 22 },
+      { kind: "classificationDrop", seq: 23 },
+      { kind: "reply", requestId: 0 },
+      { kind: "late" },
+      { kind: "late" },
+    ]);
+    expect(trace.filter(({ kind }) => kind === "landmark")).toEqual(
+      [7, 9, 11, 13, 15, 17, 19, 21, 22].map((seq) => ({ kind: "landmark", seq, processingMs: 1 })),
+    );
+    expect(trace.filter(({ kind }) => kind === "detector")).toHaveLength(8);
+  });
+
+  it("counts missing hands, excessive motion and invalid readings as processed but unusable", async () => {
+    const trace: TimingEvent[] = [];
+    const runtime = harness({ record: (event) => trace.push(event), draining: false });
+    await runtime.session.initialize();
+    runtime.emitLandmark(frame(1, 0, null));
+    runtime.emitLandmark(frame(2, 50_000, 0));
+    runtime.emitLandmark(frame(3, 100_000, 0.95));
+    runtime.emitLandmark(frame(4, 150_000, null, false));
+    expect(trace.filter(({ kind }) => kind === "detector")).toEqual([
+      { kind: "detector", seq: 1, valid: true, usable: false },
+      { kind: "detector", seq: 2, valid: true, usable: true },
+      { kind: "detector", seq: 3, valid: true, usable: false },
+      { kind: "detector", seq: 4, valid: false, usable: false },
+    ]);
+  });
+
   it("publishes current-session diagnostics from existing worker events", async () => {
     const runtime = harness();
     await runtime.session.initialize();

@@ -21,6 +21,39 @@ export function check(condition, code) {
   if (!condition) throw new Error(code);
 }
 
+export async function createCheckedContext(browser, server) {
+  const context = await browser.newContext({ permissions: ["camera"], serviceWorkers: "block" });
+  const allowed = new Set(server.paths);
+  const traffic = { forbidden: 0, requests: 0, errors: 0, interceptOnce: new Map() };
+  await context.route("**/*", async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const path = url.pathname + url.search;
+    if (
+      request.method() !== "GET" ||
+      request.postDataBuffer() ||
+      url.origin !== server.origin ||
+      !allowed.has(path)
+    ) {
+      traffic.forbidden++;
+      return route.abort();
+    }
+    traffic.requests++;
+    const handler = traffic.interceptOnce.get(path);
+    if (handler) {
+      traffic.interceptOnce.delete(path);
+      return handler(route);
+    }
+    return route.continue();
+  });
+  await context.routeWebSocket("**/*", (socket) => {
+    traffic.forbidden++;
+    return socket.close();
+  });
+  await context.addInitScript(observeCamera);
+  return { context, traffic };
+}
+
 // Keep failures actionable without copying local paths, URLs or candidate inputs to CI logs.
 export async function run(name, prepare, exercise) {
   let server;
@@ -33,35 +66,7 @@ export async function run(name, prepare, exercise) {
       headless: true,
       args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"],
     });
-    const context = await browser.newContext({ permissions: ["camera"], serviceWorkers: "block" });
-    const allowed = new Set(server.paths);
-    const traffic = { forbidden: 0, requests: 0, errors: 0, interceptOnce: new Map() };
-    await context.route("**/*", async (route) => {
-      const request = route.request();
-      const url = new URL(request.url());
-      const path = url.pathname + url.search;
-      if (
-        request.method() !== "GET" ||
-        request.postDataBuffer() ||
-        url.origin !== server.origin ||
-        !allowed.has(path)
-      ) {
-        traffic.forbidden++;
-        return route.abort();
-      }
-      traffic.requests++;
-      const handler = traffic.interceptOnce.get(path);
-      if (handler) {
-        traffic.interceptOnce.delete(path);
-        return handler(route);
-      }
-      return route.continue();
-    });
-    await context.routeWebSocket("**/*", (socket) => {
-      traffic.forbidden++;
-      return socket.close();
-    });
-    await context.addInitScript(observeCamera);
+    const { context, traffic } = await createCheckedContext(browser, server);
     const page = await context.newPage();
     page.on("pageerror", () => traffic.errors++);
     page.setDefaultTimeout(12000);

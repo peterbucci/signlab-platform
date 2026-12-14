@@ -41,6 +41,9 @@ export async function staticFiles(root, { local = false } = {}) {
       if (extension === ".wasm") size.wasmBytes += length;
 
       const bytes = await readFile(diskPath);
+      if (!local && bytes.includes("__signlabBenchmark")) {
+        throw new Error("demo.dist.benchmark");
+      }
       if (
         forbidden.has(sha256(bytes)) ||
         (!local &&

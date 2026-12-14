@@ -1,3 +1,4 @@
+import type { TimingSink } from "../performance/timing";
 import {
   LANDMARK_WORKER_PROTOCOL_VERSION,
   type LandmarkWorkerInputMessage,
@@ -91,8 +92,9 @@ export function supportsLandmarkWorkerRuntime(): boolean {
 
 export function createLandmarkWorkerClient(
   onEvent: (event: LandmarkClientEvent) => void,
+  timing?: TimingSink,
 ): LandmarkWorkerClient {
-  return new LandmarkWorkerClient(new BrowserLandmarkWorkerPort(), onEvent);
+  return new LandmarkWorkerClient(new BrowserLandmarkWorkerPort(), onEvent, timing);
 }
 
 export class LandmarkWorkerClient {
@@ -118,6 +120,7 @@ export class LandmarkWorkerClient {
   constructor(
     private readonly port: LandmarkWorkerPort,
     private readonly onEvent: (event: LandmarkClientEvent) => void,
+    private readonly timing?: TimingSink,
   ) {
     this.removeMessageListener = port.onMessage((message) => {
       this.handleMessage(message);
@@ -147,7 +150,7 @@ export class LandmarkWorkerClient {
     }
   }
 
-  submitFrame(frame: ImageBitmap, captureTimestampMs: number): number {
+  submitFrame(frame: ImageBitmap, captureTimestampMs: number, seq = this.nextFrameId): number {
     if (!this.initialized || !this.acceptingFrames || this.failed) {
       frame.close();
       throw new Error("The landmark worker is not accepting frames");
@@ -164,21 +167,21 @@ export class LandmarkWorkerClient {
       frame.close();
       throw new Error("Frame capture timestamps must be safe and monotonic");
     }
+    // Use the camera sequence unchanged. Capture and classification drops can leave gaps.
+    if (!Number.isSafeInteger(seq) || seq < this.nextFrameId) {
+      frame.close();
+      throw new Error("Frame identifiers must be safe and strictly increasing");
+    }
     this.originTimestampUs ??= captureTimestampUs;
     const relativeTimestampUs = captureTimestampUs - this.originTimestampUs;
     this.previousCaptureTimestampUs = captureTimestampUs;
 
-    if (!Number.isSafeInteger(this.nextFrameId)) {
-      frame.close();
-      throw new Error("The landmark worker exhausted its frame identifiers");
-    }
-
     const pending: PendingFrame = {
-      frameId: this.nextFrameId,
+      frameId: seq,
       relativeTimestampUs,
       frame,
     };
-    this.nextFrameId += 1;
+    this.nextFrameId = seq + 1;
 
     if (!this.ready || this.inFlightFrameId !== null) {
       this.replacePending(pending);
@@ -249,6 +252,7 @@ export class LandmarkWorkerClient {
       this.previousTaskTimestampMs + 1,
     );
     this.previousTaskTimestampMs = taskTimestampMs;
+    this.timing?.record({ kind: "dispatch", seq: pending.frameId });
     try {
       this.port.post(
         {

@@ -53,6 +53,7 @@ Keep related code together under `apps/demo/src/`. Use these boundaries when ada
 | `inference/` | Feature transforms, detector algorithms, ONNX worker, decision policy and typed client |
 | `modelBundle/` | Manifest validation, file hashes, staging, verified cache and rollback |
 | `network/` | Bounded reads of approved static assets during setup |
+| `performance/` | Opt-in timing events, validation and aggregate browser metrics |
 | `corrections/` | Explicitly opted-in local feedback, isolated from recognition |
 
 Keep each worker with its protocol, client, implementation and tests. For example, a change
@@ -95,7 +96,8 @@ of Git and release outputs.
 
 Prove the real workers run with the API stopped. Test camera lifecycle with a synthetic camera and
 run the pinned synthetic event through inference. Check outbound traffic and the release contents.
-Track detailed instrumentation in [#13](https://github.com/peterbucci/signlab-platform/issues/13).
+Run `npm run --silent benchmark:reference` from `apps/demo` for cold and warm measurements.
+Keep timing opt-in and export only the aggregate fields in `benchmark/report.mjs`.
 Keep the demo build independent of Studio and the backend.
 
 ## Studio, services and contracts

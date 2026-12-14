@@ -1,0 +1,196 @@
+// Adapted from the pinned SignLab browser reference runner. All assets are
+// verified and staged by the same loopback server used for the local demo.
+import { open } from "node:fs/promises";
+import { resolve } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
+import { parseArgs } from "node:util";
+import { chromium } from "playwright";
+
+import { check, createCheckedContext, start, stop, waitMode } from "../browser/checks.mjs";
+import { budgets, candidatePrefix } from "../scripts/assets.mjs";
+import { startLocal } from "../scripts/local.mjs";
+import { distribution } from "../src/performance/measurements.ts";
+import { aggregatePass } from "./report.mjs";
+import { measureSynthetic } from "./synthetic.mjs";
+
+function settings() {
+  const { values } = parseArgs({
+    options: {
+      pairs: { type: "string", default: "3" },
+      seconds: { type: "string", default: "60" },
+      video: { type: "string" },
+      "bundle-root": { type: "string" },
+      "task-root": { type: "string" },
+    },
+  });
+  const pairs = Number(values.pairs);
+  const seconds = Number(values.seconds);
+  check(
+    Number.isSafeInteger(pairs) &&
+      pairs > 0 &&
+      Number.isSafeInteger(seconds) &&
+      seconds > 0 &&
+      seconds * 1000 <= 2 ** 31 - 1,
+    "benchmark.options.invalid",
+  );
+  return {
+    pairs,
+    seconds,
+    video: values.video,
+    bundleRoot: values["bundle-root"],
+    taskRoot: values["task-root"],
+  };
+}
+
+// Fail before launching a browser if the optional source is not a local Y4M
+// recording at the reference resolution and rate. Never log its path or header.
+async function approvedVideo(path) {
+  check(path.toLowerCase().endsWith(".y4m"), "benchmark.video.extension");
+  const file = await open(resolve(path), "r");
+  try {
+    check((await file.stat()).isFile(), "benchmark.video.file");
+    const { buffer, bytesRead } = await file.read(Buffer.alloc(1024), 0, 1024, 0);
+    const header = buffer.toString("ascii", 0, bytesRead).split("\n")[0];
+    const fields = header.split(" ");
+    const rate = fields.find((field) => field.startsWith("F"))?.match(/^F(\d+):(\d+)$/);
+    check(
+      fields[0] === "YUV4MPEG2" &&
+        fields.includes("W640") &&
+        fields.includes("H480") &&
+        rate &&
+        Number(rate[2]) > 0 &&
+        Number(rate[1]) / Number(rate[2]) === 20,
+      "benchmark.video.format",
+    );
+    return resolve(path);
+  } finally {
+    await file.close();
+  }
+}
+
+async function measurePass({ context, traffic }, server, seconds, cold) {
+  const page = await context.newPage();
+  page.on("pageerror", () => traffic.errors++);
+  let downloads = 0;
+  page.on("request", (request) => {
+    if (request.url() === server.origin + candidatePrefix + "model.onnx") downloads++;
+  });
+  try {
+    await page.goto(server.origin);
+    await waitMode(page, "Recognition");
+    // Playwright routing disables HTTP caching. Only the explicitly verified
+    // model cache should avoid downloading the candidate on the warm pass.
+    check(downloads === (cold ? 1 : 0), "benchmark.cache.mismatch");
+    await start(page);
+    await page.waitForFunction(() => window.__signlabBenchmark?.ready === true, undefined, {
+      timeout: 60000,
+    });
+    check(
+      await page.evaluate(() => {
+        const { width, height, frameRate } = window.__camera.tracks.at(-1).getSettings();
+        return width === 640 && height === 480 && frameRate === 20;
+      }),
+      "benchmark.camera.format",
+    );
+    const before = traffic.requests;
+    await context.setOffline(true);
+    await delay(seconds * 1000);
+    await page.evaluate(() => window.__signlabBenchmark.drain());
+    await stop(page);
+    const result = aggregatePass(await page.evaluate(() => window.__signlabBenchmark.finish()));
+    check(traffic.requests === before, "benchmark.offline.failed");
+    return result;
+  } finally {
+    await page.close();
+    await context.setOffline(false);
+  }
+}
+
+// Account for all requests including those triggered during navigation and shutdown.
+let forbiddenRequests = 0;
+async function closeCheckedContext({ context, traffic }) {
+  await context.close();
+  forbiddenRequests += traffic.forbidden;
+  check(traffic.requests > 0 && !traffic.forbidden && !traffic.errors, "benchmark.browser.failed");
+}
+
+async function cameraWorkload(browser, server, options) {
+  const pairs = [];
+  for (let index = 0; index < options.pairs; index++) {
+    const checked = await createCheckedContext(browser, server);
+    try {
+      stage = "cold camera pass";
+      const cold = await measurePass(checked, server, options.seconds, true);
+      stage = "warm camera pass";
+      const warm = await measurePass(checked, server, options.seconds, false);
+      pairs.push({ cold, warm });
+    } finally {
+      await closeCheckedContext(checked);
+    }
+  }
+  const startup = (key) => distribution(pairs.map((pair) => pair[key].timingMs.startup));
+  return { pairs, startupMs: { cold: startup("cold"), warm: startup("warm") } };
+}
+
+async function syntheticWorkload(browser, server) {
+  const checked = await createCheckedContext(browser, server);
+  try {
+    const page = await checked.context.newPage();
+    page.on("pageerror", () => checked.traffic.errors++);
+    await page.goto(server.origin);
+    await waitMode(page, "Recognition");
+    return await measureSynthetic(page, server);
+  } finally {
+    await closeCheckedContext(checked);
+  }
+}
+
+async function run(server, options, video) {
+  const args = ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"];
+  if (video) args.push("--use-file-for-fake-video-capture=" + video);
+  stage = "Chromium launch";
+  const browser = await chromium.launch({ headless: true, args });
+  try {
+    const camera = await cameraWorkload(browser, server, options);
+    if (video) return { approved: camera };
+    stage = "synthetic ONNX worker";
+    const synthetic = await syntheticWorkload(browser, server);
+    return { generated: camera, synthetic, browser: browser.version() };
+  } finally {
+    await browser.close();
+  }
+}
+
+let stage = "arguments";
+let server;
+try {
+  const options = settings();
+  stage = "approved Y4M input";
+  const video = options.video === undefined ? undefined : await approvedVideo(options.video);
+  stage = "local model and tracking assets";
+  server = await startLocal({
+    port: 0,
+    benchmark: true,
+    bundleRoot: options.bundleRoot,
+    taskRoot: options.taskRoot,
+  });
+  check(server.recognition, "benchmark.assets.missing");
+  const { browser, generated, synthetic } = await run(server, options);
+  const approved = video ? await run(server, options, video) : {};
+  const report = {
+    format: "signlab-browser-reference/2",
+    browser: "Chromium " + browser,
+    node: process.version,
+    buildSha256: server.buildSha256,
+    manifestSha256: budgets.candidateBundle.manifestSha256,
+    camera: { width: 640, height: 480, frameRate: 20, secondsPerPass: options.seconds },
+    workloads: { generated, ...approved, synthetic },
+    forbiddenRequests,
+  };
+  process.stdout.write(JSON.stringify(report, null, 2) + "\n");
+} catch {
+  console.error("Benchmark failed during " + stage + ".");
+  process.exitCode = 1;
+} finally {
+  await server?.close();
+}

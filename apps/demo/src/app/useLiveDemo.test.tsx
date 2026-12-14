@@ -3,12 +3,14 @@ import { StrictMode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import { browserFrames } from "../camera/videoFrames";
+import { CANDIDATE_INFERENCE_PROTOCOL_VERSION } from "../inference/candidateInferenceProtocol";
 import type { LiveRecognitionSnapshot } from "../live/liveRecognitionSession";
 import type {
   ModelBundleSession,
   ModelBundleStatus,
   VerifiedModelBundle,
 } from "../modelBundle/modelBundleSession";
+import type { TimingEvent } from "../performance/timing";
 import { useLiveDemo, type LiveDemoOptions, type LiveRuntime } from "./useLiveDemo";
 
 const ready = { phase: "ready", stableResult: null, failureCode: null } as const;
@@ -215,6 +217,151 @@ describe("live camera lifecycle", () => {
     };
     browserFrames.request(video, receive);
     expect(receive).toHaveBeenCalledWith(1125, 44);
+  });
+});
+
+describe("opt-in recognition timing", () => {
+  function instrument() {
+    const config = configured();
+    const events: TimingEvent[] = [];
+    const timing = {
+      draining: false,
+      record: (event: TimingEvent) => {
+        events.push(event);
+      },
+    };
+    return { ...config, ...mount({ ...config.options, timing }), timing, events };
+  }
+
+  it("records only the permission wait on a denied request", async () => {
+    const { start, getUserMedia, events } = instrument();
+    getUserMedia.mockRejectedValueOnce(new DOMException("private device", "NotAllowedError"));
+    await start();
+    expect(events).toEqual([{ kind: "permissionStart" }, { kind: "permissionEnd" }]);
+  });
+
+  it("counts callbacks from zero and finishes a pending capture while draining", async () => {
+    const { start, liveRuntime, submitFrame, timing, events, unmount } = instrument();
+    await start();
+    expect(liveRuntime.createSession.mock.calls[0]![3]).toBe(timing);
+    const bitmap = { close: vi.fn() } as unknown as ImageBitmap;
+    liveRuntime.capture.mockResolvedValueOnce(bitmap);
+    liveRuntime.request.mock.calls[0]![1](12.5, 40);
+    await Promise.resolve();
+    expect(submitFrame).toHaveBeenCalledWith(bitmap, 12.5, 0);
+    const pending = deferred<ImageBitmap>();
+    liveRuntime.capture.mockReturnValueOnce(pending.promise);
+    liveRuntime.request.mock.calls[1]![1](162.5, 43);
+    timing.draining = true;
+    pending.resolve(bitmap);
+    await pending.promise;
+    expect(submitFrame).toHaveBeenLastCalledWith(bitmap, 162.5, 1);
+    expect(liveRuntime.request).toHaveBeenCalledTimes(2);
+    unmount();
+    expect(events).toEqual([
+      { kind: "permissionStart" },
+      { kind: "permissionEnd" },
+      { kind: "ready" },
+      { kind: "callback", seq: 0, mediaMs: 12.5, presented: 40 },
+      { kind: "captured", seq: 0 },
+      { kind: "callback", seq: 1, mediaMs: 162.5, presented: 43 },
+      { kind: "captured", seq: 1 },
+      { kind: "stop" },
+    ]);
+  });
+
+  it("ignores a previously scheduled callback when the measured interval has ended", async () => {
+    const { start, liveRuntime, timing, events } = instrument();
+    await start();
+    timing.draining = true;
+    liveRuntime.request.mock.calls[0]![1](300);
+    expect(liveRuntime.capture).not.toHaveBeenCalled();
+    expect(events.at(-1)).toEqual({ kind: "ready" });
+  });
+
+  it("counts a canceled capture once and discards its late bitmap", async () => {
+    const { start, liveRuntime, events, unmount } = instrument();
+    await start();
+    const pending = deferred<ImageBitmap>();
+    liveRuntime.capture.mockReturnValueOnce(pending.promise);
+    liveRuntime.request.mock.calls[0]![1](300);
+    unmount();
+    const close = vi.fn();
+    pending.resolve({ close } as unknown as ImageBitmap);
+    await pending.promise;
+    expect(close).toHaveBeenCalledOnce();
+    expect(events.slice(3)).toEqual([
+      { kind: "callback", seq: 0, mediaMs: 300, presented: undefined },
+      { kind: "canceled", seq: 0 },
+      { kind: "stop" },
+    ]);
+  });
+
+  it("distinguishes capture errors from cancellation and stops exactly once", async () => {
+    const { start, liveRuntime, events, unmount } = instrument();
+    await start();
+    liveRuntime.capture.mockRejectedValueOnce(new Error("private details"));
+    await act(async () => {
+      liveRuntime.request.mock.calls[0]![1](400, 25);
+      await Promise.resolve();
+    });
+    unmount();
+    expect(events.slice(3)).toEqual([
+      { kind: "callback", seq: 0, mediaMs: 400, presented: 25 },
+      { kind: "captureFailed", seq: 0 },
+      { kind: "failure" },
+      { kind: "stop" },
+    ]);
+  });
+
+  it("separates presentation from results superseded or stopped before their paint estimate", async () => {
+    const { start, liveRuntime, events, result } = instrument();
+    await start();
+    const request = vi.fn<typeof requestAnimationFrame>().mockReturnValue(1);
+    const cancel = vi.fn<typeof cancelAnimationFrame>();
+    vi.stubGlobal("requestAnimationFrame", request);
+    vi.stubGlobal("cancelAnimationFrame", cancel);
+    const publish = liveRuntime.createSession.mock.calls[0]![2];
+    const prediction: LiveRecognitionSnapshot = {
+      phase: "result",
+      failureCode: null,
+      stableResult: {
+        type: "result",
+        requestId: 0,
+        protocolVersion: CANDIDATE_INFERENCE_PROTOCOL_VERSION,
+        bundle: { id: "private", version: "1" },
+        backend: "wasm",
+        decision: { kind: "abstain" },
+        reason: "below_threshold",
+        rankedScores: [],
+        timings: { preprocessingMs: 1, inferenceMs: 2, decisionMs: 3, totalMs: 6 },
+      },
+    };
+    act(() => publish(prediction));
+    act(() => publish({ ...prediction, phase: "watching" }));
+    expect(request).toHaveBeenCalledOnce();
+    request.mock.calls[0]![0](15);
+    expect(events.slice(3)).toEqual([{ kind: "commit", requestId: 0 }]);
+    request.mock.calls[1]![0](31);
+    expect(events.at(-1)).toEqual({ kind: "present", requestId: 0 });
+    act(() =>
+      publish({ ...prediction, stableResult: { ...prediction.stableResult!, requestId: 1 } }),
+    );
+    request.mockReturnValue(42);
+    request.mock.calls[2]![0](45);
+    request.mockReturnValue(43);
+    act(() =>
+      publish({ ...prediction, stableResult: { ...prediction.stableResult!, requestId: 2 } }),
+    );
+    act(result.current.stop);
+    expect(cancel.mock.calls).toEqual([[42], [43]]);
+    expect(events.slice(5)).toEqual([
+      { kind: "commit", requestId: 1 },
+      { kind: "unpresented", requestId: 1 },
+      { kind: "commit", requestId: 2 },
+      { kind: "unpresented", requestId: 2 },
+      { kind: "stop" },
+    ]);
   });
 });
 
