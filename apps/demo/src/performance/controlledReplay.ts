@@ -34,7 +34,8 @@ const inference = {
 const stallPhases = { onset: 50, motion: 200, settling: 550 };
 const durations = [50, 100, 150, 250] as const;
 type Scenario =
-  | { kind: "normal" | "occluded" | "dropped" | "slow-classification" }
+  | { kind: "normal" | "occluded" | "dropped" }
+  | { kind: "slow-classification"; ms?: 380 | 520 }
   | { kind: "jitter"; seed: number }
   | { kind: "gap"; ms: 100 | 101 }
   | { kind: "stall"; phase: keyof typeof stallPhases; ms: (typeof durations)[number] };
@@ -90,8 +91,10 @@ async function simulate(scenario: Scenario, second: number, sourceTimesUs: numbe
   let endUs = -1;
   let emit: (event: LandmarkWorkerOutputMessage) => void = () => undefined;
   let failure = false;
+  let retry = false;
   const live = new LiveRecognitionSession({
     bundle,
+    nowMs: () => now,
     taskBuffers: { handModelBuffer: new ArrayBuffer(0), poseModelBuffer: new ArrayBuffer(0) },
     timing: {
       draining: false,
@@ -106,7 +109,8 @@ async function simulate(scenario: Scenario, second: number, sourceTimesUs: numbe
         if (event.kind === "finalized") endUs = sourceTimesUs[event.endSeq]!;
       },
     },
-    onState({ phase, stableResult }) {
+    onState({ phase, stableResult, failureCode }) {
+      if (failureCode === "live.recognition.slow") retry = true;
       if (phase === "failed") failure = true;
       if (phase !== "result" || !stableResult) return;
       const { requestId: id, decision } = stableResult;
@@ -181,7 +185,8 @@ async function simulate(scenario: Scenario, second: number, sourceTimesUs: numbe
         const x = frames[0]!.hands[0].imageLandmarks![0]!.x;
         const scored = scoreCandidate(x < 0.5 ? [1, 0, 0, 0, 0, 0] : [0, 0, 0, 0, 1, 0], policy)!;
         boundaries.set(id, { startUs: endUs - frames.at(-1)!.relativeTimestampUs, endUs });
-        const delay = scenario.kind === "slow-classification" && id === 0 ? 380 : 2;
+        const delay =
+          scenario.kind === "slow-classification" && id === 0 ? (scenario.ms ?? 380) : 2;
         later(delay, () =>
           onEvent({
             type: "result",
@@ -214,7 +219,7 @@ async function simulate(scenario: Scenario, second: number, sourceTimesUs: numbe
     }
     if (failure || Object.values(counts).reduce((sum, n) => sum + n, 0) !== sourceTimesUs.length)
       throw new Error("replay.frame_accounting");
-    return { counts, trial: { sourceTimesUs, decisions } };
+    return { counts, retry, trial: { sourceTimesUs, decisions } };
   } finally {
     await live.close();
   }
@@ -238,6 +243,7 @@ export async function controlledReplay(scenario: Scenario) {
   return {
     scenario,
     counts: result.counts,
+    retry: result.retry,
     reference: scoreReplay(session, baseline.trial),
     score: scoreReplay(session, result.trial, baseline.trial),
   };

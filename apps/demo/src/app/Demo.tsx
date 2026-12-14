@@ -121,9 +121,11 @@ export function Demo() {
             bundleStatus.source === "fallback" ||
             bundleStatus.cacheWarning) && (
             <div className="warning" role="status">
-              {snapshot?.phase === "failed"
-                ? "Recognition stopped. Check the tracking files and retry setup."
-                : bundleStatus.failureReason}
+              {snapshot?.failureCode === "live.recognition.inference.stalled"
+                ? "Recognition took too long. Retry setup and start the camera again."
+                : snapshot?.phase === "failed"
+                  ? "Recognition stopped. Check the tracking files and retry setup."
+                  : bundleStatus.failureReason}
               {bundleStatus.source === "fallback" && " Using a previously verified model."}
               {bundleStatus.cacheWarning}
               {demo.retryAvailable && <button onClick={demo.retrySetup}>Retry setup</button>}

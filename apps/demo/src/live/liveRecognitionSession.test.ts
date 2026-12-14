@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import config from "../../resources/candidate-event-detector-v1.json";
+import overload from "../../resources/live-overload-v1.json";
 import type { CandidateInferenceClientEvent } from "../inference/CandidateInferenceWorkerClient";
 import {
   CANDIDATE_INFERENCE_PROTOCOL_VERSION,
@@ -169,13 +170,31 @@ function emitActiveEvent(emit: (event: LandmarkClientEvent) => void, invalidInsi
     emit(frame(5, 225_000, null, false));
     emit(frame(6, 250_000, 0.25));
     [275_000, 300_000, 325_000].forEach((timestampUs, offset) =>
-      emit(frame(offset + 7, timestampUs, null, false)),
+      emit(frame(offset + 7, timestampUs, null)),
     );
   } else {
     [225_000, 250_000, 275_000].forEach((timestampUs, offset) =>
-      emit(frame(offset + 5, timestampUs, null, false)),
+      emit(frame(offset + 5, timestampUs, null)),
     );
   }
+}
+
+function emitNextSign(
+  emit: (event: LandmarkClientEvent) => void,
+  firstId: number,
+  startUs: number,
+) {
+  emitActiveEvent((sample) => {
+    if (sample.type === "frame") {
+      const relativeTimestampUs = startUs + sample.relativeTimestampUs;
+      emit({
+        ...sample,
+        frameId: firstId + sample.frameId,
+        relativeTimestampUs,
+        taskTimestampMs: Math.floor(relativeTimestampUs / 1_000),
+      });
+    }
+  });
 }
 
 describe("LiveRecognitionSession", () => {
@@ -212,8 +231,6 @@ describe("LiveRecognitionSession", () => {
       { kind: "replaced", seq: 6 },
       { kind: "finalized", seq: 21, endSeq: 15 },
       { kind: "request", requestId: 0 },
-      { kind: "classificationDrop", seq: 22 },
-      { kind: "classificationDrop", seq: 23 },
       { kind: "reply", requestId: 0 },
       { kind: "late" },
       { kind: "late" },
@@ -221,7 +238,8 @@ describe("LiveRecognitionSession", () => {
     expect(trace.filter(({ kind }) => kind === "landmark")).toEqual(
       [7, 9, 11, 13, 15, 17, 19, 21, 22].map((seq) => ({ kind: "landmark", seq, processingMs: 1 })),
     );
-    expect(trace.filter(({ kind }) => kind === "detector")).toHaveLength(8);
+    expect(trace.filter(({ kind }) => kind === "detector")).toHaveLength(9);
+    expect(runtime.landmark.submitFrame).toHaveBeenLastCalledWith(expect.anything(), 350, 23);
   });
 
   it("counts missing hands, excessive motion and invalid readings as processed but unusable", async () => {
@@ -299,18 +317,19 @@ describe("LiveRecognitionSession", () => {
     expect(JSON.stringify(runtime.snapshots)).not.toContain("bodyAnchors");
   });
 
-  it("counts frames dropped both in the landmark queue and while classifying", async () => {
+  it("passes incoming frames to tracking while classifying and counts only actual queue loss", async () => {
     const runtime = harness();
     await runtime.session.initialize();
     emitActiveEvent(runtime.emitLandmark);
     const close = vi.fn();
     const image = { close } as unknown as ImageBitmap;
-    expect(runtime.session.submitFrame(image, 430)).toBeNull();
-    expect(close).toHaveBeenCalledOnce();
-    runtime.emitLandmark(frame(18, 450_000, null));
+    expect(runtime.session.submitFrame(image, 325)).toBe(0);
+    expect(close).not.toHaveBeenCalled();
+    runtime.emitLandmark(frame(18, 325_000, null));
+    expect(runtime.snapshots.at(-1)?.diagnostics?.processedFrames).toBe(9);
     runtime.emitLandmark({ type: "frame-dropped", frameId: 19, droppedFrames: 2 });
     runtime.emitInference(result(runtime.classifyCalls[0]!.requestId));
-    expect(runtime.snapshots.at(-1)?.diagnostics?.droppedFrames).toBe(4);
+    expect(runtime.snapshots.at(-1)?.diagnostics?.droppedFrames).toBe(2);
   });
 
   it("discards an event containing an invalid frame without classifying", async () => {
@@ -319,9 +338,9 @@ describe("LiveRecognitionSession", () => {
     emitActiveEvent(runtime.emitLandmark, true);
     expect(runtime.classifyCalls).toHaveLength(0);
     expect(runtime.snapshots.at(-1)).toMatchObject({
-      phase: "result",
+      phase: "watching",
       stableResult: null,
-      failureCode: "live.recognition.candidate.invalid",
+      failureCode: "live.recognition.slow",
     });
   });
 
@@ -332,6 +351,99 @@ describe("LiveRecognitionSession", () => {
       runtime.emitLandmark(frame(index, index * 1_000_000, null));
     }
     expect(Reflect.get(runtime.session, "bufferedFrames")).toHaveLength(5);
+    for (let i = 1; i <= 600; i++) runtime.emitLandmark(frame(i + 10, 10_000_000 + i, null));
+    expect(Reflect.get(runtime.session, "bufferedFrames")).toHaveLength(
+      overload.maximum_buffered_frames,
+    );
+  });
+
+  it("distinguishes a tracking failure from the hand leaving the frame", async () => {
+    const runtime = harness();
+    await runtime.session.initialize();
+    for (let i = 0; i <= 4; i++) runtime.emitLandmark(frame(i, i * 50_000, i * 0.05));
+    runtime.emitLandmark(frame(5, 225_000, null, false));
+    runtime.emitLandmark(frame(6, 250_000, null, false));
+    runtime.emitLandmark(frame(7, 275_000, null));
+    expect(runtime.classifyCalls).toHaveLength(0);
+    expect(runtime.snapshots.at(-1)?.failureCode).toBe("live.recognition.slow");
+  });
+
+  it("refuses to classify an interrupted sign, then recovers on a complete sign", async () => {
+    const runtime = harness();
+    await runtime.session.initialize();
+    for (let i = 0; i < 5; i++) runtime.emitLandmark(frame(i, i * 50_000, i * 0.05));
+    runtime.emitLandmark(frame(5, 301_000, 0.38));
+    expect(runtime.classifyCalls).toHaveLength(0);
+    expect(runtime.snapshots.at(-1)?.failureCode).toBe("live.recognition.slow");
+    for (let i = 1; i <= 20; i++) runtime.emitLandmark(frame(i + 5, 301_000 + 50_000 * i, null));
+    expect(runtime.snapshots.at(-1)?.failureCode).toBeNull();
+    emitNextSign(runtime.emitLandmark, 26, 1_351_000);
+    expect(runtime.classifyCalls).toHaveLength(1);
+    runtime.emitInference(result(0));
+    expect(runtime.snapshots.at(-1)?.stableResult?.requestId).toBe(0);
+  });
+
+  it.each(["media", "wall"])(
+    "withholds expired replies by %s time and never invents a presentation",
+    async (clock) => {
+      const trace: TimingEvent[] = [];
+      const runtime = harness({ record: (event) => trace.push(event), draining: false });
+      await runtime.session.initialize();
+      const now = vi.spyOn(performance, "now").mockReturnValue(1_000);
+      emitActiveEvent(runtime.emitLandmark);
+      if (clock === "wall") now.mockReturnValue(1_451);
+      else
+        for (let i = 1; i <= 10; i++)
+          runtime.emitLandmark(frame(7 + i, 275_000 + i * 50_000, null));
+      runtime.emitInference(result(0));
+      expect(runtime.snapshots.at(-1)).toMatchObject({
+        phase: "watching",
+        stableResult: null,
+        failureCode: "live.recognition.slow",
+      });
+      expect(trace.slice(-2)).toEqual([
+        { kind: "reply", requestId: 0 },
+        { kind: "unpresented", requestId: 0 },
+      ]);
+    },
+  );
+
+  it("does not queue more decisions if a second sign finishes while inference is stalled", async () => {
+    const runtime = harness();
+    await runtime.session.initialize();
+    emitActiveEvent(runtime.emitLandmark);
+    for (let i = 1; i <= 5; i++) runtime.emitLandmark(frame(7 + i, 275_000 + i * 50_000, null));
+    emitNextSign(runtime.emitLandmark, 13, 575_000);
+    expect(runtime.classifyCalls).toHaveLength(1);
+    runtime.emitInference(result(0));
+    expect(runtime.snapshots.at(-1)?.failureCode).toBe("live.recognition.slow");
+    expect(runtime.snapshots.at(-1)?.stableResult).toBeNull();
+    for (let i = 1; i <= 5; i++) runtime.emitLandmark(frame(20 + i, 850_000 + i * 50_000, null));
+    emitNextSign(runtime.emitLandmark, 26, 1_150_000);
+    expect(runtime.classifyCalls).toHaveLength(2);
+    runtime.emitInference(result(1));
+    expect(runtime.snapshots.at(-1)?.stableResult?.requestId).toBe(1);
+    expect(runtime.snapshots.at(-1)?.failureCode).toBeNull();
+  });
+
+  it("closes both workers after an unresponsive classifier and ignores a stale reply", async () => {
+    const runtime = harness();
+    await runtime.session.initialize();
+    vi.useFakeTimers();
+    try {
+      emitActiveEvent(runtime.emitLandmark);
+      vi.advanceTimersByTime(overload.stalled_request_ms);
+      runtime.emitInference(result(0));
+      expect(runtime.snapshots.at(-1)).toMatchObject({
+        phase: "failed",
+        stableResult: null,
+        failureCode: "live.recognition.inference.stalled",
+      });
+      expect(runtime.landmark.close).toHaveBeenCalledOnce();
+      expect(runtime.inference.close).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("keeps the last result stable while watching the next frames", async () => {

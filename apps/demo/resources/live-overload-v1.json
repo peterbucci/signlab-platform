@@ -1,0 +1,6 @@
+{
+  "maximum_request_age_ms": 450,
+  "stalled_request_ms": 2000,
+  "maximum_buffered_frames": 528,
+  "recovery_interval_us": 1000000
+}

@@ -240,19 +240,21 @@ export function measurements(
         ms.inference.push(duration(gesture.request, at));
         gesture.reply = at;
       } else if (event.kind === "commit") {
-        check(gesture?.reply !== undefined && gesture.commit === undefined);
+        check(
+          gesture?.reply !== undefined &&
+            gesture.commit === undefined &&
+            gesture.presented === undefined,
+        );
         ms.replyToCommit.push(duration(gesture.reply, at));
         gesture.commit = at;
       } else {
-        check(
-          (event.kind === "present" || event.kind === "unpresented") &&
-            gesture?.commit !== undefined &&
-            gesture.presented === undefined,
-        );
+        check(gesture?.reply !== undefined && gesture.presented === undefined);
         if (event.kind === "unpresented") {
+          // An expired reply is intentionally withheld before React can commit it.
           gesture.presented = null;
           continue;
         }
+        check(event.kind === "present" && gesture.commit !== undefined);
         ms.commitToPresentation.push(duration(gesture.commit, at));
         ms.finalizationToPresentation.push(duration(gesture.finalized, at));
         ms.detectedEndToPresentation.push(duration(gesture.detectedEnd, at));

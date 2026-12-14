@@ -404,6 +404,19 @@ dd {
   margin-top: 4px;
   font-variant-numeric: tabular-nums;
 }
+.speech {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 18px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.speech input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--purple);
+}
 .choices {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));

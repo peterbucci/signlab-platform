@@ -40,6 +40,30 @@ original files and restart without changing the pinned hashes. Look for **Recogn
 trying a gesture. The browser can cache verified bundles for reuse. Clear site data on a shared
 device after testing.
 
+## Recognition under load
+
+Tracking continues while a sign is being classified. The landmark worker accepts one active frame
+and one replaceable pending frame. The classifier accepts one decision at a time. If a second event
+finishes before a response arrives, the demo asks you to repeat the sign and suppresses the
+superseded response. A gap over 100 ms interrupts active tracking. Normal hand withdrawal can still
+end a sign.
+
+The [fallback policy](resources/live-overload-v1.json) leaves the camera rate, resolution, model and
+detector settings unchanged. It limits landmark history to the detector window and 528 frames. A
+reply older than 450 ms from submission on either the processing or media clock is withheld. This
+safety limit is separate from the stricter p95 presentation targets. After one second of steady
+input or a fresh classification the warning clears. If a classifier stalls for two seconds, the
+camera stops. Choose **Retry setup** and start the camera again.
+
+During recognition, **Speak recognized signs on this device** uses a local English voice when
+available. Speech starts off, skips uncertain signs and stops when the session ends.
+
+The synthetic replay tests for [#16](https://github.com/peterbucci/signlab-platform/issues/16)
+retain both signs with identical boundaries during a 380 ms classification. At 520 ms the first
+decision expires, a retry appears and the second sign remains intact. Simulated 150 and 250 ms
+stalls during onset, motion or settling each cost one sign and prompt a retry. These results
+describe the scripted workload only. Real signing still needs annotated evaluation.
+
 ## Verify from `apps/demo`
 
 Run the public checks in order. The browser tests use Playwright Chromium and a generated camera.
