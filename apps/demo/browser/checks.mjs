@@ -1,5 +1,5 @@
 // Playwright-only instrumentation. Never imported by the production app.
-import { chromium } from "playwright";
+import { chromium, firefox, webkit } from "playwright";
 
 function observeCamera(canvasOnly) {
   const media = navigator.mediaDevices;
@@ -11,12 +11,21 @@ function observeCamera(canvasOnly) {
     canvas.width = 640;
     canvas.height = 480;
     const ctx = canvas.getContext("2d");
+    // A second 20 Hz sampler may skip draws even when the application keeps up.
+    // The paced control requests a single capture per draw on the original timer.
+    const paced = canvasOnly === "paced-canvas";
     const stream = canvas.captureStream(20);
+    const track = stream.getVideoTracks()[0];
+    if (paced && typeof track.requestFrame !== "function") {
+      track.stop();
+      throw new Error("demo.camera.pacing");
+    }
     let n = 0;
     const interval = setInterval(() => {
       if (!stream.active) return clearInterval(interval);
       ctx.fillStyle = n++ % 2 ? "#253545" : "#354555";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
+      if (paced) track.requestFrame();
     }, 50);
     return stream;
   }
@@ -76,18 +85,25 @@ export async function createCheckedContext(browser, server, canvasOnly = false) 
 }
 
 // Keep failures actionable without copying local paths, URLs or candidate inputs to CI logs.
-export async function run(name, prepare, exercise) {
+export async function run(name, prepare, exercise, canvasEngine) {
   let server;
   let browser;
   let stage = "setup";
   try {
+    const canvasOnly = canvasEngine !== undefined;
+    const engine = [chromium, firefox, webkit].find(
+      (e) => e.name() === (canvasEngine ?? "chromium"),
+    );
+    check(engine, "demo.browser.unsupported");
     server = await prepare();
-    stage = "chromium.launch";
-    browser = await chromium.launch({
+    stage = engine.name() + ".launch";
+    browser = await engine.launch({
       headless: true,
-      args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"],
+      args: canvasOnly
+        ? []
+        : ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"],
     });
-    const { context, traffic } = await createCheckedContext(browser, server);
+    const { context, traffic } = await createCheckedContext(browser, server, canvasOnly);
     const page = await context.newPage();
     page.on("pageerror", () => traffic.errors++);
     page.setDefaultTimeout(12000);
@@ -102,7 +118,8 @@ export async function run(name, prepare, exercise) {
     check(traffic.interceptOnce.size === 0, "demo.network.missing");
     check(traffic.requests > 0 && traffic.forbidden === 0, "demo.network.forbidden");
     check(traffic.errors === 0, "demo.browser.uncaught");
-    console.log("PASS " + name + " — Chromium " + browser.version() + ", 0 prohibited requests.");
+    const label = canvasOnly ? name + " (canvas)" : name;
+    console.log(`PASS ${label} - ${engine.name()} ${browser.version()}, 0 prohibited requests.`);
   } catch (error) {
     const reason = /^demo\.[a-zA-Z._]+$/.test(error.message) ? error.message : error.name;
     console.error("FAIL " + name + " at " + stage + " (" + reason + ")");

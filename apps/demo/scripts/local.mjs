@@ -173,7 +173,7 @@ async function main() {
   });
   if (interrupted) return app.close();
   const mode = app.recognition ? "Verified local model" : "Preview only (local assets missing)";
-  console.log(`${mode} â€” ${app.origin}/\nPress Ctrl+C to stop.`);
+  console.log(`${mode} — ${app.origin}/\nPress Ctrl+C to stop.`);
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

@@ -4,10 +4,11 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { check, createCheckedContext, start, stop, waitMode } from "../browser/checks.mjs";
+import { budgets } from "../scripts/assets.mjs";
 import { startLocal } from "../scripts/local.mjs";
 import { aggregatePass } from "./report.mjs";
 
-// Read a verified, fixed-rate source once. The generated camera satisfies permission
+// Read a verified fixed-rate source once per pass. The generated camera satisfies permission
 // checks. Only local video frames reach the detector. Never run a physical camera.
 function installPlayback() {
   const video = document.querySelector("video");
@@ -16,7 +17,8 @@ function installPlayback() {
   input.hidden = true;
   document.body.append(input);
   const capture = window.createImageBitmap.bind(window);
-  let callback,
+  let file,
+    callback,
     current,
     handle = 0;
   video.requestVideoFrameCallback = (next) => {
@@ -29,7 +31,7 @@ function installPlayback() {
   window.createImageBitmap = (frame, ...args) =>
     frame === video ? capture(current) : capture(frame, ...args);
   window.playSession = async (session) => {
-    const file = input.files[0];
+    file ??= input.files[0];
     input.remove();
     const header = new Uint8Array(await file.slice(0, 1024).arrayBuffer()).indexOf(10) + 1;
     const step = 460806;
@@ -70,7 +72,7 @@ function installPlayback() {
 async function run() {
   const manifest = await realpath(resolve(process.argv[2] ?? ""));
   const index = Number(process.argv[3] ?? 0);
-  check(Number.isSafeInteger(index) && index >= 0 && process.argv.length <= 6, "replay.arguments");
+  check(Number.isSafeInteger(index) && index >= 0 && process.argv.length <= 8, "replay.arguments");
   const audit = fileURLToPath(new URL("../../../tools/check_sessions.py", import.meta.url));
   // A failed Python process can also exit with 1. Require the checker's
   // explicit coverage result and ensure the audited manifest did not change.
@@ -97,53 +99,68 @@ async function run() {
   };
   const flags = process.argv.slice(4);
   check(
-    flags.every((flag) => ["--hand-only", "--gpu"].includes(flag)),
+    flags.every((flag) => ["--hand-only", "--gpu", "--paired", "--visible"].includes(flag)),
     "replay.arguments",
   );
   const handOnly = flags.includes("--hand-only");
   const gpu = flags.includes("--gpu");
+  const visible = flags.includes("--visible");
+  const paired = flags.includes("--paired");
   let browser, server;
   try {
     server = await startLocal({ port: 0, benchmark: true, profile: true, handOnly });
     check(server.recognition, "replay.assets");
-    browser = await chromium.launch({ channel: "chromium" });
+    browser = await chromium.launch({ channel: "chromium", headless: !visible });
     const { context, traffic } = await createCheckedContext(browser, server, true);
     const page = await context.newPage();
     page.on("pageerror", () => traffic.errors++);
-    if (gpu)
-      await page.addInitScript(() => {
-        window.__signlabBenchmarkGpu = "requested";
-      });
     await page.goto(server.origin);
     await waitMode(page, "Recognition");
     await page.evaluate(installPlayback);
     await page.locator('input[type="file"]').setInputFiles(join(dirname(manifest), video));
-    await page.evaluate((input) => window.__signlabBenchmark.annotate(input), session);
-    await start(page);
-    await page.waitForFunction(() => window.__signlabBenchmark.ready);
-    if (gpu)
-      check(await page.evaluate(() => window.__signlabBenchmarkGpu === "webgl2"), "replay.gpu");
-    const requests = traffic.requests;
-    await context.setOffline(true);
-    await page.evaluate((input) => window.playSession(input), session);
-    await page.evaluate(() => window.__signlabBenchmark.drain());
-    const score = await page.evaluate(() => window.__signlabBenchmark.score());
-    await stop(page);
-    const pass = aggregatePass(await page.evaluate(() => window.__signlabBenchmark.finish()));
+    async function play(iteration) {
+      if (iteration) await page.evaluate(() => window.__signlabBenchmark.repeat());
+      await page.evaluate((input) => window.__signlabBenchmark.annotate(input), session);
+      // Starting a second camera session creates new workers. Require a fresh acknowledgment.
+      if (gpu)
+        await page.evaluate(() => {
+          window.__signlabBenchmarkGpu = "requested";
+        });
+      await start(page, iteration);
+      await page.waitForFunction(() => window.__signlabBenchmark.ready);
+      if (gpu)
+        check(await page.evaluate(() => window.__signlabBenchmarkGpu === "webgl2"), "replay.gpu");
+      const requests = traffic.requests;
+      await context.setOffline(true);
+      await page.evaluate((input) => window.playSession(input), session);
+      await page.evaluate(() => window.__signlabBenchmark.drain());
+      const score = await page.evaluate(() => window.__signlabBenchmark.score());
+      await stop(page);
+      const pass = aggregatePass(await page.evaluate(() => window.__signlabBenchmark.finish()));
+      await context.setOffline(false);
+      check(
+        !traffic.errors && !traffic.forbidden && traffic.requests === requests,
+        "replay.isolation",
+      );
+      return { score, pass };
+    }
+    const first = await play(0);
+    const { score, pass } = paired ? await play(1) : first;
     await context.close();
-    check(
-      !traffic.errors && !traffic.forbidden && traffic.requests === requests,
-      "replay.isolation",
-    );
+    check(!traffic.errors && !traffic.forbidden, "replay.teardown");
     process.stdout.write(
       JSON.stringify({
         format: "signlab-annotated/1",
         delegate: gpu ? "unverified" : "CPU",
         tracking: handOnly ? "hands" : "hands-and-pose",
         buildSha256: server.buildSha256,
-        browser: browser.version(),
+        browser: "Chromium " + browser.version(),
+        visible,
+        requestedDelegate: gpu ? "GPU" : "CPU",
+        manifestSha256: budgets.candidateBundle.manifestSha256,
         score,
         pass,
+        ...(paired && { reference: first.score, referencePass: first.pass }),
       }) + "\n",
     );
   } finally {

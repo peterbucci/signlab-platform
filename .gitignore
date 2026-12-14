@@ -15,6 +15,7 @@ build/
 *.local
 # Research storage and private material
 *.sessions.private.json
+*.review.private.json
 data/
 private/
 datasets/

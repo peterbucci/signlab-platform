@@ -1,0 +1,296 @@
+{
+  "format": "signlab-device-scorecard/1",
+  "status": "hold",
+  "blockers": [
+    "missing-approved-pairs",
+    "missing-approved-fixture",
+    "missing-reference-version",
+    "missing-annotated-comparison"
+  ],
+  "reportSha256": "sha256:7da2fd620fd1194a848ed8018bbb047533ba4572d38bd840d0bb37a9c4b545a2",
+  "device": {
+    "tier": "reference",
+    "logicalCores": 32,
+    "memoryGiB": 32,
+    "powerMode": "balanced",
+    "os": "Windows"
+  },
+  "browser": "Chromium 151.0.7922.34",
+  "generatedSource": "paced-canvas",
+  "buildSha256": "sha256:3fd2752a4c7983090ef5db70a9e9aca9b332a50aa582a8745ef61f12df240998",
+  "manifestSha256": "sha256:a2277b8cd4f7f738080594977e59b9942dc31d456e0d00b365287325c14c2954",
+  "tracking": "hands-and-pose",
+  "requestedDelegate": "CPU",
+  "delegate": "CPU",
+  "fallback": "retry",
+  "fixtureVersion": null,
+  "referenceVersion": null,
+  "largeGaps": 2,
+  "passes": [
+    {
+      "workload": "generated",
+      "pair": 1,
+      "mode": "cold",
+      "frames": {
+        "processed": 1198,
+        "captureFailed": 0,
+        "replaced": 2,
+        "rejected": 0,
+        "classificationDrop": 0,
+        "workerFailed": 0,
+        "canceled": 0,
+        "source": 1200,
+        "callbacks": 1200,
+        "missingCallbacks": 0,
+        "unusable": 1198,
+        "invalid": 0,
+        "largeGaps": 1,
+        "processedFps": 19.961809293074,
+        "lossPercent": 0.16666666666666666
+      },
+      "gestures": {
+        "finalized": 0,
+        "requested": 0,
+        "replied": 0,
+        "presented": 0,
+        "late": 0
+      },
+      "steadyMs": 60014.59999999404,
+      "startupMs": 800.9000000059605,
+      "gapMs": {
+        "count": 1197,
+        "median": 47.272,
+        "p95": 62.695,
+        "max": 139.719
+      },
+      "finalizationToPresentationMs": {
+        "count": 0,
+        "median": null,
+        "p95": null,
+        "max": null
+      },
+      "blockers": []
+    },
+    {
+      "workload": "generated",
+      "pair": 1,
+      "mode": "warm",
+      "frames": {
+        "processed": 1200,
+        "captureFailed": 0,
+        "replaced": 1,
+        "rejected": 0,
+        "classificationDrop": 0,
+        "workerFailed": 0,
+        "canceled": 0,
+        "source": 1201,
+        "callbacks": 1201,
+        "missingCallbacks": 0,
+        "unusable": 1200,
+        "invalid": 0,
+        "largeGaps": 0,
+        "processedFps": 19.99323562194394,
+        "lossPercent": 0.08326394671107411
+      },
+      "gestures": {
+        "finalized": 0,
+        "requested": 0,
+        "replied": 0,
+        "presented": 0,
+        "late": 0
+      },
+      "steadyMs": 60020.30000001192,
+      "startupMs": 474.5,
+      "gapMs": {
+        "count": 1199,
+        "median": 47.381,
+        "p95": 62.653,
+        "max": 99.971
+      },
+      "finalizationToPresentationMs": {
+        "count": 0,
+        "median": null,
+        "p95": null,
+        "max": null
+      },
+      "blockers": []
+    },
+    {
+      "workload": "generated",
+      "pair": 2,
+      "mode": "cold",
+      "frames": {
+        "processed": 1200,
+        "captureFailed": 0,
+        "replaced": 1,
+        "rejected": 0,
+        "classificationDrop": 0,
+        "workerFailed": 0,
+        "canceled": 0,
+        "source": 1201,
+        "callbacks": 1201,
+        "missingCallbacks": 0,
+        "unusable": 1200,
+        "invalid": 0,
+        "largeGaps": 0,
+        "processedFps": 19.993935173001496,
+        "lossPercent": 0.08326394671107411
+      },
+      "gestures": {
+        "finalized": 0,
+        "requested": 0,
+        "replied": 0,
+        "presented": 0,
+        "late": 0
+      },
+      "steadyMs": 60018.19999998808,
+      "startupMs": 505.40000000596046,
+      "gapMs": {
+        "count": 1199,
+        "median": 47.27,
+        "p95": 62.755,
+        "max": 99.809
+      },
+      "finalizationToPresentationMs": {
+        "count": 0,
+        "median": null,
+        "p95": null,
+        "max": null
+      },
+      "blockers": []
+    },
+    {
+      "workload": "generated",
+      "pair": 2,
+      "mode": "warm",
+      "frames": {
+        "processed": 1199,
+        "captureFailed": 0,
+        "replaced": 1,
+        "rejected": 0,
+        "classificationDrop": 0,
+        "workerFailed": 0,
+        "canceled": 0,
+        "source": 1200,
+        "callbacks": 1200,
+        "missingCallbacks": 0,
+        "unusable": 1199,
+        "invalid": 0,
+        "largeGaps": 0,
+        "processedFps": 19.97747327449821,
+        "lossPercent": 0.08333333333333333
+      },
+      "gestures": {
+        "finalized": 0,
+        "requested": 0,
+        "replied": 0,
+        "presented": 0,
+        "late": 0
+      },
+      "steadyMs": 60017.60000002384,
+      "startupMs": 478.5,
+      "gapMs": {
+        "count": 1198,
+        "median": 47.471500000000006,
+        "p95": 62.667,
+        "max": 92.404
+      },
+      "finalizationToPresentationMs": {
+        "count": 0,
+        "median": null,
+        "p95": null,
+        "max": null
+      },
+      "blockers": []
+    },
+    {
+      "workload": "generated",
+      "pair": 3,
+      "mode": "cold",
+      "frames": {
+        "processed": 1198,
+        "captureFailed": 0,
+        "replaced": 2,
+        "rejected": 0,
+        "classificationDrop": 0,
+        "workerFailed": 0,
+        "canceled": 0,
+        "source": 1200,
+        "callbacks": 1200,
+        "missingCallbacks": 0,
+        "unusable": 1198,
+        "invalid": 0,
+        "largeGaps": 1,
+        "processedFps": 19.96313984529598,
+        "lossPercent": 0.16666666666666666
+      },
+      "gestures": {
+        "finalized": 0,
+        "requested": 0,
+        "replied": 0,
+        "presented": 0,
+        "late": 0
+      },
+      "steadyMs": 60010.59999999404,
+      "startupMs": 558,
+      "gapMs": {
+        "count": 1197,
+        "median": 47.278,
+        "p95": 62.64,
+        "max": 152.279
+      },
+      "finalizationToPresentationMs": {
+        "count": 0,
+        "median": null,
+        "p95": null,
+        "max": null
+      },
+      "blockers": []
+    },
+    {
+      "workload": "generated",
+      "pair": 3,
+      "mode": "warm",
+      "frames": {
+        "processed": 1199,
+        "captureFailed": 0,
+        "replaced": 1,
+        "rejected": 0,
+        "classificationDrop": 0,
+        "workerFailed": 0,
+        "canceled": 0,
+        "source": 1200,
+        "callbacks": 1200,
+        "missingCallbacks": 0,
+        "unusable": 1199,
+        "invalid": 0,
+        "largeGaps": 0,
+        "processedFps": 19.981768094836543,
+        "lossPercent": 0.08333333333333333
+      },
+      "gestures": {
+        "finalized": 0,
+        "requested": 0,
+        "replied": 0,
+        "presented": 0,
+        "late": 0
+      },
+      "steadyMs": 60004.69999998808,
+      "startupMs": 483.59999999403954,
+      "gapMs": {
+        "count": 1198,
+        "median": 47.335499999999996,
+        "p95": 62.736,
+        "max": 98.848
+      },
+      "finalizationToPresentationMs": {
+        "count": 0,
+        "median": null,
+        "p95": null,
+        "max": null
+      },
+      "blockers": []
+    }
+  ],
+  "replay": null
+}
