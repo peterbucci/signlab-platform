@@ -19,6 +19,8 @@ function settings() {
       pairs: { type: "string", default: "3" },
       seconds: { type: "string", default: "60" },
       video: { type: "string" },
+      visible: { type: "boolean", default: false },
+      "no-stages": { type: "boolean", default: false },
       "bundle-root": { type: "string" },
       "task-root": { type: "string" },
     },
@@ -36,6 +38,8 @@ function settings() {
   return {
     pairs,
     seconds,
+    visible: values.visible,
+    profile: !values["no-stages"],
     video: values.video,
     bundleRoot: values["bundle-root"],
     taskRoot: values["task-root"],
@@ -68,7 +72,7 @@ async function approvedVideo(path) {
   }
 }
 
-async function measurePass({ context, traffic }, server, seconds, cold) {
+async function measurePass({ context, traffic }, server, seconds, cold, profile) {
   const page = await context.newPage();
   page.on("pageerror", () => traffic.errors++);
   let downloads = 0;
@@ -98,6 +102,10 @@ async function measurePass({ context, traffic }, server, seconds, cold) {
     await page.evaluate(() => window.__signlabBenchmark.drain());
     await stop(page);
     const result = aggregatePass(await page.evaluate(() => window.__signlabBenchmark.finish()));
+    check(
+      profile ? result.timingMs.hand.count > 0 : result.timingMs.hand.count === 0,
+      "benchmark.stages.missing",
+    );
     check(traffic.requests === before, "benchmark.offline.failed");
     return result;
   } finally {
@@ -120,9 +128,9 @@ async function cameraWorkload(browser, server, options) {
     const checked = await createCheckedContext(browser, server);
     try {
       stage = "cold camera pass";
-      const cold = await measurePass(checked, server, options.seconds, true);
+      const cold = await measurePass(checked, server, options.seconds, true, options.profile);
       stage = "warm camera pass";
-      const warm = await measurePass(checked, server, options.seconds, false);
+      const warm = await measurePass(checked, server, options.seconds, false, options.profile);
       pairs.push({ cold, warm });
     } finally {
       await closeCheckedContext(checked);
@@ -149,7 +157,7 @@ async function run(server, options, video) {
   const args = ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"];
   if (video) args.push("--use-file-for-fake-video-capture=" + video);
   stage = "Chromium launch";
-  const browser = await chromium.launch({ headless: true, args });
+  const browser = await chromium.launch({ headless: !options.visible, channel: "chromium", args });
   try {
     const camera = await cameraWorkload(browser, server, options);
     if (video) return { approved: camera };
@@ -171,6 +179,7 @@ try {
   server = await startLocal({
     port: 0,
     benchmark: true,
+    profile: options.profile,
     bundleRoot: options.bundleRoot,
     taskRoot: options.taskRoot,
   });
@@ -178,7 +187,9 @@ try {
   const { browser, generated, synthetic } = await run(server, options);
   const approved = video ? await run(server, options, video) : {};
   const report = {
-    format: "signlab-browser-reference/2",
+    format: "signlab-browser-reference/3",
+    visible: options.visible,
+    stages: options.profile,
     browser: "Chromium " + browser,
     node: process.version,
     buildSha256: server.buildSha256,

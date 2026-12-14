@@ -47,6 +47,81 @@ function replay() {
 }
 
 describe("deterministic source-to-screen accounting", () => {
+  it("keeps a straddling stall with its source frame and the gap with the next one", () => {
+    const stages = { hand: 80, pose: 40, normalization: 5, tracking: 3, path: "private" };
+    const report = measurements(
+      [
+        { at: 500, event: { kind: "ready" } },
+        { at: 5450, event: { kind: "callback", seq: 0, mediaMs: 90000, presented: 1 } },
+        { at: 5452, event: { kind: "captured", seq: 0 } },
+        { at: 5452, event: { kind: "dispatch", seq: 0 } },
+        { at: 5500, event: { kind: "callback", seq: 1, mediaMs: 90050, presented: 2 } },
+        { at: 5502, event: { kind: "captured", seq: 1 } },
+        { at: 5550, event: { kind: "callback", seq: 2, mediaMs: 90150, presented: 4 } },
+        { at: 5552, event: { kind: "captured", seq: 2 } },
+        { at: 5552, event: { kind: "replaced", seq: 1 } },
+        { at: 5584, event: { kind: "landmark", seq: 0, processingMs: 130, stages } },
+        { at: 5585, event: { kind: "detector", seq: 0, valid: true, usable: true } },
+        { at: 5586, event: { kind: "dispatch", seq: 2 } },
+        { at: 5595, event: { kind: "landmark", seq: 2, processingMs: 2 } },
+        { at: 5596, event: { kind: "detector", seq: 2, valid: false, usable: false } },
+      ],
+      null,
+      5590,
+    );
+    expect(report.windows).toMatchObject([
+      {
+        startMs: 0,
+        durationMs: 5000,
+        frames: { callbacks: 1, processed: 1, replaced: 0, largeGaps: 0, processedFps: 0.2 },
+        timingMs: {
+          hand: { count: 1, median: 80, p95: 80, max: 80 },
+          pose: { max: 40 },
+          normalization: { max: 5 },
+          tracking: { max: 3 },
+          transport: { max: 2 },
+          gap: { count: 0 },
+        },
+      },
+      {
+        startMs: 5000,
+        durationMs: 90,
+        frames: { callbacks: 2, processed: 1, replaced: 1, largeGaps: 1, processedFps: 1000 / 90 },
+        timingMs: {
+          hand: { count: 0, median: null, p95: null, max: null },
+          queue: { max: 34 },
+          transport: { max: 7 },
+          gap: { count: 1, max: 150 },
+        },
+      },
+    ]);
+    expect(report.timingMs.transport).toEqual({ count: 2, median: 4.5, p95: 7, max: 7 });
+    expect(report.frames).toMatchObject({ source: 4, replaced: 1, processed: 2, largeGaps: 1 });
+    expect(JSON.stringify(report)).not.toContain("private");
+  });
+
+  it("retains empty windows and leaves disabled stage durations unmeasured", () => {
+    const report = measurements(replay(), null, 11000);
+    expect(report.windows).toHaveLength(2);
+    expect(report.windows[1]).toMatchObject({
+      durationMs: 5000,
+      frames: { callbacks: 0, processed: 0, processedFps: 0, largeGaps: 0 },
+      timingMs: { worker: { count: 0, median: null, p95: null, max: null } },
+    });
+    expect(report.timingMs.hand).toEqual({ count: 0, median: null, p95: null, max: null });
+    expect(report.timingMs.transport.count).toBe(4);
+  });
+
+  it("rejects incomplete, negative, non-finite or overlapping stage data", () => {
+    for (const hand of [undefined, -1, Infinity, NaN, 11]) {
+      const samples = replay();
+      const stageData = { hand, pose: 2, normalization: 1, tracking: 1 };
+      const sample = samples.find(({ event }) => event.kind === "landmark")!;
+      Object.assign(sample.event, { stages: stageData });
+      expect(() => measurements(samples, null, 1500)).toThrow("benchmark.timeline.invalid");
+    }
+  });
+
   it("attributes the delays, counts each lost source frame once and correlates stalls", () => {
     const { frames, gestures, timingMs, longTasks } = measurements(
       replay(),

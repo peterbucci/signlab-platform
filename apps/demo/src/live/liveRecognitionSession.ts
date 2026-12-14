@@ -184,6 +184,7 @@ export class LiveRecognitionSession {
           kind: "landmark",
           seq: event.frameId,
           processingMs: event.processingMs,
+          ...(event.stages && { stages: event.stages }),
         });
         if (this.snapshotValue.phase === "classifying") this.countClassificationDrop(event.frameId);
         else this.handleLandmarkFrame(event);

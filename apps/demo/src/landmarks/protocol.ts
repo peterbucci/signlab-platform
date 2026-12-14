@@ -82,6 +82,7 @@ export interface LandmarkWorkerReady {
 }
 
 interface LandmarkFrameBase {
+  readonly stages?: import("../performance/timing").StageTimes;
   readonly type: "frame";
   readonly protocolVersion: typeof LANDMARK_WORKER_PROTOCOL_VERSION;
   readonly frameId: number;

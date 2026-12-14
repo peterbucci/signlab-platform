@@ -37,7 +37,10 @@ export const PINNED_MEDIAPIPE_CONFIG = {
   bodyAnchorIndices: BODY_ANCHOR_INDICES,
 } as const;
 
+const profile = import.meta.env.SIGNLAB_PROFILE === true;
+
 export interface LandmarkDetectorResult {
+  readonly stages?: { hand: number; pose: number; normalization: number };
   readonly hands: readonly HandDetection[];
   readonly bodyAnchors: BodyAnchors;
 }
@@ -182,12 +185,23 @@ class BrowserMediaPipeDetector implements LandmarkDetector {
 
   infer(frame: ImageBitmap, taskTimestampMs: number): LandmarkDetectorResult {
     if (this.closed) throw new Error("extraction.runtime.closed");
+    const start = profile ? performance.now() : 0;
     const handResult = this.handLandmarker.detectForVideo(frame, taskTimestampMs);
+    const afterHand = profile ? performance.now() : 0;
     const poseResult = this.poseLandmarker.detectForVideo(frame, taskTimestampMs);
+    const afterPose = profile ? performance.now() : 0;
     try {
+      const hands = normalizeHandResult(handResult);
+      const bodyAnchors = normalizePoseResult(poseResult);
+      if (!profile) return { hands, bodyAnchors };
       return {
-        hands: normalizeHandResult(handResult),
-        bodyAnchors: normalizePoseResult(poseResult),
+        hands,
+        bodyAnchors,
+        stages: {
+          hand: afterHand - start,
+          pose: afterPose - afterHand,
+          normalization: performance.now() - afterPose,
+        },
       };
     } finally {
       poseResult.close();

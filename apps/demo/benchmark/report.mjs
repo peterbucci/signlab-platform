@@ -1,4 +1,5 @@
 import { check } from "../browser/checks.mjs";
+import { WINDOW_MS } from "../src/performance/measurements.ts";
 
 // Do not serialize arbitrary fields, text or arrays supplied by the page. Explicitly
 // project the numeric aggregates so adding diagnostics cannot leak per-frame data.
@@ -12,30 +13,31 @@ function metrics(source, keys) {
   );
 }
 
-const distributionKeys = [
+const frameKeys = [
   "capture",
   "queue",
   "landmark",
   "worker",
+  "hand",
+  "pose",
+  "normalization",
+  "tracking",
+  "transport",
   "detector",
   "gap",
+];
+const gestureKeys = [
   "inference",
   "replyToCommit",
   "commitToPresentation",
   "finalizationToPresentation",
   "detectedEndToPresentation",
   "settling",
-  "longTask",
 ];
 
-export function aggregatePass({ frames, gestures, longTasks, timingMs }) {
-  check(typeof longTasks.supported === "boolean", "benchmark.longTasks.invalid");
-  const durations = metrics(timingMs, "startup permission steady");
-  for (const key of distributionKeys) {
-    if (key === "longTask" && !longTasks.supported) {
-      durations[key] = null;
-      continue;
-    }
+function distributions(timingMs, keys) {
+  const durations = {};
+  for (const key of keys) {
     const summary = metrics(timingMs[key], "count median p95 max");
     const { count, median, p95, max } = summary;
     check(
@@ -47,6 +49,63 @@ export function aggregatePass({ frames, gestures, longTasks, timingMs }) {
     );
     durations[key] = summary;
   }
+  return durations;
+}
+
+const windowCounts = ["callbacks", "processed", "replaced", "largeGaps"];
+
+function aggregateWindows(windows, frames, durations) {
+  check(
+    Array.isArray(windows) && windows.length === Math.ceil(durations.steady / WINDOW_MS),
+    "benchmark.windows.invalid",
+  );
+  const summaries = windows.map((window, index) => {
+    const { startMs, durationMs } = metrics(window, "startMs durationMs");
+    const counts = metrics(window.frames, "callbacks processed replaced largeGaps processedFps");
+    check(
+      startMs === index * WINDOW_MS &&
+        durationMs === Math.min(WINDOW_MS, durations.steady - startMs) &&
+        windowCounts.every((key) => Number.isSafeInteger(counts[key])) &&
+        counts.processed + counts.replaced <= counts.callbacks &&
+        counts.largeGaps <= counts.processed &&
+        counts.processedFps === (1000 * counts.processed) / durationMs,
+      "benchmark.window.invalid",
+    );
+    const timingMs = distributions(window.timingMs, frameKeys);
+    check(
+      timingMs.detector.count === counts.processed &&
+        timingMs.worker.count === timingMs.transport.count &&
+        timingMs.worker.count === timingMs.landmark.count &&
+        timingMs.hand.count <= timingMs.worker.count &&
+        ["pose", "normalization", "tracking"].every(
+          (key) => timingMs[key].count === timingMs.hand.count,
+        ),
+      "benchmark.window.samples",
+    );
+    return { startMs, durationMs, frames: counts, timingMs };
+  });
+  for (const key of windowCounts) {
+    check(
+      summaries.reduce((sum, w) => sum + w.frames[key], 0) === frames[key],
+      "benchmark.window.total",
+    );
+  }
+  for (const key of frameKeys) {
+    check(
+      summaries.reduce((sum, w) => sum + w.timingMs[key].count, 0) === durations[key].count,
+      "benchmark.window.samples",
+    );
+  }
+  return summaries;
+}
+
+export function aggregatePass({ frames, gestures, longTasks, timingMs, windows }) {
+  check(typeof longTasks.supported === "boolean", "benchmark.longTasks.invalid");
+  const durations = {
+    ...metrics(timingMs, "startup permission steady"),
+    ...distributions(timingMs, [...frameKeys, ...gestureKeys]),
+    longTask: longTasks.supported ? distributions(timingMs, ["longTask"]).longTask : null,
+  };
   check(
     frames.processed > 0 &&
       durations.steady > 0 &&
@@ -55,6 +114,7 @@ export function aggregatePass({ frames, gestures, longTasks, timingMs }) {
     "benchmark.pass.empty",
   );
   return {
+    windows: aggregateWindows(windows, frames, durations),
     frames: metrics(
       frames,
       "processed captureFailed replaced rejected classificationDrop workerFailed canceled source callbacks missingCallbacks unusable invalid largeGaps processedFps lossPercent",
