@@ -42,12 +42,9 @@ device after testing.
 
 ### Choose a local model
 
-**Hand-local TCN** is the default. When the launcher finds a verified alternative, use **Model**
-above the camera while stopped. The next start creates a fresh tracker and loads only the selected
-classifier. With **Compare on the same gesture** checked, each installed classifier processes the
-same landmark sequence with its own feature transform. The selected model drives the headline and
-optional speech. The extra computation can increase latency. The demo saves no video or gesture
-history.
+**Dense + Attention #459** is the default when its verified export is installed. Otherwise the demo
+selects **Hand-local TCN**. Use **Model** above the camera while stopped. The next start creates a
+fresh tracker and runs the selected classifier. The demo saves no video or gesture history.
 
 | Model                  | Model input          | Reason to compare                                                     |
 | ---------------------- | -------------------- | --------------------------------------------------------------------- |
@@ -55,12 +52,23 @@ history.
 | Attention GRU          | 64 steps, 134 values | Can use hand position relative to the shoulders                       |
 | Dense + Attention #459 | 30 steps, 126 values | Original desktop model using single-hand image positions and velocity |
 
-All three use the browser's event boundaries. The desktop model needs at least 10 observations of a
-single tracked hand. Short or mixed-hand gestures skip that classifier. Neither five-class model has
-an Other class. A provisional rule requires a top score of at least 50% and a lead of at least 10
-percentage points. Otherwise the app shows **Uncertain**. The displayed score is the raw network
-output. Compare decisions on known gestures. A higher score by itself does not mean a more accurate
-model.
+**Desktop mode** requests 30 FPS. The browser tracks one hand and skips pose estimation. All 21 hand
+landmarks contribute x, y and z motion. The clip starts on the third consecutive moving frame and
+ends after six quiet frames. Visible settling frames stay in the clip. Missing hands count toward
+settling without adding rows. A clip with at least ten observations goes to the classifier, followed
+by five frames of cooldown. The highest scoring of five labels wins even for ambiguous motion.
+Browser MediaPipe Tasks and the original Python Hands tracker can produce different landmarks, and
+the actual camera rate depends on the device.
+
+**Hand-local TCN** and **Attention GRU** use the two-hand and pose pipeline with a 20 FPS target.
+Their provisional decision rule requires a score of at least 50% and a lead of at least 10
+percentage points. Otherwise the app shows **Uncertain**.
+
+**Compare on the same gesture** is available with TCN or GRU selected. The two-hand detector
+supplies one clip to every installed classifier. Each uses its own feature transform and decision
+rule. #459 skips short clips and clips involving multiple hands. Select #459 by itself to test the
+original desktop gesture boundaries. The primary model controls the headline and optional speech.
+Extra classifiers can increase latency. Model scores alone cannot establish accuracy.
 
 The launcher looks for optional files under the repository's ignored `artifacts/comparison/`. Use
 `attention-gru.onnx` for the unchanged `model.onnx` from the
@@ -189,12 +197,14 @@ Run `node benchmark/annotated.mjs <development-manifest> 0 --models` to evaluate
 recording with each primary in isolation. Each pass starts fresh, so frame delivery can differ.
 Inspect coverage alongside misses, false activations, abstentions and latency. This development
 report cannot qualify a release. Use the live comparison checkbox when identical detected frame
-sequences are required. The `--models` and `--paired` flags are separate modes.
+sequences are required. The `--models` and `--paired` flags are separate modes. #459 runs its
+single-hand detector on the same 20 FPS recording. Its 30 FPS target does not add source frames.
 
 ## Measure camera performance
 
 Run `npm run --silent benchmark:reference -- --pairs=1 --seconds=3` for a short check with the
-verified local model. Leave out both options for three cold/warm pairs of 60 seconds each. The
+verified Hand-local TCN. Add `--desktop` for #459 with a generated 30 FPS camera, one hand and no
+pose. Omit the pair count and duration for three cold/warm pairs of 60 seconds each. The
 [benchmark guide](../../docs/PERFORMANCE.md) explains the simulated camera, optional approved video,
 separate synthetic classifier test and timing fields. Both normal demo modes leave the benchmark
 recorder disabled.

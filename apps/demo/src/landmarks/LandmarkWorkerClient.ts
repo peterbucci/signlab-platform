@@ -137,7 +137,7 @@ export class LandmarkWorkerClient {
     });
   }
 
-  initialize(handModelBuffer: ArrayBuffer, poseModelBuffer: ArrayBuffer): void {
+  initialize(handModelBuffer: ArrayBuffer, poseModelBuffer: ArrayBuffer, desktop = false): void {
     if (this.initialized || !this.acceptingFrames || this.failed) {
       throw new Error("The landmark worker can only be initialized once");
     }
@@ -146,6 +146,7 @@ export class LandmarkWorkerClient {
       this.port.post(
         {
           type: "initialize",
+          ...(desktop && { desktop: true }),
           ...(import.meta.env.SIGNLAB_BENCHMARK === true &&
             window.__signlabBenchmarkGpu === "requested" && { benchmarkGpu: true }),
           protocolVersion: LANDMARK_WORKER_PROTOCOL_VERSION,

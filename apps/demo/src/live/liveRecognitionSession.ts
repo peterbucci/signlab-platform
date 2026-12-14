@@ -1,3 +1,4 @@
+import qualityPolicy from "../../resources/landmark-quality-policy-1.default.json";
 import overload from "../../resources/live-overload-v1.json";
 import {
   createCandidateInferenceWorkerClient,
@@ -23,7 +24,8 @@ import {
 import type { LandmarkModelAssetBuffers } from "../landmarks/landmarkModelAssets";
 import type { LandmarkFrameMessage } from "../landmarks/protocol";
 import { candidateQuality } from "../landmarks/quality";
-import type { VerifiedModelBundle } from "../modelBundle/modelBundleSession";
+import { DesktopEventDetector, type DesktopEvent } from "../inference/desktopEvents";
+import { recognitionProfile, type InferenceBundle } from "../modelBundle/comparisonModels";
 import type { TimingSink } from "../performance/timing";
 
 export type LiveRecognitionPhase =
@@ -52,7 +54,7 @@ export type LiveInferenceClient = Pick<
   "initialize" | "classify" | "close"
 >;
 export interface LiveRecognitionSessionOptions {
-  readonly bundle: VerifiedModelBundle;
+  readonly bundle: InferenceBundle;
   readonly taskBuffers: LandmarkModelAssetBuffers;
   readonly onState: (snapshot: LiveRecognitionSnapshot) => void;
   readonly timing?: TimingSink;
@@ -82,7 +84,7 @@ export class LiveRecognitionSession {
   private snapshotValue: LiveRecognitionSnapshot;
   private diagnosticsValue: LiveRecognitionDiagnostics;
   private readonly projector = new CandidateObservationProjector("live");
-  private detector: CandidateEventDetector | null = null;
+  private detector: CandidateEventDetector | DesktopEventDetector | null = null;
   private landmarkClient: LiveLandmarkClient | null = null;
   private inferenceClient: LiveInferenceClient | null = null;
   private readyWorkers = 0;
@@ -115,15 +117,20 @@ export class LiveRecognitionSession {
 
   async initialize(): Promise<void> {
     try {
-      this.detector = await createCandidateEventDetector(this.options.bundle, "live");
+      const { desktop } = recognitionProfile(this.options.bundle.selection);
+      this.detector = desktop
+        ? new DesktopEventDetector()
+        : await createCandidateEventDetector(this.options.bundle, "live");
       if (this.closed) return;
       this.updateDiagnostics({ detectorState: this.detector.state });
-      const config = this.detector.config;
-      this.retentionUs =
-        config.maximum_event_duration_us +
-        config.pre_roll_us +
-        config.finalization_duration_us +
-        config.maximum_gap_us;
+      if (!(this.detector instanceof DesktopEventDetector)) {
+        const config = this.detector.config;
+        this.retentionUs =
+          config.maximum_event_duration_us +
+          config.pre_roll_us +
+          config.finalization_duration_us +
+          config.maximum_gap_us;
+      }
       const landmarkFactory = this.options.createLandmarkClient ?? createLandmarkWorkerClient;
       const inferenceFactory =
         this.options.createInferenceClient ?? createCandidateInferenceWorkerClient;
@@ -135,6 +142,7 @@ export class LiveRecognitionSession {
       this.landmarkClient.initialize(
         this.options.taskBuffers.handModelBuffer,
         this.options.taskBuffers.poseModelBuffer,
+        desktop,
       );
       if (this.closed || this.snapshotValue.phase === "failed") return;
       await this.inferenceClient.initialize(this.options.bundle);
@@ -170,6 +178,7 @@ export class LiveRecognitionSession {
       this.closed = true;
       this.bufferedFrames = [];
       this.projector.reset();
+      if (this.detector instanceof DesktopEventDetector) this.detector.reset();
       if (this.snapshotValue.phase !== "failed") this.closeClients();
     }
     return this.landmarkClosePromise;
@@ -226,55 +235,107 @@ export class LiveRecognitionSession {
   private handleLandmarkFrame(frame: LandmarkFrameMessage): void {
     const detector = this.detector!;
     try {
-      const gap =
-        this.nextDetectorIndex > 0 &&
-        frame.relativeTimestampUs - this.previousSourceUs > detector.config.maximum_gap_us;
-      this.previousSourceUs = frame.relativeTimestampUs;
-      if (gap) {
-        this.projector.reset();
-        detector.interrupt();
-        this.retryUntilUs = frame.relativeTimestampUs + overload.recovery_interval_us;
-      }
+      const deltaUs = frame.relativeTimestampUs - this.previousSourceUs;
       const detectorIndex = this.nextDetectorIndex++;
-      this.bufferedFrames.push([detectorIndex, frame]);
-      const cutoff = frame.relativeTimestampUs - this.retentionUs;
-      while (
-        this.bufferedFrames.length > overload.maximum_buffered_frames ||
-        (this.bufferedFrames[0]?.[1].relativeTimestampUs ?? cutoff) < cutoff
-      )
-        this.bufferedFrames.shift();
-      const observation = this.projector.project(frame);
-      const event = detector.push(observation);
-      this.options.timing?.record({
-        kind: "detector",
-        seq: frame.frameId,
-        valid: frame.valid,
-        // Match CandidateEventDetector.updateMotion. A completed frame may be unusable.
-        usable:
-          observation.handPresent &&
-          observation.qualityOk &&
-          observation.motionQ <= detector.config.maximum_motion_q,
-      });
-      const detectedHands = frame.hands.filter((hand) => hand.present).length as 0 | 1 | 2;
-      this.updateDiagnostics({
-        detectorState: detector.state,
-        landmarkState: !frame.valid ? "invalid" : detectedHands === 0 ? "no_hands" : "usable",
-        detectedHands,
-        processedFrames: this.diagnosticsValue.processedFrames + 1,
-      });
-      if (event !== null) this.classify(event, frame.frameId);
-      else if (this.active && this.expired(this.active)) this.retry();
-      else
-        this.publish(
-          ["arming", "recording", "finalizing"].includes(detector.state)
-            ? "recording"
-            : this.active
-              ? "classifying"
-              : "watching",
+      if (detectorIndex > 0 && deltaUs <= 0) throw new Error("live.timestamp.invalid");
+      this.previousSourceUs = frame.relativeTimestampUs;
+      if (detector instanceof DesktopEventDetector) {
+        // Missing hands count toward the original quiet-frame rule. A failed
+        // extraction or broken camera clock is a different kind of interruption.
+        if (
+          !frame.valid ||
+          (detectorIndex > 0 && deltaUs > qualityPolicy.timestamp_discontinuity_absolute_us)
+        ) {
+          detector.reset();
+          this.retryUntilUs = frame.relativeTimestampUs + overload.recovery_interval_us;
+        }
+        const event = detector.push(frame);
+        this.observe(
+          frame,
+          detector.state,
+          frame.valid && frame.hands.some((hand) => hand.present),
         );
+        if (event === "overflow") return this.retry();
+        if (event) return this.classifyDesktop(event, frame.frameId);
+      } else {
+        if (detectorIndex > 0 && deltaUs > detector.config.maximum_gap_us) {
+          this.projector.reset();
+          detector.interrupt();
+          this.retryUntilUs = frame.relativeTimestampUs + overload.recovery_interval_us;
+        }
+        this.bufferedFrames.push([detectorIndex, frame]);
+        const cutoff = frame.relativeTimestampUs - this.retentionUs;
+        while (
+          this.bufferedFrames.length > overload.maximum_buffered_frames ||
+          (this.bufferedFrames[0]?.[1].relativeTimestampUs ?? cutoff) < cutoff
+        )
+          this.bufferedFrames.shift();
+        const observation = this.projector.project(frame);
+        const event = detector.push(observation);
+        this.observe(
+          frame,
+          detector.state,
+          observation.handPresent &&
+            observation.qualityOk &&
+            observation.motionQ <= detector.config.maximum_motion_q,
+        );
+        if (event) return this.classify(event, frame.frameId);
+      }
+      if (this.active && this.expired(this.active)) return this.retry();
+      this.publish(
+        ["arming", "recording", "finalizing"].includes(detector.state)
+          ? "recording"
+          : this.active
+            ? "classifying"
+            : "watching",
+      );
     } catch {
       this.fail("live.recognition.landmark_frame.invalid");
     }
+  }
+
+  private observe(
+    frame: LandmarkFrameMessage,
+    detectorState: CandidateEventState,
+    usable: boolean,
+  ) {
+    this.options.timing?.record({
+      kind: "detector",
+      seq: frame.frameId,
+      valid: frame.valid,
+      usable,
+    });
+    const detectedHands = frame.hands.filter((hand) => hand.present).length as 0 | 1 | 2;
+    this.updateDiagnostics({
+      detectorState,
+      landmarkState: !frame.valid ? "invalid" : detectedHands === 0 ? "no_hands" : "usable",
+      detectedHands,
+      processedFrames: this.diagnosticsValue.processedFrames + 1,
+    });
+  }
+
+  private classifyDesktop(event: DesktopEvent, seq: number): void {
+    const firstTimestampUs = event.frames[0]!.relativeTimestampUs;
+    const last = event.frames.at(-1)!;
+    this.options.timing?.record({ kind: "finalized", seq, endSeq: last.frameId });
+    if (this.active) return this.retry();
+    // Desktop resamples only observed rows by index, including the quiet tail.
+    // No time-grid interpolation or other model's pre-roll belongs here.
+    const frames = event.frames.map(({ relativeTimestampUs, valid, hands, bodyAnchors }) => ({
+      relativeTimestampUs: relativeTimestampUs - firstTimestampUs,
+      valid,
+      hands,
+      bodyAnchors,
+    }));
+    this.submitCandidate(
+      {
+        frames,
+        sourceMirrorState: "not_mirrored",
+        quality: { timestampDiscontinuityCount: 0, gaps: [] },
+      },
+      firstTimestampUs,
+      last.relativeTimestampUs,
+    );
   }
 
   private classify(event: CandidateEvent, seq: number): void {
@@ -298,6 +359,14 @@ export class LiveRecognitionSession {
     while ((this.bufferedFrames[0]?.[0] ?? event.lastFrameIndex + 1) <= event.lastFrameIndex)
       this.bufferedFrames.shift();
     if (input === null) return this.retry();
+    this.submitCandidate(input, event.firstTimestampUs, event.lastTimestampUs);
+  }
+
+  private submitCandidate(
+    input: CandidateInferenceInput,
+    firstTimestampUs: number,
+    lastTimestampUs: number,
+  ): void {
     const client = this.inferenceClient;
     if (client === null) return this.fail("live.recognition.inference.unavailable");
     const requestId = this.nextRequestId++;
@@ -314,7 +383,7 @@ export class LiveRecognitionSession {
     this.publish("classifying");
     try {
       if (import.meta.env.SIGNLAB_BENCHMARK === true)
-        this.options.timing?.candidate?.(requestId, event.firstTimestampUs, event.lastTimestampUs);
+        this.options.timing?.candidate?.(requestId, firstTimestampUs, lastTimestampUs);
       this.options.timing?.record({ kind: "request", requestId });
       client.classify(requestId, input);
     } catch {
@@ -403,6 +472,7 @@ export class LiveRecognitionSession {
     if (this.closed || this.snapshotValue.phase === "failed") return;
     this.bufferedFrames = [];
     this.projector.reset();
+    if (this.detector instanceof DesktopEventDetector) this.detector.reset();
     this.publish("failed", this.snapshotValue.stableResult, code);
     this.closeClients();
   }

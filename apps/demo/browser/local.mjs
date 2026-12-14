@@ -33,6 +33,33 @@ function prepare() {
 function observeWorkers() {
   const probe = { active: new Set(), frames: 0, failures: 0, inference: null, last: null };
   window.__probe = probe;
+
+  // Simulate a 300 ms sweep on a 20 FPS source. Only replace coordinates and
+  // the clock. Exercise the live detector, exported model and rendered decision.
+  function injectSweep(data, i) {
+    data.relativeTimestampUs = i * 50000;
+    data.taskTimestampMs = i * 50;
+    if (i > 22) return;
+    const t = Math.max(0, Math.min(i - 10, 6)) / 20;
+    const points = Array.from({ length: 21 }, (_, j) => ({
+      x: Math.fround(0.3 + (j % 5) * 0.02 + 0.5 * t),
+      y: Math.fround(0.42 - Math.floor(j / 5) * 0.03),
+      z: Math.fround(-j * 0.002),
+      presence: null,
+      visibility: null,
+    }));
+    data.hands[0] = {
+      ...data.hands[0],
+      present: true,
+      detectorIndex: 0,
+      trackingId: "hand_0",
+      handedness: "left",
+      handednessConfidence: 0.98,
+      imageLandmarks: points,
+      worldLandmarks: points,
+    };
+  }
+
   window.Worker = class extends Worker {
     constructor(...args) {
       super(...args);
@@ -41,8 +68,10 @@ function observeWorkers() {
         const data = event.data;
         if (data.type === "failure") probe.failures++;
         if (data.protocolVersion === "signlab-landmark-worker/1" && data.type === "frame") {
-          if (data.valid) probe.frames++;
-          else probe.failures++;
+          if (data.valid) {
+            if (probe.sweep) injectSweep(data, probe.frames);
+            probe.frames++;
+          } else probe.failures++;
         }
         if (data.protocolVersion !== "signlab-candidate-inference-worker/2") return;
         if (data.type === "ready") probe.inference = this;
@@ -193,6 +222,7 @@ async function exerciseAlternatives(page, server, traffic, step) {
 }
 
 async function exercise({ page, server, traffic, step }) {
+  const desktop = server.comparisons.includes("desktop-dense");
   step("verified local model and MediaPipe tasks");
   check(server.recognition, "demo.verifiedAssets.required");
   await page.addInitScript(observeWorkers);
@@ -228,6 +258,15 @@ async function exercise({ page, server, traffic, step }) {
     "demo.local.unexpectedRecorder",
   );
   check(await page.evaluate(() => window.__probe.active.size === 0), "demo.worker.automatic");
+  if (desktop) {
+    const selector = page.getByRole("combobox", { name: "Model", exact: true });
+    check((await selector.inputValue()) === "desktop-dense", "demo.desktop.default");
+    check(
+      await page.getByRole("checkbox", { name: "Compare on the same gesture" }).isDisabled(),
+      "demo.desktop.compare",
+    );
+    await selector.selectOption("tcn");
+  }
   await start(page);
   step("MediaPipe frames and ONNX readiness");
   await waitForFrames(page, 3);
@@ -258,8 +297,19 @@ async function exercise({ page, server, traffic, step }) {
   );
   await page.reload();
   await waitMode(page, "Recognition");
+  if (desktop)
+    await page.evaluate(() => {
+      window.__probe.sweep = true;
+    });
   await start(page);
   await waitForFrames(page, 2);
+  if (desktop) {
+    step("desktop short sweep and top label below 50 percent");
+    await page.locator(".prediction strong").filter({ hasText: /^No$/ }).waitFor();
+    const score = await page.locator(".prediction meter").evaluate((m) => m.value);
+    // Original #459 weights and Python preprocessing give 0.46325 for this clip.
+    check(Math.abs(score - 46.325) < 0.01, "demo.desktop.topLabel");
+  }
   step("release on navigation");
   await stopWorkers(page, true);
 }

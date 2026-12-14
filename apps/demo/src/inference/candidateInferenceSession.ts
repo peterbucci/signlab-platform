@@ -3,7 +3,12 @@ import * as ort from "onnxruntime-web/wasm";
 import decisionPolicy from "../../resources/popsign-constructed-calibration-policy-v1.json";
 import featurePlan from "../../resources/hand-local-64-1.default.json";
 import { isAlternative, verifyAlternative, type ModelId } from "../modelBundle/comparisonModels";
-import { exactJson, scoreLive, type ScoredCandidateDecision } from "./candidateDecision";
+import {
+  exactJson,
+  scoreDesktop,
+  scoreLive,
+  type ScoredCandidateDecision,
+} from "./candidateDecision";
 import {
   CANDIDATE_INFERENCE_PROTOCOL_VERSION,
   type CandidateInferenceFailureCode,
@@ -237,7 +242,9 @@ export class CandidateInferenceSession {
         const result: ScoredCandidateDecision | null =
           typeof tensor === "string"
             ? { decision: { kind: "abstain" }, reason: tensor, rankedScores: [] }
-            : scoreLive(probabilities, contracts[modelId].classes);
+            : modelId === "desktop-dense"
+              ? scoreDesktop(probabilities)
+              : scoreLive(probabilities, contracts[modelId].classes);
         if (!result) {
           this.fail("candidate.inference.output.invalid", message.requestId, false);
           return;

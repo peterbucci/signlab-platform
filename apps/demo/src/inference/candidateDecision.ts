@@ -83,6 +83,14 @@ export function scoreLive(probabilities: unknown, classes: 5 | 6): ScoredCandida
   return rank(checked, livePolicy.minimumTopScore, livePolicy.minimumLead);
 }
 
+/** Run 459 has no idle class. Its desktop predictor returned the first
+ * maximum even for a close decision. Keep the raw softmax score visible. */
+export function scoreDesktop(probabilities: unknown): ScoredCandidateDecision | null {
+  const checked = validProbabilities(probabilities, 5);
+  if (!checked || checked.some((score) => score > 1)) return null;
+  return rank(checked, 0, 0);
+}
+
 /** Retain the original constructed policy for archived parity checks only. */
 export function scoreCandidate(
   probabilities: unknown,

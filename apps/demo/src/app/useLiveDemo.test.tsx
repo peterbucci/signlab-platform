@@ -98,6 +98,25 @@ function configured() {
 }
 
 describe("live camera lifecycle", () => {
+  it("switches the camera target and landmark assets together only when stopped", async () => {
+    const { options, liveRuntime } = configured();
+    const { result, getUserMedia, start } = mount(options);
+    act(() => result.current.selectModels({ primary: "desktop-dense", compare: true }));
+    expect(result.current.selection).toEqual({ primary: "desktop-dense", compare: false });
+    await start();
+    expect(getUserMedia.mock.calls[0]![0]).toMatchObject({ video: { frameRate: { ideal: 30 } } });
+    expect(liveRuntime.loadAssets.mock.calls[0]?.[1]).toBe(true);
+    act(() => result.current.selectModels({ primary: "attention-gru", compare: false }));
+    expect(result.current.selection.primary).toBe("desktop-dense");
+    act(result.current.stop);
+    act(() => result.current.selectModels({ primary: "attention-gru", compare: false }));
+    getUserMedia.mockResolvedValueOnce(cameraStream("front").stream);
+    await start();
+    expect(getUserMedia.mock.calls[1]![0]).toMatchObject({ video: { frameRate: { ideal: 20 } } });
+    expect(liveRuntime.loadAssets.mock.calls[1]?.[1]).toBe(false);
+    act(result.current.stop);
+  });
+
   it("requires a gesture, requests video only and releases the preview on stop", async () => {
     const { result, getUserMedia, start, video, stream, track } = mount();
     expect(getUserMedia).not.toHaveBeenCalled();

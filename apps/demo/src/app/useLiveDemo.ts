@@ -10,7 +10,12 @@ import {
   LiveRecognitionSession,
   type LiveRecognitionSnapshot,
 } from "../live/liveRecognitionSession";
-import type { InferenceBundle, ModelSelection } from "../modelBundle/comparisonModels";
+import {
+  defaultSelection,
+  recognitionProfile,
+  type InferenceBundle,
+  type ModelSelection,
+} from "../modelBundle/comparisonModels";
 import { ModelBundleSession, type VerifiedModelBundle } from "../modelBundle/modelBundleSession";
 import type { TimingSink } from "../performance/timing";
 
@@ -19,7 +24,7 @@ type BundleLoader = Pick<ModelBundleSession, "status" | "load"> &
 type LiveSession = Pick<LiveRecognitionSession, "initialize" | "close" | "submitFrame">;
 
 export interface LiveRuntime extends VideoFrames {
-  loadAssets(signal: AbortSignal): Promise<LandmarkModelAssetBuffers>;
+  loadAssets(signal: AbortSignal, desktop: boolean): Promise<LandmarkModelAssetBuffers>;
   createSession(
     bundle: InferenceBundle,
     buffers: LandmarkModelAssetBuffers,
@@ -38,7 +43,12 @@ export interface LiveDemoOptions {
 
 const browserRuntime: LiveRuntime = {
   ...browserFrames,
-  loadAssets: (signal) => loadLandmarkModelAssets(undefined, signal),
+  loadAssets: (signal, desktop) =>
+    loadLandmarkModelAssets(
+      undefined,
+      signal,
+      desktop || import.meta.env.SIGNLAB_HAND_ONLY === true,
+    ),
   createSession: (bundle, taskBuffers, onState, timing) =>
     new LiveRecognitionSession({ bundle, taskBuffers, onState, timing }),
 };
@@ -171,7 +181,7 @@ function runRecognition(
 
   async function initialize() {
     try {
-      const assets = await runtime.loadAssets(signal);
+      const assets = await runtime.loadAssets(signal, recognitionProfile(bundle.selection).desktop);
       if (signal.aborted) return;
       session = runtime.createSession(bundle, assets, onState, timing);
       await session.initialize();
@@ -198,7 +208,7 @@ export function useLiveDemo({
   timing,
 }: LiveDemoOptions = {}) {
   const videoRef = useRef<HTMLVideoElement>(null);
-  const [selection, setSelection] = useState<ModelSelection>({ primary: "tcn", compare: false });
+  const [selection, setSelection] = useState<ModelSelection>(defaultSelection);
   const loader = useMemo(
     () => modelBundleSession ?? new ModelBundleSession(),
     [modelBundleSession],
@@ -213,7 +223,7 @@ export function useLiveDemo({
     canRequest,
     stop,
     ...controls
-  } = useCameraSession(cameraEnvironment, timing);
+  } = useCameraSession(cameraEnvironment, timing, recognitionProfile(selection).frameRate);
   const [snapshot, setSnapshot] = useState<LiveRecognitionSnapshot | null>(null);
   const runtimeFailed = snapshot?.phase === "failed";
   const running = camera.status === "active" && camera.stream !== null;
@@ -285,7 +295,7 @@ export function useLiveDemo({
     selection,
     selectModels(next: ModelSelection) {
       if (camera.stream || camera.status === "requesting" || camera.status === "switching") return;
-      setSelection(next);
+      setSelection(recognitionProfile(next).desktop ? { ...next, compare: false } : next);
       setSnapshot(null);
     },
     camera,

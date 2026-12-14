@@ -8,7 +8,7 @@ A research workspace for five-gesture recognition, with a browser demo that proc
 
 The [issue #12 implementation](https://github.com/peterbucci/signlab-platform/issues/12) adapts the [original SignLab web app](https://github.com/peterbucci/signlab/tree/c923c4ae82e87f558ca1196b4861b581de29fa13/apps/web). A clean checkout opens in **Preview only** mode. Recognition requires the verified local development model and MediaPipe tasks. No trained candidate or participant footage ships with the demo.
 
-With verified private exports installed, select the Hand-local TCN, Attention GRU or original Dense + Attention #459 before starting the camera. **Compare on the same gesture** runs each installed model on one movement.
+With the verified Dense + Attention #459 export installed, the demo opens in desktop mode. It tracks one hand and targets 30 FPS. Otherwise the Hand-local TCN is selected. To compare the installed models on a shared clip, select TCN or Attention GRU while stopped and check **Compare on the same gesture**. This uses the two-hand detector and pose tracking at a 20 FPS target.
 
 Follow the [setup and verification guide](apps/demo/README.md) to run either mode without a research API.
 

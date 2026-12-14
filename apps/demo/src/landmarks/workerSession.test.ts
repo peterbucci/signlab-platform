@@ -48,6 +48,53 @@ function processMessage(
 }
 
 describe("LandmarkWorkerSession", () => {
+  it("keeps the desktop hand in the first slot across a jump and rejects unexpected hands", async () => {
+    const output: LandmarkWorkerOutputMessage[] = [];
+    const samples = [
+      [hand(0, 0.1, "left")],
+      [hand(0, 0.9, "right")],
+      [],
+      [hand(0, 0.5, "right"), hand(1, 0.9, "left")],
+      [hand(0, 0.3, "right")],
+    ];
+    const close = vi.fn();
+    const detector: LandmarkDetector = {
+      infer: () => ({ hands: samples.shift()!, bodyAnchors: absentBodyAnchors() }),
+      close,
+    };
+    const factory = vi.fn(() => Promise.resolve(detector));
+    const session = new LandmarkWorkerSession(factory, (message) => output.push(message));
+    await session.handle({
+      type: "initialize",
+      protocolVersion: LANDMARK_WORKER_PROTOCOL_VERSION,
+      desktop: true,
+      handModelBuffer: new ArrayBuffer(1),
+      poseModelBuffer: new ArrayBuffer(0),
+    });
+    expect(factory).toHaveBeenCalledWith(expect.objectContaining({ desktop: true }));
+    const count = samples.length;
+    for (let i = 0; i < count; i++) {
+      const captured = frame();
+      await session.handle({
+        ...processMessage(captured.image, i, 33 * i),
+        relativeTimestampUs: 33_000 * i,
+      });
+      expect(captured.close).toHaveBeenCalledOnce();
+    }
+    const results = output.filter((message) => message.type === "frame");
+    expect(results.map(({ valid }) => valid)).toEqual([true, true, true, false, true]);
+    expect(results.map(({ hands }) => hands[0].imageLandmarks?.[0]?.x)).toEqual([
+      0.1,
+      0.9,
+      undefined,
+      undefined,
+      0.3,
+    ]);
+    expect(results.every(({ hands }) => !hands[1].present)).toBe(true);
+    await session.handle({ type: "stop", protocolVersion: LANDMARK_WORKER_PROTOCOL_VERSION });
+    expect(close).toHaveBeenCalledOnce();
+  });
+
   it.each([
     { pause: "a four-second withdrawal", emptyFrames: 80, returnUs: 4_050_000 },
     { pause: "a source timestamp jump", emptyFrames: 0, returnUs: 100_001 },

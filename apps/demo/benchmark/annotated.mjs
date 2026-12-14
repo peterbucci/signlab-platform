@@ -176,15 +176,21 @@ async function run() {
       );
       return { score, pass };
     }
-    // Each model runs alone in a fresh page. Keeping the other classifiers off
-    // avoids adding their compute time to the primary's presentation latency.
+    // Replay the same 20 Hz media timestamps for every profile. A desktop
+    // camera targets 30 FPS, but synthesizing samples would change its inputs.
+    const tracking = handOnly ? "hands" : "hands-and-pose";
     const runs = [];
     for (const modelId of models ? ["tcn", ...server.comparisons] : ["tcn"]) {
       await prepare(modelId);
       const first = await play(0);
+      const desktop = modelId === "desktop-dense";
+      if (desktop) check(first.pass.timingMs.pose.max === 0, "replay.desktop.pose");
       runs.push({
         modelId,
         sha256: modelId === "tcn" ? budgets.candidateBundle.modelSha256 : catalog[modelId].sha256,
+        profile: desktop ? "desktop-459" : "popsign",
+        tracking: desktop ? "single-hand" : tracking,
+        cameraTargetFps: desktop ? 30 : 20,
         ...first,
       });
     }
@@ -194,15 +200,15 @@ async function run() {
     check(!traffic.errors && !traffic.forbidden, "replay.teardown");
     process.stdout.write(
       JSON.stringify({
-        format: models ? "signlab-development-model-comparison/1" : "signlab-annotated/1",
+        format: models ? "signlab-development-model-comparison/2" : "signlab-annotated/1",
         delegate: gpu ? "unverified" : "CPU",
-        tracking: handOnly ? "hands" : "hands-and-pose",
+        tracking: models ? "per-model" : tracking,
         buildSha256: server.buildSha256,
         browser: "Chromium " + browser.version(),
         visible,
         requestedDelegate: gpu ? "GPU" : "CPU",
         manifestSha256: budgets.candidateBundle.manifestSha256,
-        ...(models ? { runs } : { score, pass }),
+        ...(models ? { sourceFrameRate: 20, runs } : { score, pass }),
         ...(paired && { reference: runs[0].score, referencePass: runs[0].pass }),
       }) + "\n",
     );

@@ -218,8 +218,8 @@ sweep with the last movement at 400 ms. The live policy finalizes it at 600 ms, 
 Camera, processing, classification and presentation delays are separate.
 
 In `apps/demo`, run `node benchmark/runReference.mjs --paced-canvas --pairs=1 --seconds=60`
-to repeat the following development check. Both optional models were staged. Only the default
-TCN was selected, with comparison off and CPU hand and pose tracking. The source was a generated
+to repeat the following development check. Both optional models were staged. Only the benchmark's
+default TCN was selected, with comparison off and CPU hand and pose tracking. The source was a generated
 640 x 480 canvas at 20 FPS without hands. Chromium 151.0.7922.34 and Node.js 24.20.0 ran on Windows.
 
 | Pass | Processed / source | Loss | FPS | Worker p95 | Gap p95 | Largest gap | Gaps over 100 ms |
@@ -239,3 +239,32 @@ preceded minor edits to interface copy. The primary manifest digest was
 Use the [development comparison](../apps/demo/README.md#compare-a-recording-across-installed-models)
 on reviewed sessions to assess misses, accuracy and presentation latency. This timing check alone
 cannot rank the three classifiers or establish release readiness.
+
+## Single-hand desktop mode for run 459
+
+With the private export installed, run
+`node benchmark/runReference.mjs --desktop --paced-canvas --pairs=1 --seconds=60` from
+`apps/demo`. This measures the desktop camera path separately from the TCN reference.
+The browser checks that it loads #459 and skips the pose model. The source was a generated
+640 x 480 canvas without hands at 30 FPS on Windows, using Chromium 151.0.7922.34,
+Node.js 24.20.0 and CPU tracking.
+
+| Pass | Processed / source | Loss | FPS | Worker p95 | Gap p95 | Largest gap | Gaps over 100 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Cold | 1799 / 1800 | 0.06% | 29.98 | 23.7 ms | 34.9 ms | 66.9 ms | 0 |
+| Warm | 1799 / 1800 | 0.06% | 29.97 | 21.8 ms | 34.9 ms | 66.2 ms | 0 |
+
+Each pass replaced one pending frame. There were no worker failures or forbidden requests.
+The benchmark build was `sha256:cdf6c63023fdcdd6249b0de2159b7ec75ff2d7319bdd15ace3411748c05cf081`
+before a hint text edit. The model digest was
+`sha256:4085987b81a0a713446537e62c9aa1fe6c274216f1eb4d21365c6460b6169388`.
+A no-hand feed measures the frame loop and detector search cost. It cannot measure the cost of
+tracking a signing hand, gesture accuracy or time from sign completion to a visible result.
+
+Separately, 16 synthetic landmark sweeps covered horizontal and vertical motion at 20 and 30 FPS
+for 300, 400, 500 and 600 ms. All 16 matched the original Python segment boundaries, float32
+input tensors and highest-ranked labels from the original weights. The largest absolute score
+difference against the Python weight calculation was below 0.00000027. The
+[local browser test](../apps/demo/browser/local.mjs) replays the 300 ms horizontal sweep at
+20 FPS through the live detector and verifies the visible label and score. These tests start
+from landmarks. They cannot establish agreement between the two camera trackers.

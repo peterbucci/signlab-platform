@@ -23,6 +23,26 @@ export interface ModelSelection {
   readonly primary: ModelId;
   readonly compare: boolean;
 }
+// Only the interactive local demo changes its default. The reference harness
+// must select a different pipeline explicitly to keep old reports comparable.
+export const defaultSelection: ModelSelection = {
+  primary:
+    import.meta.env.SIGNLAB_BENCHMARK !== true && alternatives.includes("desktop-dense")
+      ? "desktop-dense"
+      : "tcn",
+  compare: false,
+};
+
+const profiles = {
+  tcn: { desktop: false, frameRate: 20 },
+  "attention-gru": { desktop: false, frameRate: 20 },
+  "desktop-dense": { desktop: true, frameRate: 30 },
+} as const;
+
+export function recognitionProfile(selection?: ModelSelection) {
+  return profiles[selection?.primary ?? "tcn"];
+}
+
 export interface InferenceBundle extends VerifiedModelBundle {
   readonly selection?: ModelSelection;
 }
@@ -61,6 +81,8 @@ async function loadAlternative(id: AlternativeId, signal: AbortSignal) {
 
 export async function loadSelectedModels(bundle: InferenceBundle, signal: AbortSignal) {
   const { primary, compare } = bundle.selection ?? { primary: "tcn", compare: false };
+  // A single-hand desktop capture cannot supply the GRU's shoulder inputs.
+  if (primary === "desktop-dense" && compare) invalid();
   const others = compare ? (["tcn", ...alternatives] as const).filter((id) => id !== primary) : [];
   return Promise.all(
     [primary, ...others].map(async (modelId): Promise<ModelBytes> => ({

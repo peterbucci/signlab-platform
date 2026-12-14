@@ -7,7 +7,7 @@ import { parseArgs } from "node:util";
 import { chromium } from "playwright";
 
 import { check, createCheckedContext, start, stop, waitMode } from "../browser/checks.mjs";
-import { budgets, candidatePrefix } from "../scripts/assets.mjs";
+import { budgets, candidatePrefix, comparisonModels } from "../scripts/assets.mjs";
 import { startLocal } from "../scripts/local.mjs";
 import { distribution } from "../src/performance/measurements.ts";
 import { aggregatePass } from "./report.mjs";
@@ -21,6 +21,7 @@ function settings() {
       video: { type: "string" },
       canvas: { type: "boolean", default: false },
       "paced-canvas": { type: "boolean", default: false },
+      desktop: { type: "boolean", default: false },
       visible: { type: "boolean", default: false },
       gpu: { type: "boolean", default: false },
       "hand-only": { type: "boolean", default: false },
@@ -31,6 +32,8 @@ function settings() {
   });
   const pairs = Number(values.pairs);
   const seconds = Number(values.seconds);
+  const desktop = values.desktop;
+  check(!(desktop && (values.gpu || values["hand-only"])), "benchmark.desktop.conflict");
   check(
     !(values.canvas && values["paced-canvas"]) &&
       Number.isSafeInteger(pairs) &&
@@ -43,7 +46,9 @@ function settings() {
   return {
     pairs,
     seconds,
-    canvas: values["paced-canvas"] ? "paced-canvas" : values.canvas,
+    desktop,
+    frameRate: desktop ? 30 : 20,
+    canvas: values["paced-canvas"] || (desktop && !values.canvas) ? "paced-canvas" : values.canvas,
     visible: values.visible,
     handOnly: values["hand-only"],
     gpu: values.gpu,
@@ -56,7 +61,7 @@ function settings() {
 
 // Fail before launching a browser if the optional source is not a local Y4M
 // recording at the reference resolution and rate. Never log its path or header.
-async function approvedVideo(path) {
+async function approvedVideo(path, frameRate) {
   check(path.toLowerCase().endsWith(".y4m"), "benchmark.video.extension");
   const file = await open(resolve(path), "r");
   try {
@@ -71,7 +76,7 @@ async function approvedVideo(path) {
         fields.includes("H480") &&
         rate &&
         Number(rate[2]) > 0 &&
-        Number(rate[1]) / Number(rate[2]) === 20,
+        Number(rate[1]) / Number(rate[2]) === frameRate,
       "benchmark.video.format",
     );
     return resolve(path);
@@ -82,12 +87,22 @@ async function approvedVideo(path) {
 
 class GpuUnavailable extends Error {}
 
-async function measurePass({ context, traffic }, server, { seconds, profile, gpu }, cold) {
+async function measurePass(
+  { context, traffic },
+  server,
+  { seconds, profile, gpu, desktop, frameRate },
+  cold,
+) {
   const page = await context.newPage();
   page.on("pageerror", () => traffic.errors++);
   let downloads = 0;
+  let desktopDownloads = 0;
+  let poseDownloads = 0;
   page.on("request", (request) => {
     if (request.url() === server.origin + candidatePrefix + "model.onnx") downloads++;
+    if (request.url() === server.origin + "/comparison/desktop-dense.onnx") desktopDownloads++;
+    if (request.url() === server.origin + "/models/mediapipe/pose_landmarker_lite.task")
+      poseDownloads++;
   });
   try {
     if (gpu) {
@@ -100,6 +115,11 @@ async function measurePass({ context, traffic }, server, { seconds, profile, gpu
     // Playwright routing disables HTTP caching. Only the explicitly verified
     // model cache should avoid downloading the candidate on the warm pass.
     check(downloads === (cold ? 1 : 0), "benchmark.cache.mismatch");
+    if (desktop) {
+      const selector = page.getByRole("combobox", { name: "Model", exact: true });
+      await selector.selectOption("desktop-dense");
+      check((await selector.inputValue()) === "desktop-dense", "benchmark.desktop.selection");
+    }
     await start(page);
     await page.waitForFunction(
       () =>
@@ -114,11 +134,12 @@ async function measurePass({ context, traffic }, server, { seconds, profile, gpu
         await page.evaluate(() => window.__signlabBenchmarkGpu === "webgl2"),
         "benchmark.gpu.unconfirmed",
       );
+    if (desktop) check(desktopDownloads === 1 && poseDownloads === 0, "benchmark.desktop.assets");
     check(
-      await page.evaluate(() => {
+      await page.evaluate((expectedRate) => {
         const { width, height, frameRate } = window.__camera.tracks.at(-1).getSettings();
-        return width === 640 && height === 480 && frameRate === 20;
-      }),
+        return width === 640 && height === 480 && frameRate === expectedRate;
+      }, frameRate),
       "benchmark.camera.format",
     );
     const before = traffic.requests;
@@ -131,6 +152,7 @@ async function measurePass({ context, traffic }, server, { seconds, profile, gpu
       profile ? result.timingMs.hand.count > 0 : result.timingMs.hand.count === 0,
       "benchmark.stages.missing",
     );
+    if (desktop && profile) check(result.timingMs.pose.max === 0, "benchmark.desktop.pose");
     check(traffic.requests === before, "benchmark.offline.failed");
     return result;
   } catch (error) {
@@ -202,6 +224,9 @@ async function run(server, options, video) {
   try {
     const camera = await cameraWorkload(browser, server, options, !video && options.canvas);
     if (video) return { approved: camera };
+    // The pinned synthetic probe uses the six-class TCN. Its timings cannot
+    // represent a five-class desktop classifier.
+    if (options.desktop) return { generated: camera, browser: browser.version() };
     stage = "synthetic ONNX worker";
     const synthetic = await syntheticWorkload(browser, server);
     return { generated: camera, synthetic, browser: browser.version() };
@@ -237,7 +262,8 @@ let server;
 try {
   const options = settings();
   stage = "approved Y4M input";
-  const video = options.video === undefined ? undefined : await approvedVideo(options.video);
+  const video =
+    options.video === undefined ? undefined : await approvedVideo(options.video, options.frameRate);
   stage = "local model and tracking assets";
   server = await startLocal({
     port: 0,
@@ -249,6 +275,10 @@ try {
   });
   check(server.recognition, "benchmark.assets.missing");
   check(
+    !options.desktop || server.comparisons.includes("desktop-dense"),
+    "benchmark.desktop.missing",
+  );
+  check(
     server.paths.includes("/models/mediapipe/pose_landmarker_lite.task") === !options.handOnly,
     "benchmark.pose.staging",
   );
@@ -257,19 +287,32 @@ try {
   const failed = base.failure ? base : signed.failure ? signed : null;
   const report = {
     generatedSource: options.canvas === true ? "canvas" : options.canvas || "chromium-camera",
-    format: failed ? "signlab-browser-unavailable/1" : "signlab-browser-reference/3",
+    format: options.desktop
+      ? "signlab-browser-desktop/1"
+      : failed
+        ? "signlab-browser-unavailable/1"
+        : "signlab-browser-reference/3",
+    ...(options.desktop && {
+      modelId: "desktop-dense",
+      modelSha256: comparisonModels["desktop-dense"].sha256,
+    }),
     requestedDelegate: options.gpu ? "GPU" : "CPU",
     // A live WebGL2 context cannot prove which kernels a task delegated.
     delegate: failed ? "unavailable" : options.gpu ? "unverified" : "CPU",
     ...(failed && { failure: failed.failure, retry: failed.retry }),
     visible: options.visible,
     stages: options.profile,
-    tracking: options.handOnly ? "hands" : "hands-and-pose",
+    tracking: options.desktop ? "single-hand" : options.handOnly ? "hands" : "hands-and-pose",
     browser: "Chromium " + base.browser,
     node: process.version,
     buildSha256: server.buildSha256,
     manifestSha256: budgets.candidateBundle.manifestSha256,
-    camera: { width: 640, height: 480, frameRate: 20, secondsPerPass: options.seconds },
+    camera: {
+      width: 640,
+      height: 480,
+      frameRate: options.frameRate,
+      secondsPerPass: options.seconds,
+    },
     workloads: failed ? {} : { generated: base.generated, ...signed, synthetic: base.synthetic },
     forbiddenRequests,
   };

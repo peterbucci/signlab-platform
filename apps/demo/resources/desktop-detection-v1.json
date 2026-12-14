@@ -1,0 +1,8 @@
+{
+  "format": "signlab-desktop-detection/1",
+  "motion_start_thresh": 0.003,
+  "motion_end_thresh": 0.0015,
+  "k_start_frames": 3,
+  "k_end_frames": 6,
+  "segment_refractory_frames": 5
+}

@@ -39,8 +39,15 @@ Measuring sign recognition accuracy requires separate annotated sessions.
 
 ## Live detection
 
-The browser verifies the original segmenter before applying the local
-[`live-detection-v1.json`](live-detection-v1.json) policy. It compares palm speed with the
+For Dense + Attention #459, [desktop-detection-v1.json](desktop-detection-v1.json) records the
+original desktop thresholds from `src/core/config/thresholds.py`. The implementation follows
+`frontends/live/segmentation/motion_segmenter.py` and the live controller. Motion is the mean
+absolute change across 63 image coordinates in float32. Start on the third consecutive change of at
+least 0.003. End on the sixth consecutive change of at most 0.0015. The desktop feature plan sets
+the ten-observation minimum. Valid segments trigger five frames of cooldown.
+
+For TCN, GRU and shared comparisons the browser verifies the original segmenter before applying the
+local [`live-detection-v1.json`](live-detection-v1.json) policy. It compares palm speed with the
 second-fastest fingertip speed relative to the palm. This allows two moving fingers to start a
 gesture. A single errant tip cannot start one. The noise floor is 4,000 millionths of a normalized
 image coordinate per sample, measured as the sum of absolute x and y changes.
@@ -62,6 +69,8 @@ the Python feature transforms. The desktop model uses
 smoothing. These model exports are for local development only.
 
 The verified constructed calibration policy remains part of the original bundle and the archived
-parity checks. For live predictions [live-decision-v1.json](live-decision-v1.json) uses raw class
-scores, a minimum winning score and a minimum margin over the runner-up. These thresholds are
-provisional. Calibrate on separate development sessions before evaluating on held-out signers.
+parity checks. The desktop predictor has no idle label for this export, so #459 always returns the
+first highest-scoring label on a valid clip, including in comparison mode. For TCN and GRU,
+[live-decision-v1.json](live-decision-v1.json) uses raw class scores, a minimum winning score and a
+minimum margin over the runner-up. These thresholds are provisional. Calibrate on separate
+development sessions before evaluating on held-out signers.

@@ -1,7 +1,12 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
-import { alternatives, isAlternative, modelNames } from "../modelBundle/comparisonModels";
+import {
+  alternatives,
+  isAlternative,
+  modelNames,
+  recognitionProfile,
+} from "../modelBundle/comparisonModels";
 import { benchmarkTiming } from "../performance/benchmark";
 import { HandMark, Icon } from "./Icons";
 import { Results } from "./Results";
@@ -16,6 +21,7 @@ export function Demo() {
   const pending = camera.status === "requesting" || camera.status === "switching";
   const busy = active || paused || pending;
   const ready = !!bundleStatus.active && !previewOnly;
+  const desktop = recognitionProfile(demo.selection).desktop;
   const showModels = !!bundleStatus.active && alternatives.length > 0;
   const mode = previewOnly ? "Preview only" : ready ? "Recognition" : "Verifying model";
   const message = paused
@@ -64,7 +70,8 @@ export function Demo() {
             <input
               type="checkbox"
               checked={demo.selection.compare}
-              disabled={busy}
+              disabled={busy || desktop}
+              aria-describedby="model-hint"
               onChange={(event) =>
                 demo.selectModels({ ...demo.selection, compare: event.target.checked })
               }
@@ -74,13 +81,13 @@ export function Demo() {
           <p id="model-hint">
             {busy
               ? "Stop the camera to change models."
-              : demo.selection.compare
-                ? "Runs each model on one movement. Results may take longer."
-                : demo.selection.primary === "desktop-dense"
-                  ? "Original desktop model. Keep one hand visible for at least 10 frames."
+              : desktop
+                ? "One hand, 30 FPS target. Choose TCN or GRU to compare models."
+                : demo.selection.compare
+                  ? "Compares all models on the same clip using two-hand tracking at 20 FPS."
                   : demo.selection.primary === "attention-gru"
                     ? "Uses hands and body position. Keep your shoulders in view."
-                    : "Default model. Also trained to recognize other motion."}
+                    : "Uses hand movement and can recognize other motion."}
           </p>
         </div>
       )}

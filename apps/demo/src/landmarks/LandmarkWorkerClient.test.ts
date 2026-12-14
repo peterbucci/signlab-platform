@@ -94,6 +94,34 @@ function processMessages(port: ManualWorkerPort): ProcessLandmarkFrame[] {
 }
 
 describe("LandmarkWorkerClient", () => {
+  it("requests single-hand tracking only for an explicit desktop session", async () => {
+    for (const desktop of [false, true]) {
+      const port = new ManualWorkerPort();
+      const client = new LandmarkWorkerClient(port, vi.fn());
+      const hand = new ArrayBuffer(1);
+      const pose = new ArrayBuffer(0);
+      client.initialize(hand, pose, desktop);
+      expect(port.posts[0]).toEqual({
+        message: {
+          type: "initialize",
+          protocolVersion: LANDMARK_WORKER_PROTOCOL_VERSION,
+          ...(desktop && { desktop: true }),
+          handModelBuffer: hand,
+          poseModelBuffer: pose,
+        },
+        transfer: [hand, pose],
+      });
+      const closing = client.close();
+      port.emit({
+        type: "stopped",
+        protocolVersion: LANDMARK_WORKER_PROTOCOL_VERSION,
+        failureCount: 0,
+      });
+      await closing;
+      expect(port.terminate).toHaveBeenCalledOnce();
+    }
+  });
+
   it("isolates rapid restarts while the old worker and its pending frame are busy", async () => {
     const trace: TimingEvent[] = [];
     const previous = new ManualWorkerPort();

@@ -57,7 +57,8 @@ Keep related code together under `apps/demo/src/`. Use these boundaries when ada
 | `corrections/` | Explicitly opted-in local feedback, isolated from recognition |
 
 Keep each worker with its protocol, client, implementation and tests. For example, a change
-to when a gesture ends belongs in `inference/candidateEvents.ts` and `candidateEvents.test.ts`.
+to when a gesture ends belongs in `inference/candidateEvents.ts` for TCN and GRU, or
+`inference/desktopEvents.ts` for desktop run 459. Update the adjacent detector tests.
 Exercise its effect on consecutive gestures in `live/liveRecognitionSession.test.ts`. The React
 view subscribes to session transitions. Algorithms must be testable without a camera or DOM.
 

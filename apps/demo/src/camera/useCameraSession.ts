@@ -99,13 +99,13 @@ function cameraError(error: unknown): Pick<CameraSessionState, "status" | "messa
   };
 }
 
-function videoConstraints(deviceId?: string): MediaStreamConstraints {
+function videoConstraints(frameRate: 20 | 30, deviceId?: string): MediaStreamConstraints {
   return {
     audio: false,
     video: {
       width: { ideal: 640 },
       height: { ideal: 480 },
-      frameRate: { ideal: 20 },
+      frameRate: { ideal: frameRate },
       ...(deviceId === undefined
         ? { facingMode: { ideal: "user" } }
         : { deviceId: { exact: deviceId } }),
@@ -113,7 +113,11 @@ function videoConstraints(deviceId?: string): MediaStreamConstraints {
   };
 }
 
-export function useCameraSession(environment?: CameraEnvironment, timing?: TimingSink) {
+export function useCameraSession(
+  environment?: CameraEnvironment,
+  timing?: TimingSink,
+  frameRate: 20 | 30 = 20,
+) {
   const [cameraEnvironment] = useState(() => environment ?? browserCameraEnvironment());
   const [state, setState] = useState(() => initialState(cameraEnvironment));
   const streamRef = useRef<MediaStream | null>(null);
@@ -239,7 +243,7 @@ export function useCameraSession(environment?: CameraEnvironment, timing?: Timin
           : "Waiting for you to choose whether to allow camera access…",
       }));
       try {
-        const constraints = videoConstraints(deviceId);
+        const constraints = videoConstraints(frameRate, deviceId);
         let stream: MediaStream;
         timing?.record({ kind: "permissionStart" });
         try {
@@ -262,7 +266,7 @@ export function useCameraSession(environment?: CameraEnvironment, timing?: Timin
         }
       }
     },
-    [cameraEnvironment, commitStream, timing],
+    [cameraEnvironment, commitStream, timing, frameRate],
   );
 
   const start = useCallback(() => requestStream(), [requestStream]);

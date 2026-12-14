@@ -1,9 +1,18 @@
 import { describe, expect, it } from "vitest";
 
-import { decideCandidate, scoreCandidate, scoreLive } from "./candidateDecision";
+import { decideCandidate, scoreCandidate, scoreDesktop, scoreLive } from "./candidateDecision";
 import policy from "../../resources/popsign-constructed-calibration-policy-v1.json";
 
 describe("live decisions", () => {
+  it("preserves the original five-class desktop argmax, including close calls and ties", () => {
+    const weak = [0.24, 0.25, 0.2, 0.19, 0.12];
+    expect(scoreDesktop(weak)?.decision).toEqual({ kind: "target", label: "no", confidence: 0.25 });
+    expect(scoreLive(weak, 5)?.decision.kind).toBe("abstain");
+    expect(scoreDesktop([0.2, 0.2, 0.2, 0.2, 0.2])?.decision).toMatchObject({ label: "hello" });
+    expect(scoreDesktop([0, 0, 0, 0, 0, 1])).toBeNull();
+    expect(scoreDesktop([0, 0, 0, 0, Number.NaN])).toBeNull();
+    expect(scoreDesktop([0, 0, 0, 0, 0])).toBeNull();
+  });
   it("keeps the model score and rejects weak, tied or closely ranked leaders", () => {
     const weak = scoreLive([0.4, 0.3, 0.1, 0.1, 0.05, 0.05], 6);
     expect(weak?.rankedScores[0]).toEqual({ label: "hello", confidence: 0.4 });
