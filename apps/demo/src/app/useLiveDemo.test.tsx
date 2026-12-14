@@ -474,10 +474,18 @@ describe("recognition and recovery", () => {
     act(() => onState(watching(2)));
     expect(result.current.snapshot?.diagnostics?.processedFrames).toBe(1);
     expect(result.current.snapshot?.diagnostics?.droppedFrames).toBe(3);
-    clock.mockReturnValue(1250);
-    act(() => onState(watching(3)));
-    expect(result.current.snapshot?.diagnostics?.processedFrames).toBe(3);
-    act(() => onState({ ...watching(4), phase: "recording" }));
+    const published = [];
+    for (let frame = 1; frame <= 20; frame++) {
+      const before = result.current.snapshot;
+      clock.mockReturnValue(1000 + frame * 50);
+      act(() => onState(watching(frame + 2)));
+      if (before !== result.current.snapshot) published.push(frame);
+    }
+    expect(published).toEqual([5, 10, 15, 20]);
+    act(() => onState({ ...watching(23), phase: "recording" }));
     expect(result.current.snapshot?.phase).toBe("recording");
+    act(() => onState({ ...watching(24), phase: "classifying" }));
+    expect(result.current.snapshot?.phase).toBe("classifying");
+    expect(result.current.snapshot?.diagnostics?.processedFrames).toBe(24);
   });
 });

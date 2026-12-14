@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
+import type { TimingEvent } from "../performance/timing";
 import {
   LandmarkWorkerClient,
   type LandmarkClientEvent,
@@ -93,6 +94,96 @@ function processMessages(port: ManualWorkerPort): ProcessLandmarkFrame[] {
 }
 
 describe("LandmarkWorkerClient", () => {
+  it("isolates rapid restarts while the old worker and its pending frame are busy", async () => {
+    const trace: TimingEvent[] = [];
+    const previous = new ManualWorkerPort();
+    const oldEvents = vi.fn<(event: LandmarkClientEvent) => void>();
+    const oldClient = new LandmarkWorkerClient(previous, oldEvents, {
+      draining: false,
+      record: (event) => trace.push(event),
+    });
+    oldClient.initialize(new ArrayBuffer(1), new ArrayBuffer(1));
+    previous.emit(ready());
+    const active = frame();
+    const displaced = frame();
+    const pending = frame();
+    oldClient.submitFrame(active.bitmap, 500);
+    oldClient.submitFrame(displaced.bitmap, 550);
+    oldClient.submitFrame(pending.bitmap, 600);
+    const closing = oldClient.close();
+    expect(oldClient.close()).toBe(closing);
+    expect(oldClient.metrics()).toMatchObject({
+      pendingFrames: 0,
+      inFlightFrames: 0,
+      droppedFrames: 1,
+    });
+    expect(displaced.close).toHaveBeenCalledOnce();
+    expect(pending.close).toHaveBeenCalledOnce();
+    expect(active.close).not.toHaveBeenCalled(); // Ownership transferred to the worker.
+    expect(processMessages(previous)).toHaveLength(1);
+
+    const next = new ManualWorkerPort();
+    const currentEvents = vi.fn<(event: LandmarkClientEvent) => void>();
+    const client = new LandmarkWorkerClient(next, currentEvents);
+    client.initialize(new ArrayBuffer(1), new ArrayBuffer(1));
+    next.emit(ready());
+    client.submitFrame(frame().bitmap, 30);
+    // Both sessions legitimately use frame zero.
+    const late = completedFrame(processMessages(previous)[0]!);
+    previous.emit(late);
+    previous.emit(ready());
+    expect(oldEvents.mock.calls.map(([event]) => event.type)).toEqual(["ready", "frame-dropped"]);
+    expect(currentEvents).toHaveBeenCalledOnce();
+    expect(trace).toEqual([
+      { kind: "dispatch", seq: 0 },
+      { kind: "canceled", seq: 0 },
+      { kind: "canceled", seq: 2 },
+      { kind: "late" },
+    ]);
+
+    const stopped = {
+      type: "stopped",
+      protocolVersion: LANDMARK_WORKER_PROTOCOL_VERSION,
+      failureCount: 0,
+    } as const;
+    previous.emit(stopped);
+    await closing;
+    expect(previous.terminate).toHaveBeenCalledOnce();
+    previous.emit(late);
+    next.emit(completedFrame(processMessages(next)[0]!));
+    expect(currentEvents.mock.calls.map(([event]) => event.type)).toEqual(["ready", "frame"]);
+    expect(currentEvents).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        frameId: 0,
+        relativeTimestampUs: 0,
+      }),
+    );
+    const done = client.close();
+    next.emit(stopped);
+    await done;
+    expect(next.terminate).toHaveBeenCalledOnce();
+  });
+
+  it("terminates a stalled worker and ignores its late reply after the timeout", async () => {
+    vi.useFakeTimers();
+    try {
+      const port = new ManualWorkerPort();
+      const emit = vi.fn();
+      const client = new LandmarkWorkerClient(port, emit);
+      client.initialize(new ArrayBuffer(1), new ArrayBuffer(1));
+      port.emit(ready());
+      client.submitFrame(frame().bitmap, 0);
+      const done = client.close(50);
+      vi.advanceTimersByTime(50);
+      await done;
+      port.emit(completedFrame(processMessages(port)[0]!));
+      expect(emit).toHaveBeenCalledOnce();
+      expect(port.terminate).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("times actual dispatch using source sequence numbers across queue replacements", () => {
     const port = new ManualWorkerPort();
     const events: LandmarkClientEvent[] = [];

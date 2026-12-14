@@ -67,6 +67,16 @@ network isolation. MediaPipe processes generated frames. The ONNX worker receive
 synthetic landmark sequence with an expected decision of `yes`. Assess real gesture accuracy and
 latency separately using the [performance protocol](../../docs/PERFORMANCE.md).
 
+### Stress worker scheduling
+
+With the same local assets in the default directories or set through the environment variables
+above, run `node browser/scheduling.mjs`. This Chromium check uses the real workers with synthetic
+pixels and controlled timestamps. It repeats 24 callbacks at 50 ms source intervals, first idle and
+then toggling the React mirror control on every callback. Holding each initial worker reply for a
+burst of six inputs forces eight processed and sixteen replaced frames per pass. The check also
+stops with both slots full, restarts and delivers a stale reply. Worker time excludes the injected
+delay. The transport estimate includes it. Use these counts to verify scheduling only.
+
 ## Measure camera performance
 
 Run `npm run --silent benchmark:reference -- --pairs=1 --seconds=3` for a short check with the

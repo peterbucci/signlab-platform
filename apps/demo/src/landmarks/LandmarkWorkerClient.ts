@@ -207,6 +207,13 @@ export class LandmarkWorkerClient {
       return this.closePromise;
     }
     this.acceptingFrames = false;
+    // Stop owns both outstanding outcomes. The worker still owns the transferred bitmap.
+    if (this.inFlightFrameId !== null) {
+      this.timing?.record({ kind: "canceled", seq: this.inFlightFrameId });
+      this.inFlightFrameId = null;
+    }
+    if (this.pendingFrame)
+      this.timing?.record({ kind: "canceled", seq: this.pendingFrame.frameId });
     this.releasePending();
     this.closePromise = new Promise<void>((resolve) => {
       this.finishClose = resolve;
@@ -215,18 +222,17 @@ export class LandmarkWorkerClient {
       this.finalizeClose();
       return this.closePromise;
     }
+    this.closeTimer = setTimeout(() => {
+      this.finalizeClose();
+    }, timeoutMs);
     try {
       this.port.post({
         type: "stop",
         protocolVersion: LANDMARK_WORKER_PROTOCOL_VERSION,
       });
     } catch {
-      this.failTransport();
-      return this.closePromise;
-    }
-    this.closeTimer = setTimeout(() => {
       this.finalizeClose();
-    }, timeoutMs);
+    }
     return this.closePromise;
   }
 
@@ -285,6 +291,13 @@ export class LandmarkWorkerClient {
   }
 
   private handleMessage(message: LandmarkWorkerOutputMessage): void {
+    if (this.finalized) return;
+    // An old worker can finish a frame after stop while its replacement is already live.
+    if (!this.acceptingFrames) {
+      if (message.type === "frame") this.timing?.record({ kind: "late" });
+      if (message.type === "stopped" || message.type === "failure") this.finalizeClose();
+      return;
+    }
     if (message.protocolVersion !== LANDMARK_WORKER_PROTOCOL_VERSION) {
       this.failTransport();
       return;
@@ -328,6 +341,7 @@ export class LandmarkWorkerClient {
 
   private failTransport(): void {
     if (this.failed) return;
+    if (!this.acceptingFrames) return this.finalizeClose();
     this.failed = true;
     this.ready = false;
     this.acceptingFrames = false;
