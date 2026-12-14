@@ -1,0 +1,135 @@
+import assert from "node:assert/strict";
+import { lstat, mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { request } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+
+import { budgets, candidatePrefix, loadAssets, readAsset, sha256 } from "./assets.mjs";
+import { staticFiles } from "./checkRelease.mjs";
+import { buildSnapshot, serve } from "./local.mjs";
+
+async function fixture(t) {
+  const root = await mkdtemp(join(tmpdir(), "signlab-test-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await writeFile(join(root, "index.html"), "<title>Preview</title>");
+  return root;
+}
+
+test("missing candidate selects preview, untrusted or oversized manifests fail before parsing", async (t) => {
+  const root = await fixture(t);
+  assert.equal((await loadAssets(root, root)).size, 0);
+  const manifest = join(root, "manifest.json");
+  await writeFile(manifest, "{}");
+  await assert.rejects(loadAssets(root, root), /demo.asset.integrity/);
+  await writeFile(manifest, Buffer.alloc(budgets.candidateBundle.manifestBytes));
+  await assert.rejects(loadAssets(root, root), /demo.asset.integrity/);
+  await writeFile(manifest, Buffer.alloc(budgets.candidateBundle.maximumBytes + 1));
+  await assert.rejects(loadAssets(root, root), /demo.asset.integrity/);
+});
+
+test("asset reads enforce size, digest, relative names and non-linked paths", async (t) => {
+  const root = await fixture(t);
+  const bytes = Buffer.from("synthetic");
+  const spec = { size_bytes: bytes.length, sha256: sha256(bytes) };
+  await mkdir(join(root, "golden"));
+  await writeFile(join(root, "golden", "fixture"), bytes);
+  assert.deepEqual(await readAsset(root, "golden/fixture", spec), bytes);
+  await writeFile(join(root, "golden", "fixture"), Buffer.alloc(bytes.length));
+  await assert.rejects(readAsset(root, "golden/fixture", spec), /demo.asset.integrity/);
+  for (const name of ["../fixture", "/fixture", "a\\b", "a/./b", "x:stream", "a//b"]) {
+    await assert.rejects(readAsset(root, name, spec), /demo.asset.path/);
+  }
+  await assert.rejects(readAsset(root, "index.html/fixture", spec), /demo.asset.path/);
+  await assert.rejects(readAsset(root, "golden", spec), /demo.asset.path/);
+  try {
+    await symlink(join(root, "golden"), join(root, "link"), "junction");
+  } catch (error) {
+    if (process.platform !== "win32" || error.code !== "EPERM") throw error;
+    t.diagnostic("Windows denied link creation. Non-directory and regular-file checks ran.");
+    return;
+  }
+  await assert.rejects(readAsset(root, "link/fixture", spec), /demo.asset.path/);
+});
+
+test("release guard rejects candidate configuration, models and oversized chunks", async (t) => {
+  const root = await fixture(t);
+  for (const name of ["model.onnx", "landmarker.task", "manifest.json", "bundle.map"]) {
+    const path = join(root, name);
+    await writeFile(path, "invalid");
+    await assert.rejects(staticFiles(root), /demo.dist.unexpected_file/);
+    await rm(path);
+  }
+  const script = join(root, "app.js");
+  for (const config of [candidatePrefix, budgets.candidateBundle.manifestSha256]) {
+    await writeFile(script, config);
+    await assert.rejects(staticFiles(root), /demo.dist.private_candidate/);
+  }
+  await writeFile(script, Buffer.alloc(budgets.staticAssets.largestJavaScriptBytesMaximum + 1));
+  await assert.rejects(staticFiles(root), /demo.dist.largestJavaScriptBytes/);
+});
+
+test("staging removes temporary output after success, build failure or failed checks", async () => {
+  for (const outcome of ["success", "build", "check"]) {
+    let root;
+    const build = async ({ build, define, publicDir }) => {
+      root = build.outDir;
+      assert.equal(publicDir, false);
+      assert.equal(
+        JSON.parse(define["import.meta.env.VITE_SIGNLAB_TRUSTED_MODEL_MANIFEST_SHA256"]),
+        budgets.candidateBundle.manifestSha256,
+      );
+      await writeFile(join(root, "index.html"), "snapshot");
+      if (outcome === "build") throw new Error("build failed");
+      if (outcome === "check") await writeFile(join(root, "bad.task"), "unexpected");
+    };
+    const result = buildSnapshot(build, true);
+    if (outcome === "success")
+      assert.equal((await result).get("/index.html").toString(), "snapshot");
+    else await assert.rejects(result, outcome === "build" ? /build failed/ : /unexpected_file/);
+    await assert.rejects(lstat(root), { code: "ENOENT" });
+  }
+});
+
+test("loopback serves only exact verified assets and closes idempotently", async (t) => {
+  const root = await fixture(t);
+  const loader = "vision_wasm_module_internal-123.js";
+  await writeFile(join(root, loader), "export {}");
+  const server = await serve(root);
+  t.after(() => server.close());
+  assert.match(server.origin, /^http:\/\/127\.0\.0\.1:\d+$/);
+  await writeFile(join(root, "index.html"), "changed");
+  const home = await fetch(server.origin);
+  assert.equal(await home.text(), "<title>Preview</title>");
+  assert.equal(home.headers.get("cache-control"), "no-store");
+  for (const task of ["hand", "pose"]) {
+    const url = "/" + loader + "?task=" + task;
+    assert.ok(server.paths.includes(url));
+    const response = await fetch(server.origin + url);
+    assert.match(response.headers.get("content-type"), /javascript/);
+    assert.equal(await response.text(), "export {}");
+  }
+  assert.equal((await fetch(server.origin, { method: "HEAD" })).status, 200);
+  assert.equal((await fetch(server.origin, { method: "POST" })).status, 405);
+  for (const path of [
+    "/models/candidate/manifest.json",
+    "/index.html?x=1",
+    "/.env",
+    "/not-found",
+  ]) {
+    assert.equal((await fetch(server.origin + path)).status, 404);
+  }
+  const external = { headers: { Origin: "https://example.invalid" } };
+  assert.equal((await fetch(server.origin, external)).status, 403);
+  const hostStatus = await new Promise((accept, reject) => {
+    request(server.origin, { headers: { Host: "example.invalid" } }, (response) => {
+      response.resume();
+      accept(response.statusCode);
+    })
+      .on("error", reject)
+      .end();
+  });
+  assert.equal(hostStatus, 403);
+  await server.close();
+  await assert.rejects(fetch(server.origin));
+});
