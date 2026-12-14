@@ -51,6 +51,7 @@ export type BodyAnchors = readonly [
 ];
 
 export interface InitializeLandmarkWorker {
+  readonly benchmarkGpu?: true;
   readonly type: "initialize";
   readonly protocolVersion: typeof LANDMARK_WORKER_PROTOCOL_VERSION;
   readonly handModelBuffer: ArrayBuffer;
@@ -75,6 +76,7 @@ export type LandmarkWorkerInputMessage =
   InitializeLandmarkWorker | ProcessLandmarkFrame | StopLandmarkWorker;
 
 export interface LandmarkWorkerReady {
+  readonly benchmarkGpu?: "webgl2";
   readonly type: "ready";
   readonly protocolVersion: typeof LANDMARK_WORKER_PROTOCOL_VERSION;
   readonly startupMs: number;
@@ -109,10 +111,14 @@ export interface InvalidLandmarkFrame extends LandmarkFrameBase {
 export type LandmarkFrameMessage = ValidLandmarkFrame | InvalidLandmarkFrame;
 
 export interface LandmarkWorkerFailure {
+  readonly benchmarkGpu?: import("./benchmarkGpu").GpuTrialError["reason"];
   readonly type: "failure";
   readonly protocolVersion: typeof LANDMARK_WORKER_PROTOCOL_VERSION;
-  readonly stage: "initialization" | "protocol";
-  readonly code: "extraction.runtime.initialization.failed" | "extraction.protocol.invalid";
+  readonly stage: "initialization" | "protocol" | "inference";
+  readonly code:
+    | "extraction.runtime.initialization.failed"
+    | "extraction.protocol.invalid"
+    | "extraction.runtime.inference.failed";
   readonly failureCount: number;
 }
 

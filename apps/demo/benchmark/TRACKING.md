@@ -34,3 +34,29 @@ at real speed. Track per-prompt recall, extra misses, duplicates, false activati
 failures, label and boundary agreement and annotated end-to-visible latency alongside frame loss and
 worker time. Exclude truncated or looped comparisons. Missing evidence leaves the decision
 inconclusive. Keep full CPU as the fallback.
+
+## Delegate trial
+
+```sh
+npm run --silent benchmark:reference -- --gpu --pairs=1 --seconds=3
+npm run --silent benchmark:compare -- --contrast=delegate
+```
+
+The comparison checks that both arms use the same build. Both use full tracking unless `--hand-only`
+is supplied for the entire delegate comparison. The ONNX classifier stays on WASM. Run a separate
+series for `--visible`. Compare like-for-like development sessions and device conditions. Changing
+camera settings requires a separate test.
+
+The worker explicitly requests the MediaPipe GPU delegate with an independent WebGL2 canvas for each
+task. It rejects missing WebGL2 support, major performance caveats and recognized software
+renderers. A live canvas does not establish which kernels ran on the GPU. The pinned Tasks API
+exposes no delegate getter, so a successful request reports `delegate: "unverified"`. Rule out
+silent fallback with an independent device trace before recommending acceleration. Do not publish
+renderer identifiers or profiles.
+
+An unsupported context, initialization failure or lost context invalidates the trial. The benchmark
+requires camera shutdown and makes one three-second CPU retry in a fresh context. It reports
+`signlab-browser-unavailable/1` with the reason, separate CPU startup cost and frame counts, and no
+GPU samples. An unsuccessful retry fails the command. The benchmark never promotes a profile. Use
+`npm test -- benchmarkGpu` to exercise unavailable acceleration, software rendering, partial
+initialization, mid-frame context loss and CPU restart.

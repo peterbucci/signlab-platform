@@ -70,7 +70,7 @@ function installPlayback() {
 async function run() {
   const manifest = await realpath(resolve(process.argv[2] ?? ""));
   const index = Number(process.argv[3] ?? 0);
-  check(Number.isSafeInteger(index) && index >= 0 && process.argv.length <= 5, "replay.arguments");
+  check(Number.isSafeInteger(index) && index >= 0 && process.argv.length <= 6, "replay.arguments");
   const audit = fileURLToPath(new URL("../../../tools/check_sessions.py", import.meta.url));
   // A failed Python process can also exit with 1. Require the checker's
   // explicit coverage result and ensure the audited manifest did not change.
@@ -95,8 +95,13 @@ async function run() {
     durationUs,
     intervals: intervals.map(({ label, startUs, endUs }) => ({ label, startUs, endUs })),
   };
-  const handOnly = process.argv[4] === "--hand-only";
-  check(process.argv.length <= 4 || handOnly, "replay.arguments");
+  const flags = process.argv.slice(4);
+  check(
+    flags.every((flag) => ["--hand-only", "--gpu"].includes(flag)),
+    "replay.arguments",
+  );
+  const handOnly = flags.includes("--hand-only");
+  const gpu = flags.includes("--gpu");
   let browser, server;
   try {
     server = await startLocal({ port: 0, benchmark: true, profile: true, handOnly });
@@ -105,6 +110,10 @@ async function run() {
     const { context, traffic } = await createCheckedContext(browser, server, true);
     const page = await context.newPage();
     page.on("pageerror", () => traffic.errors++);
+    if (gpu)
+      await page.addInitScript(() => {
+        window.__signlabBenchmarkGpu = "requested";
+      });
     await page.goto(server.origin);
     await waitMode(page, "Recognition");
     await page.evaluate(installPlayback);
@@ -112,6 +121,8 @@ async function run() {
     await page.evaluate((input) => window.__signlabBenchmark.annotate(input), session);
     await start(page);
     await page.waitForFunction(() => window.__signlabBenchmark.ready);
+    if (gpu)
+      check(await page.evaluate(() => window.__signlabBenchmarkGpu === "webgl2"), "replay.gpu");
     const requests = traffic.requests;
     await context.setOffline(true);
     await page.evaluate((input) => window.playSession(input), session);
@@ -127,6 +138,7 @@ async function run() {
     process.stdout.write(
       JSON.stringify({
         format: "signlab-annotated/1",
+        delegate: gpu ? "unverified" : "CPU",
         tracking: handOnly ? "hands" : "hands-and-pose",
         buildSha256: server.buildSha256,
         browser: browser.version(),

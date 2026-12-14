@@ -9,6 +9,7 @@ import {
   type LandmarkWorkerOutputMessage,
   type ProcessLandmarkFrame,
 } from "./protocol";
+import { GpuTrialError } from "./benchmarkGpu";
 import type { LandmarkDetector, LandmarkModelBuffers } from "./mediapipeRuntime";
 import { HandIdentityTracker, type HandDetection, type TrackedDetections } from "./tracking";
 
@@ -69,7 +70,7 @@ export class LandmarkWorkerSession {
       return;
     }
     if (message.type === "initialize") {
-      await this.initialize(message.handModelBuffer, message.poseModelBuffer);
+      await this.initialize(message);
       return;
     }
     if (message.type === "process-frame") {
@@ -79,10 +80,7 @@ export class LandmarkWorkerSession {
     this.stop();
   }
 
-  private async initialize(
-    handModelBuffer: ArrayBuffer,
-    poseModelBuffer: ArrayBuffer,
-  ): Promise<void> {
+  private async initialize(models: LandmarkModelBuffers): Promise<void> {
     if (this.stopped || this.initializing || this.detector !== undefined) {
       this.failProtocol();
       return;
@@ -90,7 +88,7 @@ export class LandmarkWorkerSession {
     this.initializing = true;
     const startedAt = now();
     try {
-      const detector = await this.createDetector({ handModelBuffer, poseModelBuffer });
+      const detector = await this.createDetector(models);
       if (this.stopped) {
         detector.close();
         return;
@@ -98,14 +96,16 @@ export class LandmarkWorkerSession {
       this.detector = detector;
       this.post({
         type: "ready",
+        ...(detector.benchmarkGpu && { benchmarkGpu: detector.benchmarkGpu }),
         protocolVersion: LANDMARK_WORKER_PROTOCOL_VERSION,
         startupMs: now() - startedAt,
         failureCount: this.failureCount,
       });
-    } catch {
+    } catch (error) {
       this.failureCount += 1;
       this.post({
         type: "failure",
+        ...(error instanceof GpuTrialError && { benchmarkGpu: error.reason }),
         protocolVersion: LANDMARK_WORKER_PROTOCOL_VERSION,
         stage: "initialization",
         code: "extraction.runtime.initialization.failed",
@@ -157,8 +157,20 @@ export class LandmarkWorkerSession {
         processingMs: now() - startedAt,
         failureCount: this.failureCount,
       });
-    } catch {
+    } catch (error) {
       this.failureCount += 1;
+      if (error instanceof GpuTrialError) {
+        this.post({
+          type: "failure",
+          stage: "inference",
+          benchmarkGpu: error.reason,
+          protocolVersion: LANDMARK_WORKER_PROTOCOL_VERSION,
+          code: "extraction.runtime.inference.failed",
+          failureCount: this.failureCount,
+        });
+        this.stop();
+        return;
+      }
       this.post({
         type: "frame",
         protocolVersion: LANDMARK_WORKER_PROTOCOL_VERSION,
