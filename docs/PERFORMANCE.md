@@ -144,3 +144,35 @@ load, then with approved signing sessions. Keep the live frame rate, resolution 
 thresholds fixed. There were no finalized events or sign latency samples here.
 
 See the [private session checks](EVALUATION.md) for consent, coverage, label validation and outstanding data needs.
+
+## Hand-only trial (#43)
+
+Run from `apps/demo` with the [tracking comparison](../apps/demo/benchmark/TRACKING.md) setup.
+
+```sh
+node benchmark/compare.mjs --contrast=pose --canvas --pairs=2 --seconds=5
+```
+
+Headless Chromium 151.0.7922.34 on the Windows laptop described in the stage baseline.
+Each row is a short diagnostic pass. Round two reversed the order. The input was a generated
+canvas without hands. Worker, startup and gap times are in milliseconds. Missing callbacks and
+replacements are counted against the delivered source. These short passes include startup effects.
+
+| Round | Requested | Pass | Startup | Worker p95 | FPS | Processed / source | Replaced | Missing | Loss (%) | Gap p95 | Gaps >100 ms |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | hands-and-pose | cold | 735.10 | 36.20 | 17.73 | 89 / 90 | 1 | 0 | 1.11 | 93.56 | 1 |
+| 1 | hands-and-pose | warm | 442.60 | 36.50 | 17.94 | 90 / 92 | 2 | 0 | 2.17 | 93.65 | 1 |
+| 1 | hands | cold | 679.40 | 24.30 | 17.74 | 89 / 89 | 0 | 0 | 0.00 | 93.30 | 0 |
+| 1 | hands | warm | 360.40 | 25.00 | 17.77 | 89 / 89 | 0 | 0 | 0.00 | 93.63 | 0 |
+| 2 | hands | cold | 629.70 | 25.50 | 17.13 | 86 / 86 | 0 | 0 | 0.00 | 93.79 | 0 |
+| 2 | hands | warm | 359.10 | 25.50 | 17.75 | 89 / 89 | 0 | 0 | 0.00 | 93.85 | 0 |
+| 2 | hands-and-pose | cold | 603.90 | 36.50 | 17.75 | 89 / 91 | 2 | 0 | 2.20 | 93.39 | 1 |
+| 2 | hands-and-pose | warm | 433.90 | 37.40 | 17.17 | 86 / 87 | 1 | 0 | 1.15 | 94.78 | 0 |
+
+Model `sha256:a2277b8cd4f7f738080594977e59b9942dc31d456e0d00b365287325c14c2954`
+
+- hands build `sha256:64bc33f853b203f9fa30b92a7b8efc81dbc02bba8b94ef5300e8a5e3d2a94b2f`
+- hands-and-pose build `sha256:c52e586edc568ab25e6a5480396d604351edd0bc15b2683810e69f12b3a0baa3`
+
+Keep full CPU tracking. Hand-only tracking changes pose availability. Its effect on real signs is unresolved.
+No sign latency or class errors could be measured. Repeat on approved sessions before adoption.

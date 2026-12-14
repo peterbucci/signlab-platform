@@ -62,11 +62,13 @@ class InProcessInferencePort implements CandidateInferenceWorkerPort {
   private readonly worker: CandidateInferenceSession;
   private resolveStopped: () => void = () => undefined;
 
-  constructor() {
+  constructor(forceOther = false) {
     this.stopped = new Promise((resolveStopped) => (this.resolveStopped = resolveStopped));
     let clock = 0;
     this.worker = new CandidateInferenceSession(
-      createCandidateInferenceEngine,
+      forceOther
+        ? () => Promise.resolve({ run: () => Promise.resolve([0, 0, 0, 0, 0, 1]), close() {} })
+        : createCandidateInferenceEngine,
       (message) => {
         this.messageListener(message);
         if (message.type === "stopped") this.resolveStopped();
@@ -139,14 +141,21 @@ function modelBundle(): VerifiedModelBundle {
   } as unknown as VerifiedModelBundle;
 }
 
-async function runReplay() {
+async function runReplay(withPose = false, forceOther = false) {
   let emitLandmark: (event: LandmarkClientEvent) => void = () => undefined;
   let port: InProcessInferencePort | undefined;
   let resolveReady: () => void = () => undefined;
   let resolveResult: (result: CandidateInferenceResult) => void = () => undefined;
   const ready = new Promise<void>((resolve) => (resolveReady = resolve));
   const result = new Promise<CandidateInferenceResult>((resolve) => (resolveResult = resolve));
-  const emittedFrames = replay.steps.map(frame);
+  const emittedFrames = replay.steps.map(frame).map((source) => {
+    if (!withPose) return source;
+    const bodyAnchors = source.bodyAnchors.map((anchor, i) => {
+      const point = { x: 0.1 * i, y: 0.4, z: 0, visibility: null, presence: null };
+      return { ...anchor, present: true, imagePoint: point, worldPoint: point };
+    }) as unknown as BodyAnchors;
+    return { ...source, bodyAnchors };
+  });
   const bundle = modelBundle();
   const session = new LiveRecognitionSession({
     bundle,
@@ -171,7 +180,7 @@ async function runReplay() {
       };
     },
     createInferenceClient: (onEvent) => {
-      port = new InProcessInferencePort();
+      port = new InProcessInferencePort(forceOther);
       return new CandidateInferenceWorkerClient(port, onEvent);
     },
   });
@@ -187,6 +196,12 @@ async function runReplay() {
 }
 
 describe("live post-landmark replay", () => {
+  it("rejects non-target motion the same way with and without pose", async () => {
+    const full = await runReplay(true, true);
+    const hands = await runReplay(false, true);
+    expect(full.result.decision.kind).toBe("other");
+    expect(hands.result).toEqual(full.result);
+  });
   it(`${replay.fixtureId} deterministically replays ${replay.bundle.id}@${replay.bundle.version}`, async () => {
     const first = await runReplay();
     const second = await runReplay();
@@ -227,6 +242,14 @@ describe("live post-landmark replay", () => {
         Math.abs(score.confidence - expected.rankedScores[index]!.confidence),
       ).toBeLessThanOrEqual(expected.scoreAbsoluteTolerance);
     });
+    const full = await runReplay(true);
+    expect(full.inputs[0]!.frames.map((item) => item.relativeTimestampUs)).toEqual(
+      expected.event.inferenceTimestampsUs,
+    );
+    expect(full.inputs[0]!.frames[0]!.bodyAnchors).not.toEqual(
+      first.inputs[0]!.frames[0]!.bodyAnchors,
+    );
+    expect(full.result).toEqual(first.result);
     expect(second.inputs).toEqual(first.inputs);
     expect(second.result).toEqual(first.result);
   });

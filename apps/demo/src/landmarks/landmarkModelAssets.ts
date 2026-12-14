@@ -67,12 +67,15 @@ export async function loadLandmarkModelAssets(
     documentBaseUrl: globalThis.location?.href,
   },
   signal?: AbortSignal,
+  handOnly = import.meta.env.SIGNLAB_HAND_ONLY === true,
 ): Promise<LandmarkModelAssetBuffers> {
   if (signal?.aborted) fail("landmark.models.unavailable");
   if (environment.subtle === undefined) fail("landmark.models.environment.unsupported");
   const [handModelBuffer, poseModelBuffer] = await Promise.all([
     loadOne(TASKS[0], environment, signal),
-    loadOne(TASKS[1], environment, signal),
+    // The benchmark keeps the existing transferable message shape. Only an
+    // explicitly hand-only worker will accept this empty pose buffer.
+    handOnly ? new ArrayBuffer(0) : loadOne(TASKS[1], environment, signal),
   ]);
   if (signal?.aborted) fail("landmark.models.unavailable");
   return { handModelBuffer, poseModelBuffer };

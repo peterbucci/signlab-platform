@@ -99,6 +99,19 @@ describe("loadLandmarkModelAssets", () => {
     });
   });
 
+  it("never requests the pose asset for hand-only timing and still verifies hands", async () => {
+    const injected = environment();
+    const buffers = await loadLandmarkModelAssets(injected, undefined, true);
+    expect(injected.fetch).toHaveBeenCalledTimes(1);
+    expect(buffers.handModelBuffer.byteLength).toBe(HAND_SIZE);
+    expect(buffers.poseModelBuffer.byteLength).toBe(0);
+    const corrupt = environment({ subtle: mockSubtle(() => Promise.resolve(new ArrayBuffer(32))) });
+    await expectedCode(
+      loadLandmarkModelAssets(corrupt, undefined, true),
+      "landmark.models.digest_mismatch",
+    );
+  });
+
   it("uses fixed same-origin, subpath-safe model URLs", async () => {
     const injected = environment({
       documentBaseUrl: "https://example.test/signlab/",

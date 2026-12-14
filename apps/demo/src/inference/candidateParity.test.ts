@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 import policy from "../../resources/popsign-constructed-calibration-policy-v1.json";
 import plan from "../../resources/hand-local-64-1.default.json";
 import fixture from "../../fixtures/candidate-runtime-goldens-v1.json";
+import { absentBodyAnchors, type BodyAnchors } from "../landmarks/protocol";
 import { CANDIDATE_LABELS, decideCandidate } from "./candidateDecision";
 import { createCandidateInferenceEngine } from "./candidateInferenceSession";
 import { preprocessCandidate } from "./candidatePreprocessing";
@@ -124,6 +125,33 @@ describe("candidate runtime golden parity", () => {
     expect(expected.portableSequenceSha256).toMatch(/^sha256:[0-9a-f]{64}$/);
     expect(tensorHash(actual.values)).toBe(expected.tensorSha256);
   });
+
+  it.each(fixture.preprocessingCases)(
+    "keeps the model input when pose is removed for $id",
+    (source) => {
+      // The goldens have absent shoulders. Add a visible shoulder pair to the
+      // same (including mirrored, missing-hand and interpolated) observations.
+      const anchors = absentBodyAnchors().map((anchor, i) => {
+        const imagePoint = { x: 0.2 + i * 0.1, y: 0.3, z: 0, visibility: null, presence: null };
+        return { ...anchor, imagePoint, worldPoint: imagePoint, present: true };
+      }) as unknown as BodyAnchors;
+      const run = (bodyAnchors: BodyAnchors) =>
+        preprocessCandidate(
+          (source.frames as unknown as PreprocessArguments[0]).map((frame) => ({
+            ...frame,
+            bodyAnchors,
+          })),
+          source.sourceMirrorState as PreprocessArguments[1],
+          source.quality as PreprocessArguments[2],
+          plan,
+        );
+      const { bodyAvailableMask: fullMask, ...full } = run(anchors);
+      const { bodyAvailableMask: handMask, ...hands } = run(absentBodyAnchors());
+      expect(fullMask.some(Boolean)).toBe(true);
+      expect(handMask.some(Boolean)).toBe(false);
+      expect(full).toEqual(hands);
+    },
+  );
 
   it.each(fixture.decisionCases)("matches the checked decision for $id", (decisionCase) => {
     const actual = decideCandidate(
