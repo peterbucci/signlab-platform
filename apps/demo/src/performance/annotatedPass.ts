@@ -1,4 +1,9 @@
-import { scoreReplay, type ReplayDecision, type ReplaySession } from "./replayScoring";
+import {
+  scoreReplay,
+  type ReplayDecision,
+  type ReplayTrial,
+  type ReplaySession,
+} from "./replayScoring";
 import type { TimingEvent } from "./timing";
 
 // The benchmark keeps only labels and boundaries in memory, scoped to an explicitly
@@ -32,9 +37,12 @@ export function annotatedPass(session: ReplaySession) {
         });
       }
     },
-    score() {
+    trial(): ReplayTrial {
+      return { sourceTimesUs, decisions: [...decisions.values()] };
+    },
+    score(reference?: ReplayTrial) {
       if (sourceTimesUs[0] !== 0) throw new Error("replay.invalid_origin");
-      return scoreReplay(session, { sourceTimesUs, decisions: [...decisions.values()] });
+      return scoreReplay(session, this.trial(), reference);
     },
   };
 }

@@ -5,10 +5,22 @@ import { syntheticInput } from "../benchmark/synthetic.mjs";
 import { startLocal } from "../scripts/local.mjs";
 import { check, run, start, stop, waitMode } from "./checks.mjs";
 
+function options() {
+  try {
+    return parseArgs({
+      options: {
+        "bundle-root": { type: "string" },
+        "task-root": { type: "string" },
+        canvas: { type: "string" },
+      },
+    }).values;
+  } catch {
+    throw new Error("demo.options.invalid");
+  }
+}
+
+const values = options();
 function prepare() {
-  const { values } = parseArgs({
-    options: { "bundle-root": { type: "string" }, "task-root": { type: "string" } },
-  });
   return startLocal({
     port: 0,
     bundleRoot: values["bundle-root"],
@@ -75,7 +87,7 @@ async function stopWorkers(page, navigate = false) {
   check(await page.evaluate(() => window.__probe.failures === 0), "demo.worker.failed");
 }
 
-await run("on-device recognition", prepare, async ({ page, server, traffic, step }) => {
+async function exercise({ page, server, traffic, step }) {
   step("verified local model and MediaPipe tasks");
   check(server.recognition, "demo.verifiedAssets.required");
   await page.addInitScript(observeWorkers);
@@ -88,6 +100,20 @@ await run("on-device recognition", prepare, async ({ page, server, traffic, step
     await route.fulfill({ response, body: bytes });
   });
   await page.goto(server.origin);
+  if (values.canvas !== undefined) {
+    step("simulated camera prerequisites");
+    const support = await page.evaluate(() => ({
+      camera: typeof navigator.mediaDevices?.getUserMedia === "function",
+      canvasStream: typeof HTMLCanvasElement.prototype.captureStream === "function",
+      videoClock: typeof HTMLVideoElement.prototype.requestVideoFrameCallback === "function",
+      bitmap: typeof createImageBitmap === "function",
+      workers: typeof Worker === "function",
+      mockInstalled: Boolean(window.__camera),
+    }));
+    console.log(values.canvas, page.context().browser().version(), support);
+    check(Object.values(support).every(Boolean), "demo.camera.unsupported");
+    step("tampered model rejected");
+  }
   await waitMode(page, "Preview only");
   check(traffic.interceptOnce.size === 0, "demo.corruption.missing");
   await start(page);
@@ -136,4 +162,6 @@ await run("on-device recognition", prepare, async ({ page, server, traffic, step
   await waitForFrames(page, 2);
   step("release on navigation");
   await stopWorkers(page, true);
-});
+}
+
+await run("on-device recognition", prepare, exercise, values.canvas);

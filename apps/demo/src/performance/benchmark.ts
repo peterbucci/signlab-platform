@@ -1,5 +1,5 @@
 import { annotatedPass } from "./annotatedPass";
-import type { ReplaySession } from "./replayScoring";
+import type { ReplaySession, ReplayTrial } from "./replayScoring";
 import { measurements, type LongTask, type Sample } from "./measurements";
 import type { TimingEvent, TimingSink } from "./timing";
 
@@ -10,6 +10,7 @@ declare global {
     __signlabBenchmark?: {
       readonly ready: boolean;
       annotate(session: ReplaySession): void;
+      repeat(): void;
       score(): ReturnType<ReturnType<typeof annotatedPass>["score"]>;
       drain(): Promise<void>;
       finish(): Promise<Report>;
@@ -21,9 +22,15 @@ declare global {
 // Never retain a frame, landmark, worker payload or DOM element. Only explicit
 // annotated sessions retain transient labels for in-page matching.
 const MAX_SAMPLES = 100_000;
+// A 30-minute negative session has ~180,000 frame events at 20 FPS.
+const MAX_ANNOTATED_SAMPLES = 300_000;
 const DRAIN_TIMEOUT_MS = 5_000;
 
-export function createBenchmark(now = () => performance.now()) {
+export function createBenchmark(
+  now = () => performance.now(),
+  reference?: ReplayTrial,
+  timeOffset = 0,
+) {
   let replay: ReturnType<typeof annotatedPass> | undefined;
   const samples: Sample[] = [];
   const tasks: LongTask[] = [];
@@ -45,7 +52,7 @@ export function createBenchmark(now = () => performance.now()) {
         overflow = true;
         return;
       }
-      tasks.push({ start: entry.startTime, duration: entry.duration });
+      tasks.push({ start: entry.startTime - timeOffset, duration: entry.duration });
     }
   }
   if (
@@ -71,7 +78,7 @@ export function createBenchmark(now = () => performance.now()) {
     },
     record(event: TimingEvent) {
       if (finished) return;
-      if (samples.length >= MAX_SAMPLES) {
+      if (samples.length >= (replay ? MAX_ANNOTATED_SAMPLES : MAX_SAMPLES)) {
         overflow = true;
         return;
       }
@@ -122,7 +129,7 @@ export function createBenchmark(now = () => performance.now()) {
     },
     score() {
       if (!replay || !drained || finished) throw new Error("replay.not_ready");
-      return replay.score();
+      return replay.score(reference);
     },
     async drain() {
       if (until !== undefined) throw new Error("benchmark.alreadyFinished");
@@ -156,19 +163,46 @@ export function createBenchmark(now = () => performance.now()) {
         return measurements(samples, observer ? tasks : null, until);
       } finally {
         finished = true;
-        replay = undefined;
         samples.length = 0;
         tasks.length = 0;
       }
     },
   };
-  return { sink, control };
+  // Only the local pairing harness can retain one drained trial, within this page.
+  function prior() {
+    if (!finished || !replay || reference || failed) throw new Error("replay.no_reference");
+    return replay.trial();
+  }
+  return { sink, control, prior };
 }
 
 function install(): TimingSink {
-  const { sink, control } = createBenchmark();
-  window.__signlabBenchmark = control;
-  return sink;
+  let recording = createBenchmark();
+  function repeat() {
+    const reference = recording.prior();
+    const restart = performance.now();
+    recording = createBenchmark(() => performance.now() - restart, reference, restart);
+    window.__signlabBenchmark = Object.assign(recording.control, { repeat });
+  }
+  window.__signlabBenchmark = Object.assign(recording.control, { repeat });
+  // React keeps a stable sink across an explicit stop/start pair.
+  return {
+    get draining() {
+      return recording.sink.draining;
+    },
+    record(event) {
+      recording.sink.record(event);
+    },
+    closing(done) {
+      recording.sink.closing?.(done);
+    },
+    candidate(id, first, last) {
+      recording.sink.candidate?.(id, first, last);
+    },
+    committedLabel(id, label) {
+      recording.sink.committedLabel?.(id, label);
+    },
+  };
 }
 
 export const benchmarkTiming = import.meta.env.SIGNLAB_BENCHMARK === true ? install() : undefined;

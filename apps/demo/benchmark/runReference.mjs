@@ -20,6 +20,7 @@ function settings() {
       seconds: { type: "string", default: "60" },
       video: { type: "string" },
       canvas: { type: "boolean", default: false },
+      "paced-canvas": { type: "boolean", default: false },
       visible: { type: "boolean", default: false },
       gpu: { type: "boolean", default: false },
       "hand-only": { type: "boolean", default: false },
@@ -31,7 +32,8 @@ function settings() {
   const pairs = Number(values.pairs);
   const seconds = Number(values.seconds);
   check(
-    Number.isSafeInteger(pairs) &&
+    !(values.canvas && values["paced-canvas"]) &&
+      Number.isSafeInteger(pairs) &&
       pairs > 0 &&
       Number.isSafeInteger(seconds) &&
       seconds > 0 &&
@@ -41,7 +43,7 @@ function settings() {
   return {
     pairs,
     seconds,
-    canvas: values.canvas,
+    canvas: values["paced-canvas"] ? "paced-canvas" : values.canvas,
     visible: values.visible,
     handOnly: values["hand-only"],
     gpu: values.gpu,
@@ -254,7 +256,7 @@ try {
   const signed = video && !base.failure ? await run(server, options, video) : {};
   const failed = base.failure ? base : signed.failure ? signed : null;
   const report = {
-    generatedSource: options.canvas ? "canvas" : "chromium-camera",
+    generatedSource: options.canvas === true ? "canvas" : options.canvas || "chromium-camera",
     format: failed ? "signlab-browser-unavailable/1" : "signlab-browser-reference/3",
     requestedDelegate: options.gpu ? "GPU" : "CPU",
     // A live WebGL2 context cannot prove which kernels a task delegated.

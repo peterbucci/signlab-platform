@@ -207,3 +207,5 @@ Model `sha256:a2277b8cd4f7f738080594977e59b9942dc31d456e0d00b365287325c14c2954`
 
 Keep full CPU tracking. GPU requests are unverified even if WebGL initialization succeeds.
 No sign latency or class errors could be measured. Repeat on approved sessions before adoption.
+
+Use the [device qualification guide](QUALIFICATION.md) to combine timing and approved replay evidence.
