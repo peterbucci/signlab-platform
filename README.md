@@ -28,20 +28,20 @@ python -B -m unittest discover -s tests
 
 The archive preserves 457 completed runs, six failures and one entry still marked running at capture. Archived availability means a file was observed during the audit. It does not mean private files are bundled. Earlier experiments reused a clip-level split, so keep these scores separate from claims about new signers. See [evidence and source mapping](docs/MIGRATION.md).
 
-## Conversion priorities
+## Research artifacts
 
-1. **S05** · Verify on-device recognition with the research API stopped and keep the development model out of public builds.
-2. **S06–S10** · Time the complete path through the visible result. Inject stalls and check for missed, merged and repeated gestures.
-3. **S01–S04** · In parallel, verify the historical index, resolve relocated private artifacts and rehearse recovery.
-4. **S11–S29** · Build the workspace, migrate workflows, rerun the detection checks while training and rehearse cutover.
+The public repository contains the code, versioned settings, lockfiles, schemas, tests and small synthetic fixtures needed to reproduce experiments. Review model cards and aggregate reports for privacy, provenance and distribution rights before committing them. The [historical catalog](experiments.html) remains available offline for recovery.
+
+The planned research workspace will store run metadata and metrics in PostgreSQL. Recordings, datasets, checkpoints and detailed outputs stay in private storage, initially on local disk. Stable artifact IDs and content hashes let the workspace find and verify those files after a move. See the [engineering guide](AGENTS.md) for the storage policy.
+
+## Development
 
 | Resource | What it answers |
 | --- | --- |
-| [Roadmap](docs/ROADMAP.md) | Which stories are ready, and what must happen first? |
+| [GitHub Issues](https://github.com/peterbucci/signlab-platform/issues) | What work is planned and how will we verify it? |
+| [Roadmap](docs/ROADMAP.md) | Which milestones depend on each other and what blocks release? |
 | [Architecture](docs/ARCHITECTURE.md) | What runs in a browser worker, API process or training worker? |
 | [Performance](docs/PERFORMANCE.md) | How do we detect a fast-looking demo that loses gestures? |
 | [Migration](docs/MIGRATION.md) | Which legacy features, experiments and private links survive? |
-| [Issue definitions](planning/backlog.json) | What are the acceptance criteria for each of the 36 issues? |
-| [Maintainer setup](docs/PUBLISH.md) | How is the initial GitHub backlog populated and verified? |
 
 The study concerns isolated examples of five predefined gestures in continuous video. It does not establish general sign-language recognition or translation. See [provenance](NOTICE.md).

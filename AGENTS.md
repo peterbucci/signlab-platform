@@ -5,9 +5,10 @@ Check which frames reach the detector and which decisions reach the user.
 
 ## Working in this repository
 
-1. Read the issue, its prerequisites and acceptance criteria. Use the [roadmap](docs/ROADMAP.md)
-   for sequencing and [architecture](docs/ARCHITECTURE.md) for system boundaries. GitHub tracks
-   current work. [The original backlog](planning/backlog.json) is the tested planning snapshot.
+1. Read the [GitHub issue](https://github.com/peterbucci/signlab-platform/issues) for scope,
+   dependencies and acceptance criteria. Track priority and status in the
+   [private project](https://github.com/users/peterbucci/projects/9). Use the
+   [roadmap](docs/ROADMAP.md) for milestones and [architecture](docs/ARCHITECTURE.md) for boundaries.
 2. Check `git status --short --branch` and any instructions closer to the files you will change.
    Preserve unrelated edits. Identify the owning component, one failure case and the test that
    will demonstrate success.
@@ -16,8 +17,7 @@ Check which frames reach the detector and which decisions reach the user.
 
 ## Where code belongs
 
-Build the apps and services independently in one repository. The archive, planning files, docs,
-tools and root tests already exist. Add the remaining paths incrementally.
+Build the apps and services independently in one repository. Add paths incrementally as needed.
 
 | Path | Responsibility | Dependency rule |
 | --- | --- | --- |
@@ -27,7 +27,7 @@ tools and root tests already exist. Add the remaining paths incrementally.
 | `services/worker/` | Python jobs for extraction, training, evaluation and export | Claims durable jobs. Imports neither FastAPI routes nor UI code |
 | `packages/contracts/` | Cross-process schemas, generated types and public parity fixtures | Generated clients must not pull in server frameworks, storage or ML runtimes |
 | `packages/storage/` | Shared Python database operations and one `migrations/` history | API and worker may import it. It imports neither service |
-| `tests/` | Existing archive and plan tests, later cross-component integration tests | Keep component-specific tests with the owner |
+| `tests/` | Archive, documentation and cross-component tests | Keep component-specific tests with the owner |
 | `tools/` and `docs/` | Maintenance scripts, decisions, setup and benchmark evidence | Keep reusable product logic inside its owning package |
 
 Organize by capability within each component. Keep an implementation local until another
@@ -79,12 +79,12 @@ view subscribes to session transitions. Algorithms must be testable without a ca
   Treat the budgets as proposed release gates. Use synthetic fixtures to check runtime parity.
   Real detection quality requires approved, annotated sessions.
 
-### First implementation — issue #12
+### Model setup and verification
 
-Start with [S05](https://github.com/peterbucci/signlab-platform/issues/12) in `apps/demo/`.
-Preserve the pinned npm lockfile and tool versions as a starting point. Audit upstream imports
-of policies, feature plans, task locks, reports and fixtures outside `apps/web/`. Bring over only
-reviewed dependencies with provenance and license notices. Keep demo-only resources in the app.
+Preserve the pinned npm lockfile and tool versions in [the demo](apps/demo/README.md).
+Audit upstream imports of policies, feature plans, task locks, reports and fixtures outside
+`apps/web/`. Bring over only reviewed dependencies with provenance and license notices. Keep
+demo-only resources in the app.
 Move genuinely shared definitions to contracts when the second consumer arrives.
 
 Reuse the reference runner's temporary staging on loopback. Pin the expected manifest digest
@@ -96,7 +96,7 @@ of Git and release outputs.
 Prove the real workers run with the API stopped. Test camera lifecycle with a synthetic camera and
 run the pinned synthetic event through inference. Check outbound traffic and the release contents.
 Track detailed instrumentation in [#13](https://github.com/peterbucci/signlab-platform/issues/13).
-The first demo must build without implementing Studio or the backend.
+Keep the demo build independent of Studio and the backend.
 
 ## Studio, services and contracts
 
@@ -145,21 +145,29 @@ unless the metric affects a live decision.
   Keep ML dependencies worker-only on the server. Preserve the archive tools' Python 3.10+
   standard-library interface.
 
-## Experiments and privacy
+## Experiments and storage policy
 
 Keep `experiments.html`, `legacy/runs.js` and the [archive provenance](NOTICE.md) reproducible.
 Treat all 464 records as read-only development evidence. Preserve both record and source run IDs,
 including failures and the historical running row. Never enqueue archived work. Follow the
 [migration plan](docs/MIGRATION.md) for private artifact resolution and restore tests.
 
-Record dataset, grouped split, feature plan, label order, seed, code revision, environment and
-artifact digests for new runs. Test signer and session separation. Reject incompatible shapes
-such as legacy 30 × 126 versus candidate 64 × 126. Distinguish inactivity, other motion and
-abstention. Limit claims to the five target gestures.
+- **Git** — Track source, model definitions, versioned preprocessing settings, schemas, migrations,
+  lockfiles, tests and small synthetic fixtures. Review selected aggregate benchmarks, evaluation
+  reports and model cards for privacy, provenance and licensing before committing them. Exclude
+  generated builds, downloaded dependencies and database files.
+- **PostgreSQL** — In the planned workspace, record each job's status, run ID, configuration,
+  dataset and grouped split versions, feature plan, label order, seed, code revision, environment,
+  metrics and artifact IDs with content hashes.
+- **Private storage** — Start with approved local directories. Resolve stable artifact IDs through
+  the storage layer so the files can move later. Keep datasets, recordings, extracted landmarks,
+  individual feedback, weights, checkpoints, run and sweep outputs, raw logs and database backups
+  private. Keep sensitive data, credentials and machine-specific paths out of Git, issues, logs
+  and CI artifacts.
 
-Keep recordings, participant-derived landmarks, individual feedback, weights, database snapshots,
-credentials and machine-specific paths out of Git, issues, logs and CI artifacts. Use synthetic
-public fixtures. Review rights and accuracy separately before promoting a model.
+Test signer and session separation. Reject incompatible shapes such as legacy 30 × 126 versus
+candidate 64 × 126. Distinguish inactivity, other motion and abstention. Limit claims to the five
+target gestures. Review accuracy and distribution rights separately before promoting a model.
 
 ## Verification and handoff
 
@@ -173,7 +181,6 @@ git diff --cached --check
 ```
 
 The archive should report 464 runs, including 457 succeeded, six failed and one marked running.
-`tools/publish.py` is a one-time bootstrap tool. Leave it out of routine development and CI.
 
 Add checks with the component that introduces them. Record actual commands in its README.
 
