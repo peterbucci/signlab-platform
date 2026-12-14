@@ -258,6 +258,8 @@ export class LiveRecognitionSession {
     this.activeRequestId = requestId;
     this.publish("classifying");
     try {
+      if (import.meta.env.SIGNLAB_BENCHMARK === true)
+        this.options.timing?.candidate?.(requestId, event.firstTimestampUs, event.lastTimestampUs);
       this.options.timing?.record({ kind: "request", requestId });
       client.classify(requestId, input);
     } catch {

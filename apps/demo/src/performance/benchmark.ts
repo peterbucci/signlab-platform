@@ -1,3 +1,5 @@
+import { annotatedPass } from "./annotatedPass";
+import type { ReplaySession } from "./replayScoring";
 import { measurements, type LongTask, type Sample } from "./measurements";
 import type { TimingEvent, TimingSink } from "./timing";
 
@@ -7,6 +9,8 @@ declare global {
   interface Window {
     __signlabBenchmark?: {
       readonly ready: boolean;
+      annotate(session: ReplaySession): void;
+      score(): ReturnType<ReturnType<typeof annotatedPass>["score"]>;
       drain(): Promise<void>;
       finish(): Promise<Report>;
     };
@@ -14,11 +18,13 @@ declare global {
 }
 
 // This opt-in recorder belongs to one benchmark navigation. Production builds omit it.
-// Never retain a frame, landmark, worker payload, DOM element or prediction.
+// Never retain a frame, landmark, worker payload or DOM element. Only explicit
+// annotated sessions retain transient labels for in-page matching.
 const MAX_SAMPLES = 100_000;
 const DRAIN_TIMEOUT_MS = 5_000;
 
 export function createBenchmark(now = () => performance.now()) {
+  let replay: ReturnType<typeof annotatedPass> | undefined;
   const samples: Sample[] = [];
   const tasks: LongTask[] = [];
   let ready = false;
@@ -54,6 +60,12 @@ export function createBenchmark(now = () => performance.now()) {
     get draining() {
       return until !== undefined;
     },
+    candidate(id, first, last) {
+      replay?.candidate(id, first, last);
+    },
+    committedLabel(id, label) {
+      replay?.commit(id, label);
+    },
     closing(completion) {
       closing = completion;
     },
@@ -63,7 +75,9 @@ export function createBenchmark(now = () => performance.now()) {
         overflow = true;
         return;
       }
-      samples.push({ event, at: now() });
+      const at = now();
+      samples.push({ event, at });
+      replay?.observe(event, at);
       switch (event.kind) {
         case "ready":
           ready = true;
@@ -102,6 +116,14 @@ export function createBenchmark(now = () => performance.now()) {
     get ready() {
       return ready;
     },
+    annotate(session: ReplaySession) {
+      if (ready || replay || finished) throw new Error("replay.already_started");
+      replay = annotatedPass(session);
+    },
+    score() {
+      if (!replay || !drained || finished) throw new Error("replay.not_ready");
+      return replay.score();
+    },
     async drain() {
       if (until !== undefined) throw new Error("benchmark.alreadyFinished");
       until = now();
@@ -134,6 +156,7 @@ export function createBenchmark(now = () => performance.now()) {
         return measurements(samples, observer ? tasks : null, until);
       } finally {
         finished = true;
+        replay = undefined;
         samples.length = 0;
         tasks.length = 0;
       }

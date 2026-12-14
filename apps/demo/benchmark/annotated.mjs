@@ -1,0 +1,145 @@
+import { spawnSync } from "node:child_process";
+import { readFile, realpath } from "node:fs/promises";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { chromium } from "playwright";
+import { check, createCheckedContext, start, stop, waitMode } from "../browser/checks.mjs";
+import { startLocal } from "../scripts/local.mjs";
+import { aggregatePass } from "./report.mjs";
+
+// Read a verified, fixed-rate source once. The generated camera satisfies permission
+// checks. Only local video frames reach the detector. Never run a physical camera.
+function installPlayback() {
+  const video = document.querySelector("video");
+  const input = document.createElement("input");
+  input.type = "file";
+  input.hidden = true;
+  document.body.append(input);
+  const capture = window.createImageBitmap.bind(window);
+  let callback,
+    current,
+    handle = 0;
+  video.requestVideoFrameCallback = (next) => {
+    callback = next;
+    return ++handle;
+  };
+  video.cancelVideoFrameCallback = (id) => {
+    if (id === handle) callback = undefined;
+  };
+  window.createImageBitmap = (frame, ...args) =>
+    frame === video ? capture(current) : capture(frame, ...args);
+  window.playSession = async (session) => {
+    const file = input.files[0];
+    input.remove();
+    const header = new Uint8Array(await file.slice(0, 1024).arrayBuffer()).indexOf(10) + 1;
+    const step = 460806;
+    const frames = session.durationUs / 50000;
+    if (!header || file.size !== header + frames * step || !callback)
+      throw new Error("replay.source");
+    const read = async (i) => {
+      const offset = header + i * step + 6;
+      return new VideoFrame(await file.slice(offset, offset + step - 6).arrayBuffer(), {
+        format: "I420",
+        codedWidth: 640,
+        codedHeight: 480,
+        timestamp: i * 50000,
+      });
+    };
+    const wait = async (t) => {
+      const delta = t - performance.now();
+      if (delta > 0) await new Promise((resolve) => setTimeout(resolve, delta));
+    };
+    let origin;
+    for (let i = 0; i < frames; i++) {
+      current = await read(i);
+      try {
+        origin ??= performance.now();
+        await wait(origin + 50 * i);
+        // Skip missed deadlines. Never feed late frames as a catch-up burst.
+        if (!callback || performance.now() - origin >= 50 * (i + 1)) continue;
+        const next = callback;
+        callback = undefined;
+        next(performance.now(), { mediaTime: i / 20, presentedFrames: i + 1 });
+      } finally {
+        current.close();
+      }
+    }
+    await wait(origin + session.durationUs / 1000);
+  };
+}
+async function run() {
+  const manifest = await realpath(resolve(process.argv[2] ?? ""));
+  const index = Number(process.argv[3] ?? 0);
+  check(Number.isSafeInteger(index) && index >= 0 && process.argv.length <= 4, "replay.arguments");
+  const audit = fileURLToPath(new URL("../../../tools/check_sessions.py", import.meta.url));
+  // A failed Python process can also exit with 1. Require the checker's
+  // explicit coverage result and ensure the audited manifest did not change.
+  const source = await readFile(manifest);
+  const result = spawnSync("python", ["-B", audit, manifest], {
+    encoding: "utf8",
+    windowsHide: true,
+  });
+  check(result.status === 0 || result.status === 1, "replay.audit");
+  const auditResult = JSON.parse(result.stdout);
+  check(
+    auditResult.format === "signlab-session-audit/1" &&
+      auditResult.development?.coverageMet === (result.status === 0) &&
+      source.equals(await readFile(manifest)),
+    "replay.audit",
+  );
+  const row = JSON.parse(source.toString("utf8")).sessions[index];
+  const { sourceStartUs, durationUs, intervals, video } = row;
+  check(row.split === "development" && /^[a-z0-9_-]+\.y4m$/.test(video), "replay.session");
+  const session = {
+    sourceStartUs,
+    durationUs,
+    intervals: intervals.map(({ label, startUs, endUs }) => ({ label, startUs, endUs })),
+  };
+  let browser, server;
+  try {
+    server = await startLocal({ port: 0, benchmark: true, profile: true });
+    check(server.recognition, "replay.assets");
+    browser = await chromium.launch({ channel: "chromium" });
+    const { context, traffic } = await createCheckedContext(browser, server, true);
+    const page = await context.newPage();
+    page.on("pageerror", () => traffic.errors++);
+    await page.goto(server.origin);
+    await waitMode(page, "Recognition");
+    await page.evaluate(installPlayback);
+    await page.locator('input[type="file"]').setInputFiles(join(dirname(manifest), video));
+    await page.evaluate((input) => window.__signlabBenchmark.annotate(input), session);
+    await start(page);
+    await page.waitForFunction(() => window.__signlabBenchmark.ready);
+    const requests = traffic.requests;
+    await context.setOffline(true);
+    await page.evaluate((input) => window.playSession(input), session);
+    await page.evaluate(() => window.__signlabBenchmark.drain());
+    const score = await page.evaluate(() => window.__signlabBenchmark.score());
+    await stop(page);
+    const pass = aggregatePass(await page.evaluate(() => window.__signlabBenchmark.finish()));
+    await context.close();
+    check(
+      !traffic.errors && !traffic.forbidden && traffic.requests === requests,
+      "replay.isolation",
+    );
+    process.stdout.write(
+      JSON.stringify({
+        format: "signlab-annotated/1",
+        buildSha256: server.buildSha256,
+        browser: browser.version(),
+        score,
+        pass,
+      }) + "\n",
+    );
+  } finally {
+    await browser?.close();
+    await server?.close();
+  }
+}
+
+run().catch(() => {
+  console.error(
+    "Annotated playback failed. Check the development manifest, assets and media clock.",
+  );
+  process.exitCode = 1;
+});

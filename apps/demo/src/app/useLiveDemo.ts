@@ -243,8 +243,14 @@ export function useLiveDemo({
 
   const requestId =
     running && bundle && !runtimeFailed ? snapshot?.stableResult?.requestId : undefined;
+  const decision = snapshot?.stableResult?.decision;
   useLayoutEffect(() => {
     if (!timing || requestId === undefined) return;
+    if (import.meta.env.SIGNLAB_BENCHMARK === true && decision)
+      timing.committedLabel?.(
+        requestId,
+        decision.kind === "target" ? decision.label : decision.kind,
+      );
     timing.record({ kind: "commit", requestId });
     // The first callback precedes paint. The next estimates presentation after a paint opportunity.
     let frame: number | undefined = requestAnimationFrame(() => {
@@ -258,7 +264,7 @@ export function useLiveDemo({
       cancelAnimationFrame(frame);
       timing.record({ kind: "unpresented", requestId });
     };
-  }, [requestId, timing]);
+  }, [decision, requestId, timing]);
 
   const retrySetup = () => {
     if (runtimeFailed) setSnapshot(null);
