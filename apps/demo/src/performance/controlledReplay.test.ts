@@ -3,6 +3,18 @@ import { describe, expect, it } from "vitest";
 import { controlledReplay, replaySuite } from "./controlledReplay";
 
 describe("deterministic live-session replay", () => {
+  it("accepts a second sign on the settling deadline without withdrawing the hand", async () => {
+    const { score, retry } = await controlledReplay({ kind: "held-hand" });
+    expect(retry).toBe(false);
+    expect(score).toMatchObject({
+      correct: 2,
+      aligned: 2,
+      misses: 0,
+      duplicates: 0,
+      falseActivations: 0,
+    });
+  });
+
   it("retains both signs and their boundaries while the first decision is delayed", async () => {
     const { counts, score, reference, retry } = await controlledReplay({
       kind: "slow-classification",

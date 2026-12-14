@@ -7,11 +7,11 @@ import { parseArgs } from "node:util";
 import { chromium } from "playwright";
 
 import { check, createCheckedContext, start, stop, waitMode } from "../browser/checks.mjs";
-import { budgets, candidatePrefix } from "../scripts/assets.mjs";
+import { comparisonModels } from "../scripts/assets.mjs";
 import { startLocal } from "../scripts/local.mjs";
 import { distribution } from "../src/performance/measurements.ts";
-import { aggregatePass } from "./report.mjs";
 import { measureSynthetic } from "./synthetic.mjs";
+import { aggregatePass } from "./report.mjs";
 
 function settings() {
   const { values } = parseArgs({
@@ -21,16 +21,21 @@ function settings() {
       video: { type: "string" },
       canvas: { type: "boolean", default: false },
       "paced-canvas": { type: "boolean", default: false },
+      // Earlier desktop benchmarks used this flag. The same mode is now standard.
+      desktop: { type: "boolean" },
+      model: { type: "string" },
       visible: { type: "boolean", default: false },
-      gpu: { type: "boolean", default: false },
-      "hand-only": { type: "boolean", default: false },
       "no-stages": { type: "boolean", default: false },
-      "bundle-root": { type: "string" },
+      "comparison-root": { type: "string" },
       "task-root": { type: "string" },
     },
   });
   const pairs = Number(values.pairs);
   const seconds = Number(values.seconds);
+  check(
+    values.model === undefined || Object.hasOwn(comparisonModels, values.model),
+    "benchmark.model.unknown",
+  );
   check(
     !(values.canvas && values["paced-canvas"]) &&
       Number.isSafeInteger(pairs) &&
@@ -43,20 +48,20 @@ function settings() {
   return {
     pairs,
     seconds,
-    canvas: values["paced-canvas"] ? "paced-canvas" : values.canvas,
+    modelId: values.model,
+    frameRate: 30,
+    canvas: values.canvas || "paced-canvas",
     visible: values.visible,
-    handOnly: values["hand-only"],
-    gpu: values.gpu,
     profile: !values["no-stages"],
     video: values.video,
-    bundleRoot: values["bundle-root"],
+    comparisonRoot: values["comparison-root"],
     taskRoot: values["task-root"],
   };
 }
 
 // Fail before launching a browser if the optional source is not a local Y4M
 // recording at the reference resolution and rate. Never log its path or header.
-async function approvedVideo(path) {
+async function approvedVideo(path, frameRate) {
   check(path.toLowerCase().endsWith(".y4m"), "benchmark.video.extension");
   const file = await open(resolve(path), "r");
   try {
@@ -71,7 +76,7 @@ async function approvedVideo(path) {
         fields.includes("H480") &&
         rate &&
         Number(rate[2]) > 0 &&
-        Number(rate[1]) / Number(rate[2]) === 20,
+        Number(rate[1]) / Number(rate[2]) === frameRate,
       "benchmark.video.format",
     );
     return resolve(path);
@@ -80,45 +85,34 @@ async function approvedVideo(path) {
   }
 }
 
-class GpuUnavailable extends Error {}
-
-async function measurePass({ context, traffic }, server, { seconds, profile, gpu }, cold) {
+async function measurePass({ context, traffic }, server, { seconds, profile, modelId, frameRate }) {
   const page = await context.newPage();
   page.on("pageerror", () => traffic.errors++);
-  let downloads = 0;
+  const models = [];
   page.on("request", (request) => {
-    if (request.url() === server.origin + candidatePrefix + "model.onnx") downloads++;
+    if (request.url().endsWith(".onnx")) models.push(request.url());
   });
   try {
-    if (gpu) {
-      await page.addInitScript(() => {
-        window.__signlabBenchmarkGpu = "requested";
-      });
-    }
     await page.goto(server.origin);
     await waitMode(page, "Recognition");
-    // Playwright routing disables HTTP caching. Only the explicitly verified
-    // model cache should avoid downloading the candidate on the warm pass.
-    check(downloads === (cold ? 1 : 0), "benchmark.cache.mismatch");
+    const selector = page.getByRole("combobox", { name: "Model", exact: true });
+    await selector.selectOption(modelId);
+    check((await selector.inputValue()) === modelId, "benchmark.desktop.selection");
     await start(page);
-    await page.waitForFunction(
-      () =>
-        window.__signlabBenchmark?.ready === true ||
-        (window.__signlabBenchmarkGpu &&
-          !["requested", "webgl2"].includes(window.__signlabBenchmarkGpu)),
-      undefined,
-      { timeout: 60000 },
-    );
-    if (gpu)
-      check(
-        await page.evaluate(() => window.__signlabBenchmarkGpu === "webgl2"),
-        "benchmark.gpu.unconfirmed",
-      );
+    await page.waitForFunction(() => window.__signlabBenchmark?.ready, undefined, {
+      timeout: 60000,
+    });
+    // The warm pass reuses the browser context. Each page starts fresh workers
+    // and must fetch exactly one copy of its selected export.
     check(
-      await page.evaluate(() => {
+      models.length === 1 && models[0] === server.origin + "/comparison/" + modelId + ".onnx",
+      "benchmark.desktop.assets",
+    );
+    check(
+      await page.evaluate((expectedRate) => {
         const { width, height, frameRate } = window.__camera.tracks.at(-1).getSettings();
-        return width === 640 && height === 480 && frameRate === 20;
-      }),
+        return width === 640 && height === 480 && frameRate === expectedRate;
+      }, frameRate),
       "benchmark.camera.format",
     );
     const before = traffic.requests;
@@ -131,24 +125,9 @@ async function measurePass({ context, traffic }, server, { seconds, profile, gpu
       profile ? result.timingMs.hand.count > 0 : result.timingMs.hand.count === 0,
       "benchmark.stages.missing",
     );
+    if (profile) check(result.timingMs.pose.max === 0, "benchmark.desktop.pose");
     check(traffic.requests === before, "benchmark.offline.failed");
     return result;
-  } catch (error) {
-    if (gpu) {
-      const status = await page.evaluate(() => window.__signlabBenchmarkGpu);
-      if (["unsupported", "software", "context-lost", "initialization-failed"].includes(status)) {
-        // Wait for the ordinary failure path to stop the camera before allowing a fresh attempt.
-        await page.waitForFunction(
-          () =>
-            window.__camera.tracks.length > 0 &&
-            window.__camera.tracks.every((t) => t.readyState === "ended"),
-          undefined,
-          { timeout: 5000 },
-        );
-        throw new GpuUnavailable(status);
-      }
-    }
-    throw error;
   } finally {
     await page.close();
     await context.setOffline(false);
@@ -169,9 +148,9 @@ async function cameraWorkload(browser, server, options, canvas) {
     const checked = await createCheckedContext(browser, server, canvas);
     try {
       stage = "cold camera pass";
-      const cold = await measurePass(checked, server, options, true);
+      const cold = await measurePass(checked, server, options);
       stage = "warm camera pass";
-      const warm = await measurePass(checked, server, options, false);
+      const warm = await measurePass(checked, server, options);
       pairs.push({ cold, warm });
     } finally {
       await closeCheckedContext(checked);
@@ -179,19 +158,6 @@ async function cameraWorkload(browser, server, options, canvas) {
   }
   const startup = (key) => distribution(pairs.map((pair) => pair[key].timingMs.startup));
   return { pairs, startupMs: { cold: startup("cold"), warm: startup("warm") } };
-}
-
-async function syntheticWorkload(browser, server) {
-  const checked = await createCheckedContext(browser, server);
-  try {
-    const page = await checked.context.newPage();
-    page.on("pageerror", () => checked.traffic.errors++);
-    await page.goto(server.origin);
-    await waitMode(page, "Recognition");
-    return await measureSynthetic(page, server);
-  } finally {
-    await closeCheckedContext(checked);
-  }
 }
 
 async function run(server, options, video) {
@@ -202,28 +168,14 @@ async function run(server, options, video) {
   try {
     const camera = await cameraWorkload(browser, server, options, !video && options.canvas);
     if (video) return { approved: camera };
-    stage = "synthetic ONNX worker";
-    const synthetic = await syntheticWorkload(browser, server);
-    return { generated: camera, synthetic, browser: browser.version() };
-  } catch (error) {
-    if (!options.gpu || !(error instanceof GpuUnavailable)) throw error;
-    // No failed pass contributes samples to a successful series. Use a new
-    // context and fresh workers for exactly one brief, separately timed CPU retry.
-    stage = "CPU retry";
-    const checked = await createCheckedContext(browser, server, !video && options.canvas);
+    stage = "desktop synthetic inference";
+    const checked = await createCheckedContext(browser, server);
     try {
-      const retry = await measurePass(
-        checked,
-        server,
-        { ...options, gpu: false, seconds: 3 },
-        true,
-      );
-      check(retry.gestures.late === 0, "benchmark.retry.stale");
-      return {
-        browser: browser.version(),
-        failure: error.message,
-        retry: { delegate: "CPU", startupMs: retry.timingMs.startup, frames: retry.frames },
-      };
+      const page = await checked.context.newPage();
+      await page.goto(server.origin);
+      await waitMode(page, "Recognition");
+      const synthetic = await measureSynthetic(page, server, options.modelId);
+      return { generated: camera, browser: browser.version(), synthetic };
     } finally {
       await closeCheckedContext(checked);
     }
@@ -237,46 +189,59 @@ let server;
 try {
   const options = settings();
   stage = "approved Y4M input";
-  const video = options.video === undefined ? undefined : await approvedVideo(options.video);
+  const video =
+    options.video === undefined ? undefined : await approvedVideo(options.video, options.frameRate);
   stage = "local model and tracking assets";
   server = await startLocal({
     port: 0,
     benchmark: true,
     profile: options.profile,
-    handOnly: options.handOnly,
-    bundleRoot: options.bundleRoot,
+    comparisonRoot: options.comparisonRoot,
     taskRoot: options.taskRoot,
   });
   check(server.recognition, "benchmark.assets.missing");
+  options.modelId ??= server.comparisons[0];
+  check(server.comparisons.includes(options.modelId), "benchmark.desktop.missing");
   check(
-    server.paths.includes("/models/mediapipe/pose_landmarker_lite.task") === !options.handOnly,
-    "benchmark.pose.staging",
+    !server.paths.some(
+      (url) => url.startsWith("/models/candidate/") || url.endsWith("pose_landmarker_lite.task"),
+    ),
+    "benchmark.desktop.staging",
   );
   const base = await run(server, options);
-  const signed = video && !base.failure ? await run(server, options, video) : {};
-  const failed = base.failure ? base : signed.failure ? signed : null;
+  const signed = video ? await run(server, options, video) : {};
   const report = {
-    generatedSource: options.canvas === true ? "canvas" : options.canvas || "chromium-camera",
-    format: failed ? "signlab-browser-unavailable/1" : "signlab-browser-reference/3",
-    requestedDelegate: options.gpu ? "GPU" : "CPU",
-    // A live WebGL2 context cannot prove which kernels a task delegated.
-    delegate: failed ? "unavailable" : options.gpu ? "unverified" : "CPU",
-    ...(failed && { failure: failed.failure, retry: failed.retry }),
+    generatedSource: options.canvas === true ? "canvas" : options.canvas,
+    format: "signlab-browser-desktop/2",
+    modelId: options.modelId,
+    modelSha256: comparisonModels[options.modelId].sha256,
+    requestedDelegate: "CPU",
+    delegate: "CPU",
     visible: options.visible,
     stages: options.profile,
-    tracking: options.handOnly ? "hands" : "hands-and-pose",
+    tracking: "single-hand",
     browser: "Chromium " + base.browser,
     node: process.version,
     buildSha256: server.buildSha256,
-    manifestSha256: budgets.candidateBundle.manifestSha256,
-    camera: { width: 640, height: 480, frameRate: 20, secondsPerPass: options.seconds },
-    workloads: failed ? {} : { generated: base.generated, ...signed, synthetic: base.synthetic },
+    camera: {
+      width: 640,
+      height: 480,
+      frameRate: options.frameRate,
+      secondsPerPass: options.seconds,
+    },
+    workloads: { generated: base.generated, ...signed, synthetic: base.synthetic },
     forbiddenRequests,
   };
   process.stdout.write(JSON.stringify(report, null, 2) + "\n");
 } catch (error) {
-  const code = error.message?.match(/(?:benchmark|demo)\.[a-zA-Z.]+/)?.[0] ?? "browser.error";
-  console.error("Benchmark failed during " + stage + " (" + code + ").");
+  if (stage === "arguments" && error.code === "ERR_PARSE_ARGS_UNKNOWN_OPTION") {
+    console.error(
+      "Desktop benchmarks use CPU and single-hand tracking. Choose a model with --model=<desktop-id>.",
+    );
+  } else {
+    const code = error.message?.match(/(?:benchmark|demo)\.[a-zA-Z.]+/)?.[0] ?? "browser.error";
+    console.error("Benchmark failed during " + stage + " (" + code + ").");
+  }
   process.exitCode = 1;
 } finally {
   await server?.close();

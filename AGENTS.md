@@ -57,7 +57,8 @@ Keep related code together under `apps/demo/src/`. Use these boundaries when ada
 | `corrections/` | Explicitly opted-in local feedback, isolated from recognition |
 
 Keep each worker with its protocol, client, implementation and tests. For example, a change
-to when a gesture ends belongs in `inference/candidateEvents.ts` and `candidateEvents.test.ts`.
+to desktop gesture boundaries belongs in `inference/desktopEvents.ts` and its adjacent tests.
+All selectable models share this detector. Keep `candidateEvents.ts` for historical replay.
 Exercise its effect on consecutive gestures in `live/liveRecognitionSession.test.ts`. The React
 view subscribes to session transitions. Algorithms must be testable without a camera or DOM.
 
@@ -88,11 +89,10 @@ Audit upstream imports of policies, feature plans, task locks, reports and fixtu
 demo-only resources in the app.
 Move genuinely shared definitions to contracts when the second consumer arrives.
 
-Reuse the reference runner's temporary staging on loopback. Pin the expected manifest digest
-independently of the supplied bundle. Verify file sizes and hashes before activation. Keep the
-last verified version, reject corruption, test rollback and clean up even on failure. Show a
-distinct preview-only state when no valid bundle is available. Keep the development model out
-of Git and release outputs.
+Stage only reviewed desktop exports and the hand tracker on loopback. Verify file sizes and hashes
+against the tracked catalog before activation. Fail closed on corruption. Show preview only when
+assets are missing. Never substitute a previous SignLab model. Keep model files outside Git and
+release outputs. Keep historical bundle verification, cache and rollback tests independent.
 
 Prove the real workers run with the API stopped. Test camera lifecycle with a synthetic camera and
 run the pinned synthetic event through inference. Check outbound traffic and the release contents.

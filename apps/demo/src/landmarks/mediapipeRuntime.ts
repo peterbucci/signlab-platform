@@ -14,6 +14,7 @@ import {
   absentBodyAnchors,
   type BodyAnchor,
   type BodyAnchors,
+  type InitializeLandmarkWorker,
   type LandmarkPoint,
   type ReportedHandedness,
 } from "./protocol";
@@ -53,11 +54,7 @@ export interface LandmarkDetector {
   close(): void;
 }
 
-export interface LandmarkModelBuffers {
-  readonly benchmarkGpu?: true;
-  readonly handModelBuffer: ArrayBuffer;
-  readonly poseModelBuffer: ArrayBuffer;
-}
+export type LandmarkModelBuffers = Omit<InitializeLandmarkWorker, "type" | "protocolVersion">;
 
 type HandResultLike = Pick<HandLandmarkerResult, "landmarks" | "worldLandmarks" | "handedness">;
 type PoseResultLike = Pick<PoseLandmarkerResult, "landmarks" | "worldLandmarks">;
@@ -254,7 +251,12 @@ export async function createMediaPipeDetector(
   handOnly = import.meta.env.SIGNLAB_HAND_ONLY === true,
   useGpu = import.meta.env.SIGNLAB_BENCHMARK === true && models.benchmarkGpu === true,
 ): Promise<LandmarkDetector> {
-  if (handOnly !== (models.poseModelBuffer.byteLength === 0)) {
+  const desktop = models.desktop === true;
+  const skipPose = desktop || handOnly;
+  if (
+    models.handModelBuffer.byteLength === 0 ||
+    skipPose !== (models.poseModelBuffer.byteLength === 0)
+  ) {
     throw new Error("extraction.runtime.initialization.failed");
   }
   // MediaPipe clears its loader factory after each task is created. Distinct
@@ -276,13 +278,13 @@ export async function createMediaPipeDetector(
         delegate,
       },
       runningMode: PINNED_MEDIAPIPE_CONFIG.runningMode,
-      numHands: PINNED_MEDIAPIPE_CONFIG.numHands,
+      numHands: desktop ? 1 : PINNED_MEDIAPIPE_CONFIG.numHands,
       minHandDetectionConfidence: PINNED_MEDIAPIPE_CONFIG.minHandDetectionConfidence,
       minHandPresenceConfidence: PINNED_MEDIAPIPE_CONFIG.minHandPresenceConfidence,
       minTrackingConfidence: PINNED_MEDIAPIPE_CONFIG.minHandTrackingConfidence,
     });
     gpu?.check();
-    if (handOnly) return new BrowserMediaPipeDetector(handLandmarker, undefined, gpu);
+    if (skipPose) return new BrowserMediaPipeDetector(handLandmarker, undefined, gpu);
     poseLandmarker = await PoseLandmarker.createFromOptions(wasmFileset("pose"), {
       ...(gpu && { canvas: gpu.canvas() }),
       baseOptions: {

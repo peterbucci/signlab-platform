@@ -1,0 +1,9 @@
+{
+  "format": "signlab-desktop-preprocessing/1",
+  "plan": "pos_vel_handscale_smooth_30f",
+  "minimum_observed_frames": 10,
+  "sequence_length": 30,
+  "reference_landmark": 9,
+  "minimum_hand_scale": 0.000001,
+  "zscore_epsilon": 0.000001
+}

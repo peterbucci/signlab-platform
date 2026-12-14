@@ -18,27 +18,65 @@ API.
 
 ## Enable local recognition
 
-The development bundle is for local evaluation only. The launcher looks for
-`artifacts/story37-parity-bundle/manifest.json` and the files it lists under the repository root.
-Keep the entire bundle private. To use another location, pass the directory containing the manifest
-from `apps/demo` with `npm run demo -- --bundle-root="<bundle-directory>"`.
+Use the original private desktop checkpoints for local evaluation. The launcher verifies the exports
+in `artifacts/comparison/` and the hand tracker in `artifacts/mediapipe/` under the repository root.
+Without any desktop exports, recognition stays off. The earlier SignLab TCN bundle and GRU export
+are ignored, including previously cached versions. Installing the verified hand tracker alone
+enables camera preview only.
 
-With a valid bundle, the launcher looks for `hand_landmarker.task` and `pose_landmarker_lite.task`
-in the repository's `artifacts/mediapipe/` directory. It can download missing tasks from the
-[pinned sources](resources/mediapipe-tasks-1.0.1.lock.json) during setup. For offline setup after
-installing dependencies, supply both directories explicitly.
+### Choose a local model
+
+The launcher offers installed exports in this order and selects the first one available. The
+[original experiments](../../docs/MIGRATION.md#what-is-available-immediately) used the same
+repeatedly inspected clip split. The desktop feedback sessions were separate and uncontrolled. Their
+counts help choose a starting point and cannot predict performance for a new signer.
+
+| Original run           | Correct on labeled desktop attempts | Correct on reused clips | Private export       |
+| ---------------------- | ----------------------------------: | ----------------------: | -------------------- |
+| Dense + Attention #459 |                              74/101 |                   52/62 | `desktop-dense.onnx` |
+| TCN #439               |                              69/100 |                   54/62 | `desktop-tcn.onnx`   |
+| LSTM #417              |                              64/100 |                   51/62 | `desktop-lstm.onnx`  |
+
+Only four original runs had scored desktop attempts. GRU #354 scored 45/100 live despite getting
+53/62 on clips. The shortlist prioritizes live results. The historical registry called #459 `mamba`,
+but its saved graph uses dense layers and attention.
+
+Select a model while the camera is stopped. **Compare on the same gesture** runs all installed
+classifiers on one shared tensor. The primary controls the headline and optional speech. Leave
+comparison off for the least work per prediction. Only the selected models load on camera start. The
+demo saves no video or gesture history.
+
+All three request 30 FPS and track one hand without pose estimation. Motion uses x, y and z for all
+21 hand landmarks. A clip starts on the third consecutive moving frame and ends after six quiet
+frames. Visible settling frames stay in the clip. Missing hands count toward settling without adding
+rows. After at least ten observations, the detector sends a completed clip for classification and
+enters a five-frame cooldown. Each model ranks five labels and returns the highest even if the
+motion is ambiguous. Browser MediaPipe Tasks and the original Python Hands tracker can produce
+different landmarks. The actual frame rate depends on the device.
+
+### Prepare the private exports
+
+From the repository root, run the command for each available original `sign_model_best.keras`
+checkpoint. Use Python 3.12 with h5py 3.14.0, NumPy 2.5.2, ONNX 1.22.0 and ONNX Runtime 1.29.0.
 
 ```sh
-npm run demo -- --bundle-root="<bundle-directory>" --task-root="<task-directory>"
+python tools/export_desktop_dense.py "<run-000459-checkpoint>"
+python tools/export_desktop_tcn.py "<run-000439-checkpoint>"
+python tools/export_desktop_lstm.py "<run-000417-checkpoint>"
 ```
 
-Replace the placeholders with absolute paths or paths relative to `apps/demo`. The same settings are
-available through `SIGNLAB_BUNDLE_ROOT` and `SIGNLAB_TASK_ROOT`.
+Each script authenticates the original archive, rebuilds the inference graph, compares 32 synthetic
+inputs against an independent NumPy calculation and verifies the reviewed export digest. The
+launcher rejects mismatched exports. Keep all weights private and restart after installing a model.
 
-Missing inputs leave the demo in preview mode. An integrity failure stops startup. Restore the
-original files and restart without changing the pinned hashes. Look for **Recognition** before
-trying a gesture. The browser can cache verified bundles for reuse. Clear site data on a shared
-device after testing.
+For offline setup supply `hand_landmarker.task`. If the default location is empty the launcher can
+fetch it from the [pinned source](resources/mediapipe-tasks-1.0.1.lock.json). To choose other
+directories use `SIGNLAB_COMPARISON_ROOT` and `SIGNLAB_TASK_ROOT`, or run from `apps/demo` with
+explicit paths. Paths may be absolute or relative to `apps/demo`.
+
+```sh
+npm run demo -- --comparison-root="<export-directory>" --task-root="<task-directory>"
+```
 
 ## Recognition under load
 
@@ -83,23 +121,24 @@ The build checks the model-free `dist/` output. The browser smoke test exercises
 retry, stop and navigation. With the private assets available, also run the following check.
 
 ```sh
-npm run test:local -- --bundle-root="<bundle-directory>" --task-root="<task-directory>"
+npm run test:local -- --comparison-root="<export-directory>" --task-root="<task-directory>"
 ```
 
-This check starts its own server and exercises tamper rejection, cache recovery, worker cleanup and
-network isolation. MediaPipe processes generated frames. The ONNX worker receives a separate
-synthetic landmark sequence with an expected decision of `yes`. Assess real gesture accuracy and
+This starts a temporary server and exercises tamper rejection, worker cleanup and network isolation.
+MediaPipe processes generated frames. A synthetic landmark sweep checks the live detector, each
+installed model, its displayed score and the comparison output. Use
+`npm run test:local -- --canvas=chromium` for a canvas source. Assess real gesture accuracy and
 latency separately using the [performance protocol](../../docs/PERFORMANCE.md).
 
 ### Stress worker scheduling
 
 With the same local assets in the default directories or set through the environment variables
 above, run `node browser/scheduling.mjs`. This Chromium check uses the real workers with synthetic
-pixels and controlled timestamps. It repeats 24 callbacks at 50 ms source intervals, first idle and
-then toggling the React mirror control on every callback. Holding each initial worker reply for a
-burst of six inputs forces eight processed and sixteen replaced frames per pass. The check also
-stops with both slots full, restarts and delivers a stale reply. Worker time excludes the injected
-delay. The transport estimate includes it. Use these counts to verify scheduling only.
+pixels and controlled timestamps. It repeats 24 callbacks at 30 FPS, first idle and then toggling
+the React mirror control on every callback. Holding each initial worker reply for a burst of six
+inputs forces eight processed and sixteen replaced frames per pass. The check also stops with both
+slots full, restarts and delivers a stale reply. Worker time excludes the injected delay. The
+transport estimate includes it. Use these counts to verify scheduling only.
 
 ## Replay a delayed recognition session
 
@@ -107,11 +146,11 @@ From `apps/demo`, run `node benchmark/replay.mjs` for the JSON report. Run
 `npm test -- src/performance/controlledReplay.test.ts src/performance/replayScoring.test.ts` to
 check the expected outcomes. These commands use no camera, media files or model weights.
 
-Each of the 19 synthetic trials goes through the live landmark queue, detector, calibration policy
-and session. A virtual clock delivers scripted hand landmarks and completion times. Fixed scores
-derived from hand position stand in for the neural network. Compare each trial with its unloaded
-counterpart on the identical media timeline. This measures scheduling effects only. The separate
-browser benchmark exercises vision and rendering.
+Each of the 19 historical reference trials goes through the landmark queue, reference detector,
+decision policy and session. A virtual clock delivers scripted hand landmarks and completion times.
+Fixed scores derived from hand position stand in for the neural network. Compare each trial with its
+unloaded counterpart on the identical media timeline. This measures scheduling effects only. The
+separate browser benchmark exercises vision and rendering.
 
 The [#15](https://github.com/peterbucci/signlab-platform/issues/15) baseline exposed two failures. A
 380 ms classification of the first sign discarded one outstanding landmark reply and seven new
@@ -149,10 +188,19 @@ a placeholder. Missing callbacks are skipped on the original timeline. Incomplet
 decisions or missing presentations cannot establish release readiness. Only the aggregate pass and
 score leave the page. Never publish unreviewed reports.
 
+### Compare a recording across installed models
+
+Run `node benchmark/annotated.mjs <development-manifest> 0 --models` to evaluate the same approved
+recording with each primary in isolation. Each pass starts fresh, so frame delivery can differ.
+Inspect coverage alongside misses, false activations, abstentions and latency. This development
+report cannot qualify a release. Use the live comparison checkbox when identical detected frame
+sequences are required. The `--models` and `--paired` flags are separate modes. Replay preserves the
+20 FPS source timing for every classifier.
+
 ## Measure camera performance
 
-Run `npm run --silent benchmark:reference -- --pairs=1 --seconds=3` for a short check with the
-verified local model. Leave out both options for three cold/warm pairs of 60 seconds each. The
-[benchmark guide](../../docs/PERFORMANCE.md) explains the simulated camera, optional approved video,
-separate synthetic classifier test and timing fields. Both normal demo modes leave the benchmark
-recorder disabled.
+Run `npm run --silent benchmark:reference -- --pairs=1 --seconds=3` for a quick check of the default
+model. Add `--model=desktop-tcn` or `--model=desktop-lstm` to test another export. Use
+`npm run --silent benchmark:compare -- --pairs=1 --seconds=3` to run each model separately. The
+[benchmark guide](../../docs/PERFORMANCE.md) covers the generated 30 FPS camera, optional approved
+video and separate synthetic classifier timings. Ordinary demo builds leave recording disabled.

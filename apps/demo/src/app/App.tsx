@@ -12,36 +12,36 @@ function Guide() {
         <li>
           <h2>Check the mode</h2>
           <p>
-            Recognition needs a verified development model and both tracking files. In preview mode
-            you can check your framing, but you won’t get predictions. Launch the local demo with{" "}
-            <code>npm run demo</code> from <code>apps/demo</code> after setting up the assets.
+            Recognition needs an original desktop model and the hand tracker. In preview mode you
+            can check your framing. Launch the local demo with <code>npm run demo</code> from{" "}
+            <code>apps/demo</code> after setting up the assets.
           </p>
         </li>
         <li>
-          <h2>Frame your hands</h2>
+          <h2>Frame your signing hand</h2>
           <p>
-            Start the camera and allow video access. Sit far enough back to show your face,
-            shoulders and both hands. Mirror flips your view only.
+            Start the camera and allow video access. Keep one hand in view throughout the gesture,
+            including your wrist and fingertips. Mirror flips your view only.
           </p>
         </li>
         <li>
           <h2>Try a gesture</h2>
           <p>
             Choose a prompt on the demo page. Start from rest, make the gesture and return to rest.
-            Pause between attempts. The model can report other motion or decline to guess.
+            Hold still briefly so the tracker can finish each gesture.
           </p>
         </li>
         <li>
           <h2>Read the result</h2>
           <p>
-            The score describes the model’s prediction. It does not measure how well you signed.
-            This research demo recognizes five isolated gestures and can make mistakes.
+            Each model picks one of five gestures, even when the score is low. Unrelated movements
+            can trigger predictions. To compare the same movement across models, stop the camera,
+            check <strong>Compare on the same gesture</strong> and start again.
           </p>
         </li>
       </ol>
       <p>
-        Frames and landmarks stay in this tab. Only verified model assets may be cached. Leaving the
-        demo or hiding the tab stops the camera.
+        Frames and landmarks stay in this tab. Leaving the demo or hiding the tab stops the camera.
       </p>
       <Link className="primary" to="/">
         <Icon name="camera" /> Back to demo

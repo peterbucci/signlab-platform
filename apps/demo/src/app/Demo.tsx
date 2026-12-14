@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
+import { installedModels, isDesktopModel, modelNames } from "../modelBundle/comparisonModels";
 import { benchmarkTiming } from "../performance/benchmark";
 import { HandMark, Icon } from "./Icons";
 import { Results } from "./Results";
@@ -15,6 +16,7 @@ export function Demo() {
   const pending = camera.status === "requesting" || camera.status === "switching";
   const busy = active || paused || pending;
   const ready = !!bundleStatus.active && !previewOnly;
+  const showModels = !!bundleStatus.active && installedModels.length > 0;
   const mode = previewOnly ? "Preview only" : ready ? "Recognition" : "Verifying model";
   const message = paused
     ? "Camera paused"
@@ -25,17 +27,58 @@ export function Demo() {
         : "Camera unavailable";
 
   return (
-    <main className="wrap">
+    <main className={showModels ? "wrap with-models" : "wrap"}>
       <div className="heading">
         <div>
           <h1>Gesture recognition</h1>
-          <p className="intro">Try one of five gestures using your webcam.</p>
+          {!showModels && <p className="intro">Try one of five gestures using your webcam.</p>}
         </div>
         <span data-testid="mode" className={ready ? "mode ready" : "mode"} role="status">
           {ready && <Icon name="check" />}
           {mode}
         </span>
       </div>
+      {showModels && (
+        <div className="model-controls">
+          <label className="model-picker">
+            Model
+            <select
+              disabled={busy}
+              value={demo.selection.primary}
+              aria-describedby="model-hint"
+              onChange={(event) => {
+                const primary = event.target.value;
+                if (isDesktopModel(primary)) demo.selectModels({ ...demo.selection, primary });
+              }}
+            >
+              {installedModels.map((id) => (
+                <option key={id} value={id}>
+                  {modelNames[id]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="compare-toggle">
+            <input
+              type="checkbox"
+              checked={demo.selection.compare}
+              disabled={busy || installedModels.length < 2}
+              aria-describedby="model-hint"
+              onChange={(event) =>
+                demo.selectModels({ ...demo.selection, compare: event.target.checked })
+              }
+            />
+            Compare on the same gesture
+          </label>
+          <p id="model-hint">
+            {busy
+              ? "Stop the camera to change models."
+              : demo.selection.compare
+                ? "All installed models share one hand tracker and the same gesture."
+                : "Original desktop model. One hand, 30 FPS target."}
+          </p>
+        </div>
+      )}
       <div className="workspace">
         <section aria-label="Camera" className="camera">
           <div className="view">
@@ -124,7 +167,7 @@ export function Demo() {
               {snapshot?.failureCode === "live.recognition.inference.stalled"
                 ? "Recognition took too long. Retry setup and start the camera again."
                 : snapshot?.phase === "failed"
-                  ? "Recognition stopped. Check the tracking files and retry setup."
+                  ? "Recognition stopped. Check the model and tracking files, then retry setup."
                   : bundleStatus.failureReason}
               {bundleStatus.source === "fallback" && " Using a previously verified model."}
               {bundleStatus.cacheWarning}

@@ -52,6 +52,8 @@ export type BodyAnchors = readonly [
 
 export interface InitializeLandmarkWorker {
   readonly benchmarkGpu?: true;
+  /** Original desktop pipeline: one image-space hand, no pose task. */
+  readonly desktop?: true;
   readonly type: "initialize";
   readonly protocolVersion: typeof LANDMARK_WORKER_PROTOCOL_VERSION;
   readonly handModelBuffer: ArrayBuffer;

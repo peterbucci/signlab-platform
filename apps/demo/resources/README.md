@@ -1,6 +1,6 @@
 # Demo runtime resources
 
-The JSON files here and in [fixtures](../fixtures/) are byte-for-byte copies from
+The files in the two tables below are byte-for-byte copies from
 [SignLab at c923c4a](https://github.com/peterbucci/signlab/tree/c923c4ae82e87f558ca1196b4861b581de29fa13).
 The SignLab sources use the [MIT license](../LICENSE). Keep line endings and JSON formatting intact.
 The parity tests verify SHA-256 against the original file bytes.
@@ -18,8 +18,8 @@ The parity tests verify SHA-256 against the original file bytes.
 | `popsign-constructed-calibration-policy-v1.json` | `docs/reports/`                                |
 
 The MediaPipe task lock records the source URLs, model cards, sizes, hashes and Apache-2.0 license
-of the external tasks. Only the setup process uses those URLs. During startup the browser verifies
-the two task files served from its own origin.
+of the external tasks. Only the setup process uses those URLs. The current demo verifies the hand
+task only.
 
 ## Test evidence
 
@@ -36,3 +36,22 @@ inside this app. [The test probe](../src/inference/runtimeProbe.ts) generates th
 graph from SignLab's `tests/test_candidate_runtime_goldens.py` in memory. Its SHA-256 must match the
 public golden before its outputs are compared. This exercises the WASM runtime and preprocessing.
 Measuring sign recognition accuracy requires separate annotated sessions.
+
+## Desktop detection and inference
+
+[desktop-detection-v1.json](desktop-detection-v1.json) records the original desktop thresholds from
+`src/core/config/thresholds.py`. The implementation follows
+`frontends/live/segmentation/motion_segmenter.py` and the live controller. Motion is the mean
+absolute change across 63 image coordinates in float32. Start on the third consecutive change of at
+least 0.003 and end on the sixth consecutive change of at most 0.0015. The
+[desktop feature plan](desktop-pos-vel-30-v1.json) sets the ten-observation minimum and defines the
+30 x 126 position and velocity input. Valid segments trigger five frames of cooldown.
+
+[comparison-models-v1.json](comparison-models-v1.json) lists the SHA-256 and byte count of each
+original export. The [Dense](../../../tools/export_desktop_dense.py),
+[TCN](../../../tools/export_desktop_tcn.py) and [LSTM](../../../tools/export_desktop_lstm.py)
+exporters pin the original Keras checkpoints. All three share the five labels in the same order.
+They return the first maximum on valid input. No idle or Other label was trained.
+
+The historical candidate feature plan, calibration and live policies remain for isolated reference
+and regression tests. They do not select models or modify desktop predictions.

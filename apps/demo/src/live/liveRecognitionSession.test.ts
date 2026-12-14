@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 
+import fixture from "../../fixtures/candidate-runtime-goldens-v1.json";
 import config from "../../resources/candidate-event-detector-v1.json";
+import plan from "../../resources/hand-local-64-1.default.json";
 import overload from "../../resources/live-overload-v1.json";
 import type { CandidateInferenceClientEvent } from "../inference/CandidateInferenceWorkerClient";
 import {
@@ -8,6 +10,7 @@ import {
   type CandidateInferenceInput,
   type CandidateInferenceResult,
 } from "../inference/candidateInferenceProtocol";
+import { preprocessCandidate } from "../inference/candidatePreprocessing";
 import type { LandmarkClientEvent } from "../landmarks/LandmarkWorkerClient";
 import {
   LANDMARK_WORKER_PROTOCOL_VERSION,
@@ -103,7 +106,7 @@ const result = (requestId: number): CandidateInferenceResult => ({
   timings: { preprocessingMs: 1, inferenceMs: 2, decisionMs: 1, totalMs: 4 },
 });
 
-function harness(timing?: TimingSink) {
+function harness(timing?: TimingSink, desktop = false) {
   let emitLandmark: (event: LandmarkClientEvent) => void = () => undefined;
   let emitInference: (event: CandidateInferenceClientEvent) => void = () => undefined;
   let frameId = 0;
@@ -138,9 +141,18 @@ function harness(timing?: TimingSink) {
     close: vi.fn(),
   };
   const session = new LiveRecognitionSession({
-    bundle,
+    bundle: desktop
+      ? {
+          id: "desktop-dense",
+          version: "1",
+          selection: { primary: "desktop-dense", compare: false },
+        }
+      : bundle,
     timing,
-    taskBuffers: { handModelBuffer: new ArrayBuffer(1), poseModelBuffer: new ArrayBuffer(1) },
+    taskBuffers: {
+      handModelBuffer: new ArrayBuffer(1),
+      poseModelBuffer: new ArrayBuffer(desktop ? 0 : 1),
+    },
     onState: (snapshot) => snapshots.push(snapshot),
     createLandmarkClient: (onEvent) => {
       emitLandmark = onEvent;
@@ -198,6 +210,54 @@ function emitNextSign(
 }
 
 describe("LiveRecognitionSession", () => {
+  it("sends the desktop classifier only the third moving frame onward, including the quiet tail", async () => {
+    const trace: TimingEvent[] = [];
+    const runtime = harness({ record: (event) => trace.push(event), draining: false }, true);
+    await runtime.session.initialize();
+    expect(runtime.landmark.initialize).toHaveBeenCalledWith(
+      expect.any(ArrayBuffer),
+      new ArrayBuffer(0),
+      true,
+    );
+    // A 300 ms sweep at 20 FPS produces exactly ten observed rows.
+    for (let i = 0; i < 22; i++)
+      runtime.emitLandmark(frame(i, i * 50_000, Math.max(0, Math.min(i - 10, 6)) * 0.025));
+    expect(runtime.classifyCalls).toHaveLength(0);
+    runtime.emitLandmark(frame(22, 1_100_000, 6 * 0.025));
+    expect(runtime.classifyCalls).toHaveLength(1);
+    const { frames, quality } = runtime.classifyCalls[0]!.input;
+    expect(frames.map((f) => f.relativeTimestampUs)).toEqual(
+      Array.from({ length: 10 }, (_, i) => i * 50_000),
+    );
+    expect(frames.map((f) => f.hands[0].imageLandmarks?.[0]?.x)).toEqual(
+      [3, 4, 5, 6, 6, 6, 6, 6, 6, 6].map((v) => v * 0.025),
+    );
+    expect(quality).toEqual({ timestampDiscontinuityCount: 0, gaps: [] });
+    expect(trace).toContainEqual({ kind: "finalized", seq: 22, endSeq: 22 });
+    runtime.emitInference(result(0));
+    expect(runtime.snapshots.at(-1)?.stableResult?.decision).toEqual(result(0).decision);
+    await runtime.session.close();
+  });
+
+  it.each(["camera gap", "failed extraction", "missing hand"])(
+    "handles desktop %s while a clip is open",
+    async (interruption) => {
+      const runtime = harness(undefined, true);
+      await runtime.session.initialize();
+      for (let i = 0; i <= 12; i++) runtime.emitLandmark(frame(i, i * 33_333, i * 0.02));
+      const gap = interruption === "camera gap" ? 100_000 : 0;
+      for (let i = 13; i <= 18; i++)
+        runtime.emitLandmark(
+          frame(i, i * 33_333 + gap, null, i !== 13 || interruption !== "failed extraction"),
+        );
+      if (interruption === "missing hand") {
+        expect(runtime.classifyCalls).toHaveLength(1);
+        expect(runtime.classifyCalls[0]!.input.frames).toHaveLength(10);
+      } else expect(runtime.classifyCalls).toHaveLength(0);
+      await runtime.session.close();
+    },
+  );
+
   it("correlates source sequence gaps, finalization and inference without recording content", async () => {
     const trace: TimingEvent[] = [];
     const runtime = harness({ record: (event) => trace.push(event), draining: false });
@@ -315,6 +375,49 @@ describe("LiveRecognitionSession", () => {
     expect(runtime.snapshots.at(-1)).toMatchObject({ phase: "result", stableResult: stable });
     expect(runtime.snapshots.at(-1)).not.toHaveProperty("feedbackContext");
     expect(JSON.stringify(runtime.snapshots)).not.toContain("bodyAnchors");
+  });
+
+  it("reconstructs the same tensor after a brief hand dropout inside a live event", async () => {
+    const source = fixture.preprocessingCases[0]!.frames[0]!.hands[1] as unknown as HandSlot;
+    async function capture(dropout: boolean) {
+      const runtime = harness();
+      await runtime.session.initialize();
+      for (let i = 0; i < 20; i++) {
+        const sample = frame(i, 500_000 + i * 50_000, null);
+        const moving: HandSlot = {
+          ...source,
+          slotId: "hand_0",
+          trackingId: "hand_0",
+          imageLandmarks: source.imageLandmarks!.map((p) => ({
+            ...p,
+            x: p.x - Math.min(i, 7) * 0.02,
+          })),
+        };
+        runtime.emitLandmark(
+          dropout && i === 4 ? sample : { ...sample, hands: [moving, sample.hands[1]] },
+        );
+      }
+      await runtime.session.close();
+      expect(runtime.classifyCalls).toHaveLength(1);
+      const { frames, sourceMirrorState, quality } = runtime.classifyCalls[0]!.input;
+      return { quality, tensor: preprocessCandidate(frames, sourceMirrorState, quality, plan) };
+    }
+
+    const baseline = await capture(false);
+    const recovered = await capture(true);
+    expect(recovered.quality.gaps).toEqual([
+      {
+        signal: "hand_0",
+        decision: "interpolate_linear",
+        leftObservedFrameIndex: 3,
+        leftObservedTimestampUs: 150_000,
+        rightObservedFrameIndex: 5,
+        rightObservedTimestampUs: 250_000,
+      },
+    ]);
+    expect(recovered.tensor.validMask.some(Boolean)).toBe(true);
+    expect(recovered.tensor.validMask).toEqual(baseline.tensor.validMask);
+    expect(recovered.tensor.values).toEqual(baseline.tensor.values);
   });
 
   it("passes incoming frames to tracking while classifying and counts only actual queue loss", async () => {

@@ -44,6 +44,40 @@ function speech() {
 }
 
 describe("recognition feedback", () => {
+  it("explains incomplete desktop input and shows every comparison without changing the primary", () => {
+    const current = snapshot(1);
+    const mixed: LiveRecognitionSnapshot = {
+      ...current,
+      stableResult: {
+        ...current.stableResult!,
+        decision: { kind: "abstain" },
+        reason: "multiple_hands",
+        comparisons: [
+          { modelId: "desktop-dense", decision: { kind: "abstain" }, reason: "multiple_hands" },
+          {
+            modelId: "desktop-lstm",
+            decision: { kind: "target", label: "hello", confidence: 0.78 },
+            reason: "accepted_target",
+          },
+          {
+            modelId: "desktop-tcn",
+            decision: { kind: "target", label: "no", confidence: 0.62 },
+            reason: "accepted_target",
+          },
+        ],
+      },
+    };
+    const { rerender } = render(<Results snapshot={mixed} previewOnly={false} />);
+    expect(screen.getByText("Uncertain")).toBeVisible();
+    expect(screen.getByText(/only one hand/)).toBeVisible();
+    const comparison = screen.getByRole("group", { name: "Same gesture comparison" });
+    expect(comparison).toHaveTextContent("Dense + Attention #459Use one hand");
+    expect(comparison).toHaveTextContent("LSTM #417Hello");
+    expect(comparison).toHaveTextContent("TCN #439No");
+    rerender(<Results snapshot={null} previewOnly={false} />);
+    expect(screen.queryByRole("group", { name: "Same gesture comparison" })).toBeNull();
+  });
+
   it("announces an interrupted sign and clears the retry prompt after recovery", () => {
     const { rerender } = render(
       <Results

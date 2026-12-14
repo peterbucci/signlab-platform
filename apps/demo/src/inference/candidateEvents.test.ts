@@ -255,5 +255,145 @@ describe("browser candidate-event parity", () => {
     await expect(
       createCandidateEventDetector(bundle(config, `sha256:${"0".repeat(64)}`)),
     ).rejects.toThrow("candidate.events.incompatible_config");
+    await expect(
+      createCandidateEventDetector(
+        bundle({ ...config, finalization_duration_us: 100_000 }),
+        "live",
+      ),
+    ).rejects.toThrow("candidate.events.invalid_config");
+  });
+});
+
+function movingTips(offset: number, middle = offset): HandSlot {
+  const palm = hand("hand_0", 0.4);
+  const imageLandmarks = palm.imageLandmarks!.map((tip, index) => {
+    if (index === 8) return point(tip.x + offset);
+    if (index === 12) return point(tip.x + middle);
+    return tip;
+  });
+  return { ...palm, imageLandmarks };
+}
+
+// Source clock only. No inference, camera or wall-clock delays in this comparison.
+function replayMotion(
+  mode: "reference" | "live",
+  move: (offset: number) => HandSlot,
+  secondStartMs = Infinity,
+) {
+  const candidate = new CandidateEventDetector(config, SEGMENTER_SHA256, mode);
+  const projector = new CandidateObservationProjector(mode);
+  const events: { atMs: number; event: CandidateEvent }[] = [];
+  let offset = 0;
+  for (let ms = 0; ms <= 1_800; ms += 50) {
+    if (ms > 0 && ms <= 400) offset += 0.03;
+    if (ms >= secondStartMs && ms < secondStartMs + 400) offset -= 0.03;
+    const event = candidate.push(projector.project(frame(ms * 1_000, move(offset))));
+    if (event) events.push({ atMs: ms, event });
+  }
+  return events;
+}
+
+describe("live detection", () => {
+  const translate = (offset: number) => hand("hand_0", 0.4 + offset);
+
+  it("reduces settling latency without repeating a held hand", () => {
+    expect(replayMotion("reference", translate)).toMatchObject([{ atMs: 750 }]);
+    expect(replayMotion("live", translate)).toMatchObject([
+      {
+        atMs: 600,
+        event: {
+          firstTimestampUs: 0,
+          lastTimestampUs: 450_000,
+          terminationReason: "settled",
+          configSha256: SEGMENTER_SHA256,
+          livePolicyId: "live-detection-v1",
+        },
+      },
+    ]);
+  });
+
+  it("detects a two-finger curl with a fixed palm", () => {
+    // Close by 6% of the frame over 200 ms, then open over the next 200 ms.
+    const curl = (offset: number) => movingTips(0.06 - Math.abs(0.06 - offset / 2));
+    expect(replayMotion("reference", curl)).toEqual([]);
+    expect(replayMotion("live", curl)).toMatchObject([{ atMs: 550 }]);
+  });
+
+  it("keeps one slow sweep intact when a trusted hand drops out for one frame", () => {
+    function sweep(omit = -1) {
+      const projector = new CandidateObservationProjector("live");
+      const detector = new CandidateEventDetector(config, SEGMENTER_SHA256, "live");
+      const events = [];
+      for (let i = 0; i < 24; i++) {
+        const sample = i === omit ? null : translate(Math.min(i, 12) * 0.015);
+        const event = detector.push(projector.project(frame(i * 50_000, sample)));
+        if (event) events.push(event);
+      }
+      return events;
+    }
+    const uninterrupted = sweep();
+    expect(uninterrupted).toMatchObject([{ firstFrameIndex: 0, lastFrameIndex: 12 }]);
+    for (const missing of [5, 6, 10]) expect(sweep(missing)).toEqual(uninterrupted);
+  });
+
+  it("bridges only trusted, bounded gaps during existing movement", () => {
+    const moving = translate(0.015);
+    const after = translate(0.045);
+    const missing = frame(80_000, null);
+    function resume(
+      before: HandSlot,
+      gap: CandidateSourceFrame[],
+      last: CandidateSourceFrame,
+      mode: "reference" | "live" = "live",
+    ) {
+      const projector = new CandidateObservationProjector(mode);
+      projector.project(frame(0, translate(0)));
+      projector.project(frame(50_000, before));
+      for (const sample of gap) projector.project(sample);
+      return projector.project(last).motionQ;
+    }
+    const back = frame(150_000, after);
+    const twice = [missing, frame(110_000, null)];
+    expect(resume(moving, twice, back)).toBe(300_000);
+    expect(resume(moving, [missing], back, "reference")).toBe(0);
+    expect(resume(moving, [...twice, frame(125_000, null)], back)).toBe(0);
+    expect(resume(moving, [missing], frame(150_001, after))).toBe(0);
+    expect(resume(moving, [{ ...missing, valid: false }], back)).toBe(0);
+    expect(resume({ ...moving, handednessConfidence: 0.5 }, [missing], back)).toBe(0);
+    expect(resume(moving, [missing], frame(150_000, { ...after, handednessConfidence: 0.5 }))).toBe(
+      0,
+    );
+    expect(resume(moving, [missing], frame(150_000, { ...after, handedness: "right" }))).toBe(0);
+    expect(resume(moving, [missing], frame(150_000, translate(0.5)))).toBe(0);
+  });
+
+  it("ignores an isolated errant tip and small high-rate tracking jitter", () => {
+    expect(replayMotion("live", (offset) => movingTips(offset, 0))).toEqual([]);
+    const projector = new CandidateObservationProjector("live");
+    projector.project(frame(0, movingTips(0)));
+    expect(projector.project(frame(10_000, movingTips(0.004))).motionQ).toBe(0);
+    projector.project(frame(20_000, null));
+    expect(projector.project(frame(30_000, movingTips(0.2))).motionQ).toBe(0);
+  });
+
+  it.each([600, 700, 800, 950])("accepts a second gesture at %i ms", (startMs) => {
+    const events = replayMotion("live", translate, startMs);
+    expect(events).toHaveLength(2);
+    expect(events[0]!.atMs).toBe(600);
+    expect(events[1]!.event.firstFrameIndex).toBeGreaterThan(events[0]!.event.lastFrameIndex);
+    expect(events[1]!.event.firstTimestampUs).toBeLessThan(startMs * 1_000);
+    expect(events[1]!.atMs).toBe(startMs + 550);
+  });
+
+  it("keeps short pauses within one sign and still requires quiet after interruption", () => {
+    expect(replayMotion("live", translate, 550)).toMatchObject([{ atMs: 1_100 }]);
+    const candidate = new CandidateEventDetector(config, SEGMENTER_SHA256, "live");
+    activePrefix(candidate);
+    candidate.interrupt();
+    for (let timestampUs = 301_000; timestampUs <= 601_000; timestampUs += 50_000) {
+      expect(candidate.push(observation(timestampUs, 600_000))).toBeNull();
+    }
+    expect(candidate.state).toBe("cooldown");
+    expect(candidate.finish()).toBeNull();
   });
 });

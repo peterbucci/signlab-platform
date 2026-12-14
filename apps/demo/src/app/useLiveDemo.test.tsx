@@ -98,6 +98,44 @@ function configured() {
 }
 
 describe("live camera lifecycle", () => {
+  it("uses only the installed desktop checkpoints, even if an old bundle is available", async () => {
+    const { options, liveRuntime, modelBundleSession } = configured();
+    const { result, getUserMedia, start } = mount({
+      ...options,
+      models: ["desktop-dense", "desktop-tcn"],
+    });
+    expect(result.current.selection).toEqual({ primary: "desktop-dense", compare: false });
+    expect(modelBundleSession.load).not.toHaveBeenCalled();
+    act(() => result.current.selectModels({ primary: "desktop-lstm", compare: true }));
+    expect(result.current.selection.primary).toBe("desktop-dense");
+    act(() => result.current.selectModels({ primary: "desktop-dense", compare: true }));
+    await start();
+    expect(getUserMedia.mock.calls[0]![0]).toMatchObject({ video: { frameRate: { ideal: 30 } } });
+    expect(liveRuntime.loadAssets.mock.calls[0]?.[1]).toBe(true);
+    expect(liveRuntime.createSession.mock.calls[0]![0]).toMatchObject({
+      selection: { primary: "desktop-dense", compare: true },
+    });
+    act(() => result.current.selectModels({ primary: "desktop-tcn", compare: false }));
+    expect(result.current.selection.primary).toBe("desktop-dense");
+    act(result.current.stop);
+    act(() => result.current.selectModels({ primary: "desktop-tcn", compare: false }));
+    getUserMedia.mockResolvedValueOnce(cameraStream("front").stream);
+    await start();
+    expect(getUserMedia.mock.calls[1]![0]).toMatchObject({ video: { frameRate: { ideal: 30 } } });
+    expect(liveRuntime.loadAssets.mock.calls[1]?.[1]).toBe(true);
+    expect(liveRuntime.createSession.mock.calls[1]![0]).toMatchObject({
+      selection: { primary: "desktop-tcn", compare: false },
+    });
+    act(result.current.stop);
+  });
+
+  it("starts the only available original model with comparison disabled", () => {
+    const { result } = mount({ models: ["desktop-lstm"] });
+    act(() => result.current.selectModels({ primary: "desktop-lstm", compare: true }));
+    expect(result.current.selection).toEqual({ primary: "desktop-lstm", compare: false });
+    expect(result.current.previewOnly).toBe(false);
+  });
+
   it("requires a gesture, requests video only and releases the preview on stop", async () => {
     const { result, getUserMedia, start, video, stream, track } = mount();
     expect(getUserMedia).not.toHaveBeenCalled();
@@ -512,6 +550,16 @@ describe("recognition and recovery", () => {
       if (before !== result.current.snapshot) published.push(frame);
     }
     expect(published).toEqual([5, 10, 15, 20]);
+    const cooldown = watching(22);
+    act(() =>
+      onState({
+        ...cooldown,
+        diagnostics: { ...cooldown.diagnostics!, detectorState: "cooldown" },
+      }),
+    );
+    expect(result.current.snapshot?.diagnostics?.detectorState).toBe("cooldown");
+    act(() => onState(watching(22)));
+    expect(result.current.snapshot?.diagnostics?.detectorState).toBe("not_ready");
     act(() => onState({ ...watching(23), phase: "recording" }));
     expect(result.current.snapshot?.phase).toBe("recording");
     act(() => onState({ ...watching(24), phase: "classifying" }));

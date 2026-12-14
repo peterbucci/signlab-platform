@@ -115,8 +115,8 @@ describe("CandidateInferenceWorkerClient", () => {
     if (initialization?.type !== "initialize") throw new Error("expected initialization");
     expect([
       initialization.modelBuffer.byteLength,
-      initialization.featurePlanBuffer.byteLength,
-      initialization.decisionPolicyBuffer.byteLength,
+      initialization.featurePlanBuffer?.byteLength,
+      initialization.decisionPolicyBuffer?.byteLength,
     ]).toEqual([1, 2, 3]);
     expect(port.posts[0]?.transfer.map((buffer) => (buffer as ArrayBuffer).byteLength)).toEqual([
       1, 2, 3,

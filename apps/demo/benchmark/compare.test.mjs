@@ -3,23 +3,33 @@ import { test } from "node:test";
 
 import { schedule } from "./compare.mjs";
 
-test("interleaves tracking variants without conflating them with cold and warm runs", () => {
-  assert.deepEqual(schedule({ pairs: 3 }), [
-    [[], ["--hand-only"]],
-    [["--hand-only"], []],
-    [[], ["--hand-only"]],
+test("rotates each installed desktop model through the first slot without splitting cold/warm pairs", () => {
+  const models = ["desktop-dense", "desktop-tcn", "desktop-lstm"];
+  assert.deepEqual(schedule({ pairs: 4, models }), [
+    ["desktop-dense", "desktop-tcn", "desktop-lstm"],
+    ["desktop-tcn", "desktop-lstm", "desktop-dense"],
+    ["desktop-lstm", "desktop-dense", "desktop-tcn"],
+    ["desktop-dense", "desktop-tcn", "desktop-lstm"],
   ]);
-  assert.throws(() => schedule({ pairs: 1, contrast: "unknown" }));
-  assert.throws(() => schedule({ pairs: 0 }));
+  const subset = models.slice(1);
+  assert.deepEqual(schedule({ pairs: 2, models: subset }), [
+    ["desktop-tcn", "desktop-lstm"],
+    ["desktop-lstm", "desktop-tcn"],
+  ]);
+  assert.throws(() => schedule({ pairs: 0, models }));
+  assert.throws(() => schedule({ pairs: 101, models }));
 });
 
-test("delegate comparisons cannot change pose mode between arms", () => {
-  assert.deepEqual(schedule({ contrast: "delegate", pairs: 2 }), [
-    [[], ["--gpu"]],
-    [["--gpu"], []],
-  ]);
-  assert.deepEqual(schedule({ contrast: "delegate", pairs: 1, handOnly: true }), [
-    [["--hand-only"], ["--hand-only", "--gpu"]],
-  ]);
-  assert.throws(() => schedule({ pairs: 1, contrast: "pose", handOnly: true }));
+test("requires distinct original models and rejects obsolete or unknown IDs", () => {
+  for (const models of [
+    [],
+    ["desktop-dense"],
+    ["desktop-tcn", "desktop-tcn"],
+    ["desktop-dense", "tcn"],
+    ["desktop-tcn", "attention-gru"],
+    ["desktop-lstm", "unknown"],
+    ["desktop-tcn", "constructor"],
+  ]) {
+    assert.throws(() => schedule({ pairs: 1, models }), /benchmark.models.invalid/);
+  }
 });

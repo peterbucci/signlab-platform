@@ -7,10 +7,11 @@ import { join } from "node:path";
 const readJson = async (file) => JSON.parse(await readFile(new URL(file, import.meta.url), "utf8"));
 export const budgets = await readJson("../benchmark/budgets.v1.json");
 export const { tasks } = await readJson("../resources/mediapipe-tasks-1.0.1.lock.json");
+export const comparisonModels = await readJson("../resources/comparison-models-v1.json");
 export const sha256 = (bytes) => `sha256:${createHash("sha256").update(bytes).digest("hex")}`;
 export const candidatePrefix = "/models/candidate/";
 
-const { candidateBundle, mediapipeTasks } = budgets;
+const { mediapipeTasks } = budgets;
 const taskBytes = tasks.reduce((sum, task) => sum + task.size_bytes, 0);
 if (taskBytes !== mediapipeTasks.expectedBytes || taskBytes > mediapipeTasks.maximumBytes) {
   throw new Error("demo.tasks.budget");
@@ -40,6 +41,24 @@ export async function readAsset(root, relative, spec) {
   if (!info.isFile()) throw new Error("demo.asset.path");
   if (info.size !== spec.size_bytes) throw new Error("demo.asset.integrity");
   return verified(await readFile(path), spec);
+}
+
+// Only reviewed model IDs can become routes. Missing exports are optional, while
+// corruption of a staged export must never silently substitute another model.
+export async function loadComparisons(root) {
+  const models = new Map();
+  for (const [id, spec] of Object.entries(comparisonModels)) {
+    try {
+      const bytes = await readAsset(root, id + ".onnx", {
+        size_bytes: spec.bytes,
+        sha256: spec.sha256,
+      });
+      models.set(id, bytes);
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error;
+    }
+  }
+  return models;
 }
 
 async function downloadTask(task) {
@@ -74,52 +93,14 @@ async function taskBytesFor(root, task, allowDownload) {
   }
 }
 
-// Only the reviewed hand-local classifier may skip pose. Updating the general
-// release budget cannot implicitly opt a new model into this experiment.
-export function trackingTasks(manifest, handOnly) {
-  if (!handOnly) return tasks;
-  const digest = (role) => manifest.assets.find((asset) => asset.role === role)?.sha256;
-  if (
-    digest("feature_plan") !==
-      "sha256:e036ac13411efc5bba2c7a2f189968febf8526ee946d1b66f26bd967a788fe40" ||
-    digest("model") !== "sha256:0ceac237a035aaf5ee7de48dd1819c543a3f4eb9c39f2813430bd403f8542ef3"
-  )
-    throw new Error("demo.tracking.incompatible");
-  return tasks.filter((task) => task.task_kind === "hand_landmarker");
-}
-
-export async function loadAssets(bundleRoot, taskRoot, allowDownload = false, handOnly = false) {
-  const files = new Map();
+// Every reviewed desktop checkpoint uses the original single-hand image landmarks.
+export async function loadHandTask(root, allowDownload = false) {
+  const task = tasks.find((entry) => entry.task_kind === "hand_landmarker");
+  if (!task) throw new Error("demo.tasks.hand_missing");
   try {
-    // Check the independent pin before parsing any untrusted locator or asset size.
-    const manifestBytes = await readAsset(bundleRoot, "manifest.json", {
-      size_bytes: candidateBundle.manifestBytes,
-      sha256: candidateBundle.manifestSha256,
-    });
-    const manifest = JSON.parse(manifestBytes);
-    files.set(candidatePrefix + "manifest.json", manifestBytes);
-    let total = manifestBytes.length;
-    for (const asset of manifest.assets) {
-      const bytes = await readAsset(bundleRoot, asset.locator.path, asset);
-      total += bytes.length;
-      files.set(candidatePrefix + asset.locator.path, bytes);
-    }
-    if (
-      total !== candidateBundle.expectedBytes ||
-      total > candidateBundle.maximumBytes ||
-      sha256(files.get(candidatePrefix + "model.onnx")) !== candidateBundle.modelSha256
-    ) {
-      throw new Error("demo.bundle.invalid");
-    }
-
-    for (const task of trackingTasks(manifest, handOnly)) {
-      const bytes = await taskBytesFor(taskRoot, task, allowDownload);
-      if (bytes === null) return new Map();
-      files.set("/models/mediapipe/" + task.filename, bytes);
-    }
-    return files;
+    const bytes = await taskBytesFor(root, task, allowDownload);
+    return bytes ? new Map([["/models/mediapipe/" + task.filename, bytes]]) : new Map();
   } catch (error) {
-    // Missing inputs never expose a partial candidate to the browser.
     if (error.code === "ENOENT") return new Map();
     throw error;
   }

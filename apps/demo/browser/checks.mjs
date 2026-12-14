@@ -6,27 +6,47 @@ function observeCamera(canvasOnly) {
   if (canvasOnly && (!media || !media.getUserMedia)) return;
   // Firefox and WebKit do not share Chromium's simulated camera switches.
   // In canvas mode never grant permission, open native devices or read device labels.
-  function drawStream() {
+  function drawStream(constraints) {
+    const rate = constraints.video?.frameRate?.ideal === 30 ? 30 : 20;
     const canvas = document.createElement("canvas");
     canvas.width = 640;
     canvas.height = 480;
     const ctx = canvas.getContext("2d");
-    // A second 20 Hz sampler may skip draws even when the application keeps up.
+    // A second sampler may skip draws even when the application keeps up.
     // The paced control requests a single capture per draw on the original timer.
     const paced = canvasOnly === "paced-canvas";
-    const stream = canvas.captureStream(20);
+    const stream = canvas.captureStream(rate);
     const track = stream.getVideoTracks()[0];
     if (paced && typeof track.requestFrame !== "function") {
       track.stop();
       throw new Error("demo.camera.pacing");
     }
     let n = 0;
-    const interval = setInterval(() => {
-      if (!stream.active) return clearInterval(interval);
+    function draw() {
       ctx.fillStyle = n++ % 2 ? "#253545" : "#354555";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       if (paced) track.requestFrame();
-    }, 50);
+    }
+    if (rate === 30) {
+      // The timer API truncates fractional delays. Aim for successive frame
+      // deadlines so 33.33 ms doesn't become a 30.30 FPS source.
+      const period = 1000 / rate;
+      let next = performance.now() + period;
+      function tick() {
+        if (!stream.active) return;
+        draw();
+        const now = performance.now();
+        next += period;
+        if (next <= now) next = now + period;
+        setTimeout(tick, Math.round(next - now));
+      }
+      setTimeout(tick, Math.round(period));
+    } else {
+      const interval = setInterval(() => {
+        if (!stream.active) return clearInterval(interval);
+        draw();
+      }, 50);
+    }
     return stream;
   }
   const capture = canvasOnly ? drawStream : media.getUserMedia.bind(media);

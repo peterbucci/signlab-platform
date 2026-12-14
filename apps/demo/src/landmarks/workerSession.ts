@@ -46,12 +46,22 @@ function handSlots(detections: TrackedDetections): HandSlots {
   }) as unknown as HandSlots;
 }
 
+// The original camera read detection zero every frame. A spatial jump in a
+// single-hand stream must never move the only observation into the other slot.
+function singleHand(hands: readonly HandDetection[]): TrackedDetections {
+  if (hands.length > 1 || (hands[0] && hands[0].detectorIndex !== 0)) {
+    throw new Error("extraction.result.invalid");
+  }
+  return [hands[0] ?? null, null];
+}
+
 function isNonNegativeSafeInteger(value: number): boolean {
   return Number.isSafeInteger(value) && value >= 0;
 }
 
 export class LandmarkWorkerSession {
   private readonly tracker = new HandIdentityTracker();
+  private desktop = false;
   private detector: LandmarkDetector | undefined;
   private initializing = false;
   private stopped = false;
@@ -94,6 +104,7 @@ export class LandmarkWorkerSession {
         return;
       }
       this.detector = detector;
+      this.desktop = models.desktop === true;
       this.post({
         type: "ready",
         ...(detector.benchmarkGpu && { benchmarkGpu: detector.benchmarkGpu }),
@@ -137,7 +148,9 @@ export class LandmarkWorkerSession {
       this.previousTaskTimestampMs = message.taskTimestampMs;
       const detected = this.detector.infer(message.frame, message.taskTimestampMs);
       const startTracking = import.meta.env.SIGNLAB_PROFILE === true ? now() : 0;
-      const tracked = this.tracker.track(detected.hands);
+      const tracked = this.desktop
+        ? singleHand(detected.hands)
+        : this.tracker.track(detected.hands, message.relativeTimestampUs);
       const profile =
         import.meta.env.SIGNLAB_PROFILE === true && detected.stages
           ? { stages: { ...detected.stages, tracking: now() - startTracking } }
@@ -171,6 +184,7 @@ export class LandmarkWorkerSession {
         this.stop();
         return;
       }
+      this.tracker.missingFrame();
       this.post({
         type: "frame",
         protocolVersion: LANDMARK_WORKER_PROTOCOL_VERSION,

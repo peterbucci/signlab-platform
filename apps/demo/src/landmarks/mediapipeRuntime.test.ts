@@ -74,31 +74,55 @@ describe("MediaPipe landmark normalization", () => {
 });
 
 describe("createMediaPipeDetector", () => {
-  it("skips pose only in the hand-only experiment and emits explicit absent anchors", async () => {
-    const detectForVideo = vi.fn(() => oneHandResult());
-    const close = vi.fn();
-    vi.spyOn(HandLandmarker, "createFromOptions").mockResolvedValue({
-      detectForVideo,
-      close,
-    } as unknown as HandLandmarker);
-    const pose = vi
-      .spyOn(PoseLandmarker, "createFromOptions")
-      .mockRejectedValue(new Error("pose failed"));
-    const buffers = { handModelBuffer: new ArrayBuffer(1), poseModelBuffer: new ArrayBuffer(0) };
-    await expect(createMediaPipeDetector(buffers)).rejects.toThrow(
-      "extraction.runtime.initialization.failed",
-    );
-    const detector = await createMediaPipeDetector(buffers, true);
-    const frame = {} as ImageBitmap;
-    const result = detector.infer(frame, 75);
-    expect(detectForVideo).toHaveBeenCalledWith(frame, 75);
-    expect(result.hands).toEqual(normalizeHandResult(oneHandResult()));
-    expect(result.bodyAnchors).toEqual(normalizePoseResult({ landmarks: [], worldLandmarks: [] }));
-    detector.close();
-    expect(close).toHaveBeenCalledOnce();
-    expect(pose).not.toHaveBeenCalled();
-    vi.restoreAllMocks();
-  });
+  it.each([
+    { profile: "desktop", desktop: true, handOnly: false, numHands: 1 },
+    { profile: "hand-only benchmark", desktop: false, handOnly: true, numHands: 2 },
+  ])(
+    "skips pose and requests $numHands hand(s) in the $profile profile",
+    async ({ desktop, handOnly, numHands }) => {
+      const detectForVideo = vi.fn(() => oneHandResult());
+      const close = vi.fn();
+      const createHand = vi.spyOn(HandLandmarker, "createFromOptions").mockResolvedValue({
+        detectForVideo,
+        close,
+      } as unknown as HandLandmarker);
+      const pose = vi
+        .spyOn(PoseLandmarker, "createFromOptions")
+        .mockRejectedValue(new Error("pose failed"));
+      const buffers = { handModelBuffer: new ArrayBuffer(1), poseModelBuffer: new ArrayBuffer(0) };
+      await expect(createMediaPipeDetector(buffers)).rejects.toThrow(
+        "extraction.runtime.initialization.failed",
+      );
+      const options = desktop ? { ...buffers, desktop: true as const } : buffers;
+      await expect(
+        createMediaPipeDetector({ ...options, poseModelBuffer: new ArrayBuffer(1) }, handOnly),
+      ).rejects.toThrow("extraction.runtime.initialization.failed");
+      await expect(
+        createMediaPipeDetector({ ...options, handModelBuffer: new ArrayBuffer(0) }, handOnly),
+      ).rejects.toThrow("extraction.runtime.initialization.failed");
+      const detector = await createMediaPipeDetector(options, handOnly);
+      expect(createHand).toHaveBeenCalledOnce();
+      expect(createHand.mock.calls[0]?.[1]).toMatchObject({
+        runningMode: "VIDEO",
+        numHands,
+        minHandDetectionConfidence: 0.5,
+        minTrackingConfidence: 0.5,
+      });
+      const frame = {} as ImageBitmap;
+      const result = detector.infer(frame, 75);
+      expect(detectForVideo).toHaveBeenCalledWith(frame, 75);
+      expect(result.hands).toEqual(normalizeHandResult(oneHandResult()));
+      expect(result.bodyAnchors).toEqual(
+        normalizePoseResult({ landmarks: [], worldLandmarks: [] }),
+      );
+      detector.close();
+      detector.close();
+      expect(() => detector.infer(frame, 76)).toThrow("extraction.runtime.closed");
+      expect(close).toHaveBeenCalledOnce();
+      expect(pose).not.toHaveBeenCalled();
+      vi.restoreAllMocks();
+    },
+  );
 
   it("initializes both pinned VIDEO tasks once and closes their resources once", async () => {
     const handResult = oneHandResult();

@@ -2,12 +2,15 @@ import { lstat, readFile, readdir } from "node:fs/promises";
 import { extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { budgets, candidatePrefix, sha256, tasks } from "./assets.mjs";
+import { budgets, candidatePrefix, comparisonModels, sha256, tasks } from "./assets.mjs";
 
 const { candidateBundle, staticAssets: limits } = budgets;
 const forbidden = new Set([
   candidateBundle.manifestSha256,
   candidateBundle.modelSha256,
+  // Keep excluding the retired PopSign GRU even if renamed.
+  "sha256:eb53b637c35116f096694ab3bb5b2a1a0ae0c529ab53695716812c1816fbb4e7",
+  ...Object.values(comparisonModels).map((model) => model.sha256),
   ...tasks.map((task) => task.sha256),
 ]);
 
@@ -22,7 +25,7 @@ export async function staticFiles(root, { local = false } = {}) {
     for (const entry of await readdir(path, { withFileTypes: true })) {
       const diskPath = join(path, entry.name);
       const url = prefix + "/" + entry.name;
-      if (entry.isDirectory() && !/^\/models(?:\/|$)/i.test(url)) {
+      if (entry.isDirectory() && !/^\/(?:models|comparison)(?:\/|$)/i.test(url)) {
         await walk(diskPath, url);
         continue;
       }

@@ -1,4 +1,4 @@
-import type { VerifiedModelBundle } from "../modelBundle/modelBundleSession";
+import { loadSelectedModels, type InferenceBundle } from "../modelBundle/comparisonModels";
 import {
   CANDIDATE_INFERENCE_PROTOCOL_VERSION,
   type CandidateInferenceInput,
@@ -53,6 +53,7 @@ export function createCandidateInferenceWorkerClient(
 }
 
 export class CandidateInferenceWorkerClient {
+  private readonly setup = new AbortController();
   private initialized = false;
   private ready = false;
   private closed = false;
@@ -69,30 +70,42 @@ export class CandidateInferenceWorkerClient {
     this.removeErrorListener = port.onError(() => this.failTransport());
   }
 
-  async initialize(bundle: VerifiedModelBundle): Promise<void> {
+  async initialize(bundle: InferenceBundle): Promise<void> {
     if (this.initialized || this.closed || this.closeTimer !== undefined)
       throw new Error("candidate.inference.client.closed");
     this.initialized = true;
     try {
+      const header = {
+        type: "initialize" as const,
+        protocolVersion: CANDIDATE_INFERENCE_PROTOCOL_VERSION,
+        bundle: { id: bundle.id, version: bundle.version },
+      };
+      if ("selection" in bundle) {
+        const models = await loadSelectedModels(bundle, this.setup.signal);
+        if (this.closed || this.closeTimer !== undefined) return;
+        const [primary, ...peers] = models;
+        if (!primary) throw new Error("candidate.inference.model.missing");
+        this.port.post(
+          { ...header, ...primary, peers },
+          models.map((model) => model.modelBuffer),
+        );
+        return;
+      }
+      // Standalone reference fixtures carry their own transforms. The desktop
+      // pipeline embeds its pinned plan and never fetches candidate assets.
       const [modelBuffer, featurePlanBuffer, decisionPolicyBuffer] = await Promise.all([
         bundle.bytesByRole.model.arrayBuffer(),
         bundle.bytesByRole.feature_plan.arrayBuffer(),
         bundle.bytesByRole.decision_policy.arrayBuffer(),
       ]);
       if (this.closed || this.closeTimer !== undefined) return;
-      this.port.post(
-        {
-          type: "initialize",
-          protocolVersion: CANDIDATE_INFERENCE_PROTOCOL_VERSION,
-          bundle: { id: bundle.id, version: bundle.version },
-          modelBuffer,
-          featurePlanBuffer,
-          decisionPolicyBuffer,
-        },
-        [modelBuffer, featurePlanBuffer, decisionPolicyBuffer],
-      );
+      this.port.post({ ...header, modelBuffer, featurePlanBuffer, decisionPolicyBuffer }, [
+        modelBuffer,
+        featurePlanBuffer,
+        decisionPolicyBuffer,
+      ]);
     } catch {
-      this.failTransport();
+      if (!this.setup.signal.aborted) this.failTransport();
     }
   }
 
@@ -114,6 +127,7 @@ export class CandidateInferenceWorkerClient {
 
   close(): void {
     if (this.closed || this.closeTimer !== undefined) return;
+    this.setup.abort();
     this.ready = false;
     // A stalled WASM startup can prevent the worker from acknowledging stop.
     this.closeTimer = setTimeout(() => this.finalize(), 2_000);
@@ -152,6 +166,7 @@ export class CandidateInferenceWorkerClient {
   private finalize(): void {
     if (this.closed) return;
     this.closed = true;
+    this.setup.abort();
     if (this.closeTimer !== undefined) clearTimeout(this.closeTimer);
     this.closeTimer = undefined;
     this.ready = false;

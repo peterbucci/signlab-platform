@@ -2,28 +2,28 @@
 
 An additional missed gesture under normal load blocks release. The browser must keep recognizing gestures when the experiment API is unavailable or training is busy. Camera frames, landmarks and predictions stay on the device. Model downloads finish before recognition starts.
 
-## What we can reuse
+## Historical SignLab reference
 
 The [SignLab reference run](https://github.com/peterbucci/signlab/blob/c923c4ae82e87f558ca1196b4861b581de29fa13/docs/reports/browser-reference-v1.md) used Chromium on one Windows laptop with a generated 640 × 480, 20 FPS camera containing no person. Cold startup took 2.33 seconds with 11.6% frame drops. Warm startup took 0.98 seconds with no observed drops. Synthetic event inference took 0.9 ms at the warm 95th percentile. That timer covered preprocessing, ONNX and the decision policy. It excluded capture, landmark extraction, segmentation, worker transfers and rendering.
 
-The [detector configuration](https://github.com/peterbucci/signlab/blob/c923c4ae82e87f558ca1196b4861b581de29fa13/configs/evaluation/candidate-event-detector-v1.json) allows a 100 ms gap and two unusable frames. Exceeding either limit can interrupt a gesture. Settling takes 200 ms before a normal event is finalized. A fast classifier alone cannot protect detection.
+The earlier [detector configuration](https://github.com/peterbucci/signlab/blob/c923c4ae82e87f558ca1196b4861b581de29fa13/configs/evaluation/candidate-event-detector-v1.json) allows a 100 ms gap and two unusable frames. Exceeding either limit can interrupt a gesture. Settling takes 200 ms before a normal event is finalized. A fast classifier alone cannot protect detection.
 
 ## Run the browser benchmark
 
-From `apps/demo`, install the [demo prerequisites](../apps/demo/README.md) and provide the verified local model and both tracking files. Stop unrelated jobs before collecting a baseline. The runner starts and closes its own temporary loopback server. It uses a simulated camera and never requests access to a physical webcam.
+From `apps/demo`, install the [demo prerequisites](../apps/demo/README.md) and provide an original desktop export and the hand tracking file. Stop unrelated jobs before collecting a baseline. The runner starts and closes its own temporary loopback server. It uses a simulated camera and never requests access to a physical webcam.
 
 ```sh
 npm run --silent benchmark:reference -- --pairs=1 --seconds=3
 npm run --silent benchmark:reference
 ```
 
-The first command checks setup. The second runs three cold/warm pairs with at least 60 seconds of input per pass. Each cold pass creates a fresh browser context. Its warm partner opens a new page in the same context and must reuse the verified classifier without downloading it again. HTTP caching is disabled during request inspection. The page goes offline after worker startup. Run types stay separate in the JSON printed to standard output.
+The first command checks setup. The second runs three cold/warm pairs with at least 60 seconds of input per pass. Each cold pass creates a fresh browser context. Its warm partner opens a new page in the same context. Each pass downloads and verifies the selected desktop model once. Add `--model=desktop-tcn` or `--model=desktop-lstm` to select a different checkpoint. The [comparison runner](../apps/demo/benchmark/TRACKING.md) rotates the model order. HTTP caching is disabled during request inspection. The page goes offline after worker startup. Run types stay separate in the JSON printed to standard output.
 
 | Workload | What it measures | Limits |
 | --- | --- | --- |
-| `generated` | The real camera pipeline and MediaPipe workers with 640 × 480 synthetic video at 20 FPS | There is no signer. Expect processed frames with no hands, and empty gesture latency samples. |
-| `approved` | Add `--video="<approved-local-file.y4m>"` after the npm argument separator for a second set of passes using local 640 × 480, 20 FPS Y4M video | Supply approved material only. Playback may loop. Detector boundaries are estimates. Human labels are needed to measure misses and accuracy. |
-| `synthetic` | A separate ONNX worker classifies the pinned movement after five warmups. All 50 measured replies must be **yes**. | Worker timings exclude the camera, tracking, detector and UI. |
+| `generated` | The real camera pipeline and MediaPipe workers with 640 × 480 synthetic video at 30 FPS | There is no signer. Expect processed frames with no hands, and empty gesture latency samples. |
+| `approved` | Add `--video="<approved-local-file.y4m>"` after the npm argument separator for a second set of passes using local 640 × 480, 30 FPS Y4M video | Supply approved material only. Playback may loop. Detector boundaries are estimates. Human labels are needed to measure misses and accuracy. |
+| `synthetic` | A separate ONNX worker classifies the pinned movement after five warmups. All 50 replies must match the original label and score for the selected model. | Worker timings exclude the camera, tracking, detector and UI. |
 
 ### Read a timing report
 
@@ -53,7 +53,7 @@ Use a pinned reference device, browser and production build. Test the same 640 �
 
 ## Local diagnostic run for [#13](https://github.com/peterbucci/signlab-platform/issues/13)
 
-The default command ran three cold/warm pairs on one Windows environment with Chromium 151.0.7922.34 and Node.js v24.20.0. Each pass used at least one minute of generated 640 × 480 video at 20 FPS. The environment was not controlled for background activity, power or thermal state. Times are in milliseconds. Treat this as development evidence only.
+The earlier SignLab runner used three cold/warm pairs on one Windows environment with Chromium 151.0.7922.34 and Node.js v24.20.0. Each pass used at least one minute of generated 640 × 480 video at 20 FPS. The environment was not controlled for background activity, power or thermal state. Times are in milliseconds. Treat this as development evidence only.
 
 | Pass | Ready | Processed / source | FPS | Lost | Worker p95 | Queue p95 | Gap median | Gap p95 | Worst gap | Gaps >100 ms |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -95,8 +95,8 @@ Run deterministic replay, worker lifecycle, offline operation after asset loadin
 ## Stage investigation (#41)
 
 The [aggregate baseline](benchmarks/stages-v1.json) covers six independent cold/warm pairs.
-From `apps/demo` with the verified local assets, alternate these commands three times. Each
-measured pass lasts 60 seconds. Run the last two commands once each as short controls.
+The following historical commands used the previous SignLab build. They alternated three times
+with 60 seconds per pass. The last two commands were short controls.
 
 ```sh
 npm run --silent benchmark:reference -- --pairs=1 --canvas
@@ -147,7 +147,7 @@ See the [private session checks](EVALUATION.md) for consent, coverage, label val
 
 ## Hand-only trial (#43)
 
-Run from `apps/demo` with the [tracking comparison](../apps/demo/benchmark/TRACKING.md) setup.
+This command records a previous experiment. Its flags were retired with the SignLab models.
 
 ```sh
 node benchmark/compare.mjs --contrast=pose --canvas --pairs=2 --seconds=5
@@ -179,7 +179,7 @@ No sign latency or class errors could be measured. Repeat on approved sessions b
 
 ## Delegate trial (#44)
 
-Run from `apps/demo` with the [tracking comparison](../apps/demo/benchmark/TRACKING.md) setup.
+This command records a previous experiment. Its flags were retired with the SignLab models.
 
 ```sh
 node benchmark/compare.mjs --contrast=delegate --canvas --pairs=2 --seconds=5
@@ -209,3 +209,86 @@ Keep full CPU tracking. GPU requests are unverified even if WebGL initialization
 No sign latency or class errors could be measured. Repeat on approved sessions before adoption.
 
 Use the [device qualification guide](QUALIFICATION.md) to combine timing and approved replay evidence.
+
+## Live recognition and model comparison
+
+The [detector tests](../apps/demo/src/inference/candidateEvents.test.ts) use a scripted 20 FPS
+sweep with the last movement at 400 ms. The live policy finalizes it at 600 ms, compared with
+750 ms for the pinned reference policy. This measures the detector's wait after movement.
+Camera, processing, classification and presentation delays are separate.
+
+The following development check used the former SignLab TCN, with comparison off and CPU hand and pose tracking. The source was a generated
+640 x 480 canvas at 20 FPS without hands. Chromium 151.0.7922.34 and Node.js 24.20.0 ran on Windows.
+
+| Pass | Processed / source | Loss | FPS | Worker p95 | Gap p95 | Largest gap | Gaps over 100 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Cold | 1197 / 1200 | 0.25% | 19.95 | 49.6 ms | 63.1 ms | 149.4 ms | 2 |
+| Warm | 1197 / 1200 | 0.25% | 19.95 | 50.2 ms | 62.7 ms | 155.5 ms | 1 |
+
+Both passes had one large gap in the first five seconds. The other cold gap was 105.1 ms
+in the 10 to 15 second window. A gap that long can interrupt a gesture. Neither pass had a worker
+failure or a forbidden request. In a separate synthetic TCN worker probe, 50 requests after
+five warmups took 0.4 ms median and 0.6 ms p95, excluding transport and display.
+
+Benchmark build `sha256:b502e81ee4f2d63c7c8aee722ee9de8a72878d4268608b64f4b5e59f2e175c45`
+preceded minor edits to interface copy. The primary manifest digest was
+`sha256:a2277b8cd4f7f738080594977e59b9942dc31d456e0d00b365287325c14c2954`.
+
+Use the [development comparison](../apps/demo/README.md#compare-a-recording-across-installed-models)
+on reviewed sessions to assess misses, accuracy and presentation latency. This timing check alone
+cannot rank the three classifiers or establish release readiness.
+
+## Single-hand desktop mode for run 459
+
+With the private export installed, run
+`node benchmark/runReference.mjs --desktop --paced-canvas --pairs=1 --seconds=60` from
+`apps/demo`. This measures the desktop camera path separately from the TCN reference.
+The browser checks that it loads #459 and skips the pose model. The source was a generated
+640 x 480 canvas without hands at 30 FPS on Windows, using Chromium 151.0.7922.34,
+Node.js 24.20.0 and CPU tracking.
+
+| Pass | Processed / source | Loss | FPS | Worker p95 | Gap p95 | Largest gap | Gaps over 100 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Cold | 1799 / 1800 | 0.06% | 29.98 | 23.7 ms | 34.9 ms | 66.9 ms | 0 |
+| Warm | 1799 / 1800 | 0.06% | 29.97 | 21.8 ms | 34.9 ms | 66.2 ms | 0 |
+
+Each pass replaced one pending frame. There were no worker failures or forbidden requests.
+The benchmark build was `sha256:cdf6c63023fdcdd6249b0de2159b7ec75ff2d7319bdd15ace3411748c05cf081`
+before a hint text edit. The model digest was
+`sha256:4085987b81a0a713446537e62c9aa1fe6c274216f1eb4d21365c6460b6169388`.
+A no-hand feed measures the frame loop and detector search cost. It cannot measure the cost of
+tracking a signing hand, gesture accuracy or time from sign completion to a visible result.
+
+Separately, 16 synthetic landmark sweeps covered horizontal and vertical motion at 20 and 30 FPS
+for 300, 400, 500 and 600 ms. All 16 matched the original Python segment boundaries, float32
+input tensors and highest-ranked labels from the original weights. The largest absolute score
+difference against the Python weight calculation was below 0.00000027. The
+[local browser test](../apps/demo/browser/local.mjs) replays the 300 ms horizontal sweep at
+20 FPS through the live detector and verifies the visible label and score. These tests start
+from landmarks. They cannot establish agreement between the two camera trackers.
+
+## Comparing the original desktop checkpoints
+
+A short development check ran `node benchmark/compare.mjs --pairs=1 --seconds=10` on Windows
+with Chromium 151.0.7922.34 and Node.js 24.20.0. Each classifier ran by itself on the same build
+(`sha256:6854a11cee56b0c8ce56453a79fc4d3571e49d35d5eb5ec74385dba4519737dd`).
+No pass had a worker failure, a gap over 100 ms or a forbidden request.
+
+| Original checkpoint | Cold FPS | Warm FPS | Synthetic worker median | Synthetic worker p95 |
+| --- | ---: | ---: | ---: | ---: |
+| Dense + Attention #459 | 29.87 | 29.97 | 0.4 ms | 0.5 ms |
+| TCN #439 | 29.94 | 29.88 | 0.6 ms | 0.7 ms |
+| LSTM #417 | 29.88 | 29.96 | 0.7 ms | 0.8 ms |
+
+The build above preceded a camera guide text update. The generated 640 x 480 camera contained
+no hands. The separate ONNX worker test used a
+300 ms landmark sweep, five warmups and 50 timed calls per checkpoint. Each call checked
+the label and score. Worker times cover preprocessing, inference and the decision, excluding
+camera capture, tracking, waiting for the gesture to settle and rendering.
+This short run cannot establish sustained performance or live accuracy.
+
+For each checkpoint, the ONNX export independently reproduced all 310 stored classifications
+(186 training, 62 validation and 62 reused test examples). The largest absolute difference in
+class scores was below 0.0000006. These checks use the saved model inputs and measure
+conversion fidelity. See the [historical feedback](MIGRATION.md#what-is-available-immediately)
+for the separate results on labeled desktop attempts.

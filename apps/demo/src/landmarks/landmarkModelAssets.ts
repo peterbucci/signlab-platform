@@ -73,8 +73,8 @@ export async function loadLandmarkModelAssets(
   if (environment.subtle === undefined) fail("landmark.models.environment.unsupported");
   const [handModelBuffer, poseModelBuffer] = await Promise.all([
     loadOne(TASKS[0], environment, signal),
-    // The benchmark keeps the existing transferable message shape. Only an
-    // explicitly hand-only worker will accept this empty pose buffer.
+    // The desktop and hand-only benchmark profiles both omit the pose task
+    // while retaining the same pair of transferable buffers.
     handOnly ? new ArrayBuffer(0) : loadOne(TASKS[1], environment, signal),
   ]);
   if (signal?.aborted) fail("landmark.models.unavailable");
