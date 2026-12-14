@@ -93,6 +93,33 @@ function processMessages(port: ManualWorkerPort): ProcessLandmarkFrame[] {
 }
 
 describe("LandmarkWorkerClient", () => {
+  it("times actual dispatch using source sequence numbers across queue replacements", () => {
+    const port = new ManualWorkerPort();
+    const events: LandmarkClientEvent[] = [];
+    const record = vi.fn();
+    const client = new LandmarkWorkerClient(port, (event) => events.push(event), {
+      record,
+      draining: false,
+    });
+    client.initialize(new ArrayBuffer(1), new ArrayBuffer(1));
+    port.emit(ready());
+    client.submitFrame(frame().bitmap, 100, 7);
+    client.submitFrame(frame().bitmap, 150, 8);
+    client.submitFrame(frame().bitmap, 250, 10);
+    expect(record.mock.calls).toEqual([[{ kind: "dispatch", seq: 7 }]]);
+    expect(events.at(-1)).toMatchObject({ type: "frame-dropped", frameId: 8 });
+
+    const duplicate = frame();
+    expect(() => client.submitFrame(duplicate.bitmap, 251, 10)).toThrow("strictly increasing");
+    expect(duplicate.close).toHaveBeenCalledOnce();
+    port.emit(completedFrame(processMessages(port)[0]!));
+    expect(record.mock.calls).toEqual([
+      [{ kind: "dispatch", seq: 7 }],
+      [{ kind: "dispatch", seq: 10 }],
+    ]);
+    expect(processMessages(port)[1]).toMatchObject({ frameId: 10, relativeTimestampUs: 150_000 });
+  });
+
   it("keeps only one in-flight frame and the newest waiting frame under load", async () => {
     const port = new ManualWorkerPort();
     const events: LandmarkClientEvent[] = [];

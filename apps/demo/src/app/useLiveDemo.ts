@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { useCameraSession, type CameraEnvironment } from "../camera/useCameraSession";
 import { browserFrames, watchFrames, type VideoFrames } from "../camera/videoFrames";
@@ -11,6 +11,7 @@ import {
   type LiveRecognitionSnapshot,
 } from "../live/liveRecognitionSession";
 import { ModelBundleSession, type VerifiedModelBundle } from "../modelBundle/modelBundleSession";
+import type { TimingSink } from "../performance/timing";
 
 type BundleLoader = Pick<ModelBundleSession, "status" | "load"> &
   Partial<Pick<ModelBundleSession, "rollback">>;
@@ -22,6 +23,7 @@ export interface LiveRuntime extends VideoFrames {
     bundle: VerifiedModelBundle,
     buffers: LandmarkModelAssetBuffers,
     onState: (snapshot: LiveRecognitionSnapshot) => void,
+    timing?: TimingSink,
   ): LiveSession;
 }
 
@@ -30,13 +32,14 @@ export interface LiveDemoOptions {
   readonly modelBundleUrl?: string;
   readonly modelBundleSession?: BundleLoader;
   readonly liveRuntime?: LiveRuntime;
+  readonly timing?: TimingSink;
 }
 
 const browserRuntime: LiveRuntime = {
   ...browserFrames,
   loadAssets: (signal) => loadLandmarkModelAssets(undefined, signal),
-  createSession: (bundle, taskBuffers, onState) =>
-    new LiveRecognitionSession({ bundle, taskBuffers, onState }),
+  createSession: (bundle, taskBuffers, onState, timing) =>
+    new LiveRecognitionSession({ bundle, taskBuffers, onState, timing }),
 };
 
 function useVerifiedBundle(loader: BundleLoader, url: string) {
@@ -95,6 +98,7 @@ function runRecognition(
   bundle: VerifiedModelBundle,
   runtime: LiveRuntime,
   publish: (state: LiveRecognitionSnapshot) => void,
+  timing?: TimingSink,
 ) {
   const controller = new AbortController();
   const { signal } = controller;
@@ -108,11 +112,14 @@ function runRecognition(
     if (signal.aborted) return;
     controller.abort();
     stopFrames?.();
-    void session?.close();
+    const completion = session?.close();
+    if (completion) timing?.closing?.(completion);
+    timing?.record({ kind: "stop" });
   };
 
   const fail = (failureCode = "live.recognition.startup.failed") => {
     if (signal.aborted) return;
+    timing?.record({ kind: "failure" });
     close();
     publish({ phase: "failed", stableResult: null, failureCode });
   };
@@ -121,6 +128,7 @@ function runRecognition(
     if (signal.aborted) return;
     const { phase, stableResult, failureCode, diagnostics } = state;
     if (phase === "failed") return fail(failureCode ?? undefined);
+    if (phase === "ready" && !stopFrames) timing?.record({ kind: "ready" });
     const now = performance.now();
     // Throttle only diagnostics. A new phase, result or failure is always immediate.
     if (
@@ -146,11 +154,13 @@ function runRecognition(
       stopFrames = watchFrames(
         video,
         runtime,
-        (bitmap, time, skipped) => {
+        (bitmap, time, skipped, seq) => {
           missedCallbacks += skipped;
-          client.submitFrame(bitmap, time);
+          if (seq === undefined) client.submitFrame(bitmap, time);
+          else client.submitFrame(bitmap, time, seq);
         },
         () => fail("live.recognition.capture.failed"),
+        timing,
       );
     }
   };
@@ -159,7 +169,7 @@ function runRecognition(
     try {
       const assets = await runtime.loadAssets(signal);
       if (signal.aborted) return;
-      session = runtime.createSession(bundle, assets, onState);
+      session = runtime.createSession(bundle, assets, onState, timing);
       await session.initialize();
     } catch {
       fail();
@@ -181,6 +191,7 @@ export function useLiveDemo({
   modelBundleUrl = import.meta.env.VITE_SIGNLAB_MODEL_BUNDLE_URL ?? "",
   modelBundleSession,
   liveRuntime = browserRuntime,
+  timing,
 }: LiveDemoOptions = {}) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const loader = useMemo(
@@ -192,7 +203,12 @@ export function useLiveDemo({
     bundle,
     activate,
   } = useVerifiedBundle(loader, modelBundleUrl.trim());
-  const { state: camera, canRequest, stop, ...controls } = useCameraSession(cameraEnvironment);
+  const {
+    state: camera,
+    canRequest,
+    stop,
+    ...controls
+  } = useCameraSession(cameraEnvironment, timing);
   const [snapshot, setSnapshot] = useState<LiveRecognitionSnapshot | null>(null);
   const runtimeFailed = snapshot?.phase === "failed";
   const running = camera.status === "active" && camera.stream !== null;
@@ -209,15 +225,40 @@ export function useLiveDemo({
   useEffect(() => {
     const video = videoRef.current;
     if (!video || !bundle || !running || runtimeFailed) return;
-    const close = runRecognition(video, bundle, liveRuntime, (next) => {
-      setSnapshot(next);
-      if (next.phase === "failed") stop();
-    });
+    const close = runRecognition(
+      video,
+      bundle,
+      liveRuntime,
+      (next) => {
+        setSnapshot(next);
+        if (next.phase === "failed") stop();
+      },
+      timing,
+    );
     return () => {
       close();
       setSnapshot((current) => (current?.phase === "failed" ? current : null));
     };
-  }, [bundle, running, runtimeFailed, liveRuntime, camera.stream, stop]);
+  }, [bundle, running, runtimeFailed, liveRuntime, camera.stream, stop, timing]);
+
+  const requestId =
+    running && bundle && !runtimeFailed ? snapshot?.stableResult?.requestId : undefined;
+  useLayoutEffect(() => {
+    if (!timing || requestId === undefined) return;
+    timing.record({ kind: "commit", requestId });
+    // The first callback precedes paint. The next estimates presentation after a paint opportunity.
+    let frame: number | undefined = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        frame = undefined;
+        timing.record({ kind: "present", requestId });
+      });
+    });
+    return () => {
+      if (frame === undefined) return;
+      cancelAnimationFrame(frame);
+      timing.record({ kind: "unpresented", requestId });
+    };
+  }, [requestId, timing]);
 
   const retrySetup = () => {
     if (runtimeFailed) setSnapshot(null);

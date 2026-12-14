@@ -5,7 +5,7 @@ import { extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
-import { budgets, candidatePrefix, loadAssets } from "./assets.mjs";
+import { budgets, candidatePrefix, loadAssets, sha256 } from "./assets.mjs";
 import { staticFiles } from "./checkRelease.mjs";
 
 const appRoot = fileURLToPath(new URL("../", import.meta.url));
@@ -89,7 +89,7 @@ export async function serve(root, port = 0) {
   return listen(await staticFiles(root), port);
 }
 
-export async function buildSnapshot(build, recognition) {
+export async function buildSnapshot(build, recognition, benchmark = false) {
   const root = await mkdtemp(join(tmpdir(), "signlab-demo-"));
   try {
     await build({
@@ -98,6 +98,7 @@ export async function buildSnapshot(build, recognition) {
       publicDir: false,
       build: { outDir: root, emptyOutDir: false },
       define: {
+        "import.meta.env.SIGNLAB_BENCHMARK": JSON.stringify(benchmark),
         "import.meta.env.VITE_SIGNLAB_MODEL_BUNDLE_URL": JSON.stringify(
           recognition ? candidatePrefix : "",
         ),
@@ -117,6 +118,7 @@ export async function buildSnapshot(build, recognition) {
 export async function startLocal({
   bundleRoot = process.env.SIGNLAB_BUNDLE_ROOT,
   taskRoot = process.env.SIGNLAB_TASK_ROOT,
+  benchmark = false,
   port = 0,
 } = {}) {
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error("demo.port.invalid");
@@ -127,9 +129,13 @@ export async function startLocal({
   );
   const recognition = assets.size > 0;
   const { build } = await import("vite");
-  const files = await buildSnapshot(build, recognition);
+  const files = await buildSnapshot(build, recognition, benchmark);
+  // Identify the exact benchmark build separately from its private inputs.
+  const buildSha256 = benchmark
+    ? sha256(JSON.stringify([...files.keys()].sort().map((url) => [url, sha256(files.get(url))])))
+    : undefined;
   for (const [route, bytes] of assets) files.set(route, bytes);
-  return { ...(await listen(files, port)), recognition };
+  return { ...(await listen(files, port)), recognition, buildSha256 };
 }
 
 async function main() {

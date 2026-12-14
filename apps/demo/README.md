@@ -66,3 +66,11 @@ This check starts its own server and exercises tamper rejection, cache recovery,
 network isolation. MediaPipe processes generated frames. The ONNX worker receives a separate
 synthetic landmark sequence with an expected decision of `yes`. Assess real gesture accuracy and
 latency separately using the [performance protocol](../../docs/PERFORMANCE.md).
+
+## Measure camera performance
+
+Run `npm run --silent benchmark:reference -- --pairs=1 --seconds=3` for a short check with the
+verified local model. Leave out both options for three cold/warm pairs of 60 seconds each. The
+[benchmark guide](../../docs/PERFORMANCE.md) explains the simulated camera, optional approved video,
+separate synthetic classifier test and timing fields. Both normal demo modes leave the benchmark
+recorder disabled.

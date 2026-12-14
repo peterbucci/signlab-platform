@@ -8,6 +8,35 @@ The [SignLab reference run](https://github.com/peterbucci/signlab/blob/c923c4ae8
 
 The [detector configuration](https://github.com/peterbucci/signlab/blob/c923c4ae82e87f558ca1196b4861b581de29fa13/configs/evaluation/candidate-event-detector-v1.json) allows a 100 ms gap and two unusable frames. Exceeding either limit can interrupt a gesture. Settling takes 200 ms before a normal event is finalized. A fast classifier alone cannot protect detection.
 
+## Run the browser benchmark
+
+From `apps/demo`, install the [demo prerequisites](../apps/demo/README.md) and provide the verified local model and both tracking files. Stop unrelated jobs before collecting a baseline. The runner starts and closes its own temporary loopback server. It uses a simulated camera and never requests access to a physical webcam.
+
+```sh
+npm run --silent benchmark:reference -- --pairs=1 --seconds=3
+npm run --silent benchmark:reference
+```
+
+The first command checks setup. The second runs three cold/warm pairs with at least 60 seconds of input per pass. Each cold pass creates a fresh browser context. Its warm partner opens a new page in the same context and must reuse the verified classifier without downloading it again. HTTP caching is disabled during request inspection. The page goes offline after worker startup. Run types stay separate in the JSON printed to standard output.
+
+| Workload | What it measures | Limits |
+| --- | --- | --- |
+| `generated` | The real camera pipeline and MediaPipe workers with 640 × 480 synthetic video at 20 FPS | There is no signer. Expect processed frames with no hands, and empty gesture latency samples. |
+| `approved` | Add `--video="<approved-local-file.y4m>"` after the npm argument separator for a second set of passes using local 640 × 480, 20 FPS Y4M video | Supply approved material only. Playback may loop. Detector boundaries are estimates. Human labels are needed to measure misses and accuracy. |
+| `synthetic` | A separate ONNX worker classifies the pinned movement after five warmups. All 50 measured replies must be **yes**. | Worker timings exclude the camera, tracking, detector and UI. |
+
+### Read a timing report
+
+Within each pass, durations use milliseconds. Each distribution has a sample count, median, nearest-rank p95 and maximum. Empty distributions have null times. The report also summarizes startup across cold and warm passes separately. Three starts give a coarse p95 equal to the slowest start.
+
+- **Startup** runs from browser navigation through both workers becoming ready, including the automated camera click. `permission` separately measures the video acquisition request.
+- **Frames** covers the interval between the first and last observed callback after readiness. `source` uses the browser's presented-frame counter. It cannot see losses inside the camera. Missing counter information makes the source total and loss percentage unknown. For a completed pass, reconcile the source count with missing callbacks plus processed, replaced, rejected, capture-failed, classification-time, canceled and failed-worker frames. Invalid or hand-free detections are included in processed frames. Unusable is a subset of processed.
+- **Processing** uses the page's monotonic clock. `capture` ends when the bitmap is ready. `queue` ends on actual dispatch. `landmark` ends on receipt of the worker reply and includes message transport. `worker` is the worker's separate processing duration. `detector` covers projection and event detection. `inference` measures the complete request/reply interval.
+- **Gaps** compare source media times for consecutive processed frames, rounded to the same integer microseconds as the detector. `largeGaps` counts gaps over 100 ms. `longTasks.overlappingGaps` counts those with a main-thread task of at least 50 ms overlapping their callback interval. Overlap does not establish cause. Unsupported task measurement returns null.
+- **Presentation** anchors the first observed media timestamp to the first callback. `settling` spans the last detected gesture frame through event finalization, including tracking delay. The second animation callback after React commits provides a presentation estimate. Compare `detectedEndToPresentation` with `finalizationToPresentation` to separate earlier delays. Neither directly measures physical display time or a human-annotated gesture end. Compare the finalized, requested, replied and presented counts so missing results stay visible.
+
+Only the benchmark build enables the recorder. Frame sequence numbers, media timestamps and request numbers exist in memory for correlation. A pass stops admitting frames, waits up to five seconds for outstanding work, stops the camera and waits for worker shutdown. The late count covers ignored stale replies observed through termination. Rapid restarts need a separate stress test. Only aggregate fields leave the page. Invalid timelines, interrupted passes, timeouts and sample overflow fail the run. Keep raw timing traces, local paths, recordings and landmarks out of reports. The deterministic tests in `src/performance/` exercise a known delayed timeline without a camera or private model.
+
 ## Proposed release budgets
 
 Use a pinned reference device, browser and production build. Test the same 640 × 480, 20 FPS workload first with the generated camera, then with approved hand-containing video. Apply these initial targets to each run. Record failures before changing any target.
@@ -21,6 +50,26 @@ Use a pinned reference device, browser and production build. Test the same 640 �
 | Event finalization to visible result | p95 ≤100 ms |
 | Annotated gesture end to visible result, including settling | p95 ≤450 ms |
 | Late results from stopped sessions or duplicate submissions | Zero |
+
+## Local diagnostic run for [#13](https://github.com/peterbucci/signlab-platform/issues/13)
+
+The default command ran three cold/warm pairs on one Windows environment with Chromium 151.0.7922.34 and Node.js v24.20.0. Each pass used at least one minute of generated 640 × 480 video at 20 FPS. The environment was not controlled for background activity, power or thermal state. Times are in milliseconds. Treat this as development evidence only.
+
+| Pass | Ready | Processed / source | FPS | Lost | Worker p95 | Queue p95 | Gap median | Gap p95 | Worst gap | Gaps >100 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 cold | 1156.2 | 586 / 1201 | 9.76 | 51.21% | 110.8 | 48.4 | 95.2 | 141.2 | 360.1 | 287 |
+| 1 warm | 1052.2 | 593 / 1200 | 9.88 | 50.58% | 115.6 | 51.0 | 94.7 | 155.2 | 356.2 | 260 |
+| 2 cold | 1005.5 | 567 / 1201 | 9.44 | 52.79% | 121.5 | 50.5 | 107.1 | 155.1 | 404.3 | 297 |
+| 2 warm | 1029.6 | 859 / 1200 | 14.31 | 28.42% | 112.0 | 44.4 | 48.1 | 139.1 | 346.6 | 150 |
+| 3 cold | 502.9 | 1199 / 1200 | 19.98 | 0.08% | 37.2 | 0.4 | 47.0 | 62.7 | 93.5 | 0 |
+| 3 warm | 442.5 | 1199 / 1200 | 19.98 | 0.08% | 37.6 | 0.1 | 46.9 | 62.6 | 94.1 | 0 |
+
+Startup p95 was 1,156.2 ms cold and 1,052.2 ms warm. Two of the three warm passes missed the throughput, loss and gap targets. All observed losses were replacements in the landmark queue. The first warm pass spent 115.6 ms at p95 in the tracking worker against a 50 ms input interval. The final warm pass took 37.6 ms at p95. There were no observed main-thread long tasks or prohibited requests. Investigate what changes tracking time between runs before adjusting detector thresholds.
+
+The separate ONNX test returned the expected synthetic **yes** on every trial. Its 50 timed runs had a median of 0.4 ms and p95 of 0.6 ms. The generated camera contained no hands, so there were no gesture presentation samples. No conclusions about accuracy, human-annotated latency or the cause of the original Streamlit slowdown follow from this run.
+
+- Benchmark build `sha256:fd910aa38c43aae5570a2d8a50d3e8f548a67bcb7546a526085e360447642981`
+- Model manifest `sha256:a2277b8cd4f7f738080594977e59b9942dc31d456e0d00b365287325c14c2954`
 
 ## Measure the entire path
 

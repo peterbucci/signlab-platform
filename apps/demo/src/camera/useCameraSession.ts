@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import type { TimingSink } from "../performance/timing";
+
 export type CameraStatus =
   | "idle"
   | "requesting"
@@ -111,7 +113,7 @@ function videoConstraints(deviceId?: string): MediaStreamConstraints {
   };
 }
 
-export function useCameraSession(environment?: CameraEnvironment) {
+export function useCameraSession(environment?: CameraEnvironment, timing?: TimingSink) {
   const [cameraEnvironment] = useState(() => environment ?? browserCameraEnvironment());
   const [state, setState] = useState(() => initialState(cameraEnvironment));
   const streamRef = useRef<MediaStream | null>(null);
@@ -237,7 +239,14 @@ export function useCameraSession(environment?: CameraEnvironment) {
           : "Waiting for you to choose whether to allow camera access…",
       }));
       try {
-        const stream = await current.mediaDevices.getUserMedia(videoConstraints(deviceId));
+        const constraints = videoConstraints(deviceId);
+        let stream: MediaStream;
+        timing?.record({ kind: "permissionStart" });
+        try {
+          stream = await current.mediaDevices.getUserMedia(constraints);
+        } finally {
+          timing?.record({ kind: "permissionEnd" });
+        }
         commitStream(stream, deviceId, operation);
       } catch (error) {
         if (!mountedRef.current || operation !== operationRef.current) return;
@@ -253,7 +262,7 @@ export function useCameraSession(environment?: CameraEnvironment) {
         }
       }
     },
-    [cameraEnvironment, commitStream],
+    [cameraEnvironment, commitStream, timing],
   );
 
   const start = useCallback(() => requestStream(), [requestStream]);

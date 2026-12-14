@@ -1,0 +1,36 @@
+export type TimingEvent =
+  | { readonly kind: "ready" | "permissionStart" | "permissionEnd" | "stop" | "failure" | "late" }
+  | {
+      readonly kind: "callback";
+      readonly seq: number;
+      readonly mediaMs: number;
+      readonly presented?: number;
+    }
+  | {
+      readonly kind:
+        | "captured"
+        | "captureFailed"
+        | "rejected"
+        | "replaced"
+        | "classificationDrop"
+        | "dispatch"
+        | "canceled";
+      readonly seq: number;
+    }
+  | { readonly kind: "landmark"; readonly seq: number; readonly processingMs: number }
+  | {
+      readonly kind: "detector";
+      readonly seq: number;
+      readonly usable: boolean;
+      readonly valid: boolean;
+    }
+  | { readonly kind: "finalized"; readonly seq: number; readonly endSeq: number }
+  | {
+      readonly kind: "request" | "reply" | "commit" | "present" | "unpresented";
+      readonly requestId: number;
+    };
+export interface TimingSink {
+  record(event: TimingEvent): void;
+  readonly draining: boolean;
+  closing?(completion: Promise<void>): void;
+}

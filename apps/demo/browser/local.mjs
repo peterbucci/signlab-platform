@@ -1,7 +1,7 @@
 import { parseArgs } from "node:util";
 
-import fixtures from "../fixtures/candidate-runtime-goldens-v1.json" with { type: "json" };
-import { candidatePrefix, sha256 } from "../scripts/assets.mjs";
+import { candidatePrefix } from "../scripts/assets.mjs";
+import { syntheticInput } from "../benchmark/synthetic.mjs";
 import { startLocal } from "../scripts/local.mjs";
 import { check, run, start, stop, waitMode } from "./checks.mjs";
 
@@ -14,19 +14,6 @@ function prepare() {
     bundleRoot: values["bundle-root"],
     taskRoot: values["task-root"],
   });
-}
-
-function syntheticInput() {
-  const { frames, quality, sourceMirrorState } = fixtures.preprocessingCases.find(
-    (entry) => entry.id === "gap_unmirrored",
-  );
-  const input = { frames, quality, sourceMirrorState };
-  check(
-    sha256(JSON.stringify(input)) ===
-      "sha256:d8390053cb42d03fd85740225c7f7bda1d0efc9fe3e543d2c364b168bebb05bd",
-    "demo.fixture.changed",
-  );
-  return input;
 }
 
 // Observe the application's own workers. The generated camera has no signing hands.
@@ -110,6 +97,10 @@ await run("on-device recognition", prepare, async ({ page, server, traffic, step
   step("verified model and generated camera");
   await page.reload();
   await waitMode(page, "Recognition");
+  check(
+    await page.evaluate(() => !("__signlabBenchmark" in window)),
+    "demo.local.unexpectedRecorder",
+  );
   check(await page.evaluate(() => window.__probe.active.size === 0), "demo.worker.automatic");
   await start(page);
   step("MediaPipe frames and ONNX readiness");

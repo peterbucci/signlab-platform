@@ -1,3 +1,5 @@
+import type { TimingSink } from "../performance/timing";
+
 export interface VideoFrames {
   request(
     video: HTMLVideoElement,
@@ -23,19 +25,26 @@ export const browserFrames: VideoFrames = {
 export function watchFrames(
   video: HTMLVideoElement,
   frames: VideoFrames,
-  submit: (bitmap: ImageBitmap, timestampMs: number, skipped: number) => void,
+  submit: (bitmap: ImageBitmap, timestampMs: number, skipped: number, seq?: number) => void,
   onError: () => void,
+  timing?: TimingSink,
 ) {
   let requestId: number | null = null;
   let stopped = false;
   let previousPresented: number | undefined;
+  let nextSeq = 0;
+  let pendingCapture: number | undefined;
 
   function schedule() {
-    if (stopped) return;
+    if (stopped || timing?.draining) return;
     try {
       requestId = frames.request(video, (timestampMs, presented) => {
         requestId = null;
-        if (stopped) return;
+        if (stopped || timing?.draining) return;
+        if (timing) {
+          pendingCapture = nextSeq++;
+          timing.record({ kind: "callback", seq: pendingCapture, mediaMs: timestampMs, presented });
+        }
         // Count compositor frames without a callback, excluding preview before readiness.
         const skipped =
           presented === undefined || previousPresented === undefined
@@ -53,9 +62,16 @@ export function watchFrames(
     try {
       const bitmap = await frames.capture(video);
       // createImageBitmap may resolve after stop or a change of camera.
-      if (stopped) bitmap.close();
-      else submit(bitmap, timestampMs, skipped);
+      if (stopped) return bitmap.close();
+      const seq = pendingCapture;
+      pendingCapture = undefined;
+      if (seq !== undefined) timing?.record({ kind: "captured", seq });
+      submit(bitmap, timestampMs, skipped, seq);
     } catch {
+      if (pendingCapture !== undefined) {
+        timing?.record({ kind: "captureFailed", seq: pendingCapture });
+        pendingCapture = undefined;
+      }
       if (!stopped) onError();
       return;
     }
@@ -65,6 +81,10 @@ export function watchFrames(
   schedule();
   return () => {
     stopped = true;
+    if (pendingCapture !== undefined) {
+      timing?.record({ kind: "canceled", seq: pendingCapture });
+      pendingCapture = undefined;
+    }
     if (requestId !== null) frames.cancel(video, requestId);
     requestId = null;
   };

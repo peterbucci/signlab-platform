@@ -22,6 +22,7 @@ import {
 import type { LandmarkModelAssetBuffers } from "../landmarks/landmarkModelAssets";
 import type { LandmarkFrameMessage } from "../landmarks/protocol";
 import type { VerifiedModelBundle } from "../modelBundle/modelBundleSession";
+import type { TimingSink } from "../performance/timing";
 
 export type LiveRecognitionPhase =
   "loading" | "ready" | "watching" | "recording" | "classifying" | "result" | "failed";
@@ -48,14 +49,18 @@ export type LiveInferenceClient = Pick<
   CandidateInferenceWorkerClient,
   "initialize" | "classify" | "close"
 >;
-type Factory<Event, Client> = (onEvent: (event: Event) => void) => Client;
-
 export interface LiveRecognitionSessionOptions {
   readonly bundle: VerifiedModelBundle;
   readonly taskBuffers: LandmarkModelAssetBuffers;
   readonly onState: (snapshot: LiveRecognitionSnapshot) => void;
-  readonly createLandmarkClient?: Factory<LandmarkClientEvent, LiveLandmarkClient>;
-  readonly createInferenceClient?: Factory<CandidateInferenceClientEvent, LiveInferenceClient>;
+  readonly timing?: TimingSink;
+  readonly createLandmarkClient?: (
+    onEvent: (event: LandmarkClientEvent) => void,
+    timing?: TimingSink,
+  ) => LiveLandmarkClient;
+  readonly createInferenceClient?: (
+    onEvent: (event: CandidateInferenceClientEvent) => void,
+  ) => LiveInferenceClient;
 }
 
 type BufferedFrame = readonly [detectorIndex: number, frame: LandmarkFrameMessage];
@@ -111,7 +116,10 @@ export class LiveRecognitionSession {
       const landmarkFactory = this.options.createLandmarkClient ?? createLandmarkWorkerClient;
       const inferenceFactory =
         this.options.createInferenceClient ?? createCandidateInferenceWorkerClient;
-      this.landmarkClient = landmarkFactory((event) => this.handleLandmarkEvent(event));
+      this.landmarkClient = landmarkFactory(
+        (event) => this.handleLandmarkEvent(event),
+        this.options.timing,
+      );
       this.inferenceClient = inferenceFactory((event) => this.handleInferenceEvent(event));
       this.landmarkClient.initialize(
         this.options.taskBuffers.handModelBuffer,
@@ -124,21 +132,25 @@ export class LiveRecognitionSession {
     }
   }
 
-  submitFrame(frame: ImageBitmap, captureTimestampMs: number): number | null {
+  submitFrame(frame: ImageBitmap, captureTimestampMs: number, seq?: number): number | null {
     if (
       this.closed ||
       this.landmarkClient === null ||
       ["failed", "loading", "classifying"].includes(this.snapshotValue.phase)
     ) {
       frame.close();
-      if (!this.closed && this.snapshotValue.phase === "classifying")
-        this.countClassificationDrop();
+      if (!this.closed && this.snapshotValue.phase === "classifying") {
+        this.countClassificationDrop(seq);
+      } else if (seq !== undefined) {
+        this.options.timing?.record({ kind: "rejected", seq });
+      }
       return null;
     }
     if (["ready", "result"].includes(this.snapshotValue.phase)) this.publish("watching");
     try {
-      return this.landmarkClient.submitFrame(frame, captureTimestampMs);
+      return this.landmarkClient.submitFrame(frame, captureTimestampMs, seq);
     } catch {
+      if (seq !== undefined) this.options.timing?.record({ kind: "rejected", seq });
       this.fail("live.recognition.frame_submission.failed");
       return null;
     }
@@ -155,16 +167,25 @@ export class LiveRecognitionSession {
   }
 
   private handleLandmarkEvent(event: LandmarkClientEvent): void {
-    if (this.closed || this.snapshotValue.phase === "failed") return;
+    if (this.closed || this.snapshotValue.phase === "failed") {
+      if (event.type === "frame") this.options.timing?.record({ kind: "late" });
+      return;
+    }
     switch (event.type) {
       case "ready":
         if (++this.readyWorkers === 2) this.publish("ready");
         return;
       case "frame-dropped":
+        this.options.timing?.record({ kind: "replaced", seq: event.frameId });
         this.updateDiagnostics({ droppedFrames: event.droppedFrames + this.classificationDrops });
         return;
       case "frame":
-        if (this.snapshotValue.phase === "classifying") this.countClassificationDrop();
+        this.options.timing?.record({
+          kind: "landmark",
+          seq: event.frameId,
+          processingMs: event.processingMs,
+        });
+        if (this.snapshotValue.phase === "classifying") this.countClassificationDrop(event.frameId);
         else this.handleLandmarkFrame(event);
         return;
       case "failure":
@@ -175,7 +196,8 @@ export class LiveRecognitionSession {
     }
   }
 
-  private countClassificationDrop(): void {
+  private countClassificationDrop(seq: number | undefined): void {
+    if (seq !== undefined) this.options.timing?.record({ kind: "classificationDrop", seq });
     ++this.classificationDrops;
     this.updateDiagnostics({ droppedFrames: this.diagnosticsValue.droppedFrames + 1 });
   }
@@ -188,7 +210,18 @@ export class LiveRecognitionSession {
       const cutoff = frame.relativeTimestampUs - this.retentionUs;
       while ((this.bufferedFrames[0]?.[1].relativeTimestampUs ?? cutoff) < cutoff)
         this.bufferedFrames.shift();
-      const event = detector.push(this.projector.project(frame));
+      const observation = this.projector.project(frame);
+      const event = detector.push(observation);
+      this.options.timing?.record({
+        kind: "detector",
+        seq: frame.frameId,
+        valid: frame.valid,
+        // Match CandidateEventDetector.updateMotion. A completed frame may be unusable.
+        usable:
+          observation.handPresent &&
+          observation.qualityOk &&
+          observation.motionQ <= detector.config.maximum_motion_q,
+      });
       const detectedHands = frame.hands.filter((hand) => hand.present).length as 0 | 1 | 2;
       this.updateDiagnostics({
         detectorState: detector.state,
@@ -196,7 +229,7 @@ export class LiveRecognitionSession {
         detectedHands,
         processedFrames: this.diagnosticsValue.processedFrames + 1,
       });
-      if (event !== null) this.classify(event);
+      if (event !== null) this.classify(event, frame.frameId);
       else
         this.publish(
           ["arming", "recording", "finalizing"].includes(detector.state) ? "recording" : "watching",
@@ -206,7 +239,13 @@ export class LiveRecognitionSession {
     }
   }
 
-  private classify(event: CandidateEvent): void {
+  private classify(event: CandidateEvent, seq: number): void {
+    if (this.options.timing) {
+      // Detector indices omit skipped source frames. Settling also ends after the last motion.
+      const endSeq = this.bufferedFrames.find(([index]) => index === event.lastFrameIndex)?.[1]
+        .frameId;
+      if (endSeq !== undefined) this.options.timing.record({ kind: "finalized", seq, endSeq });
+    }
     const input = this.buildInput(event);
     while ((this.bufferedFrames[0]?.[0] ?? event.lastFrameIndex + 1) <= event.lastFrameIndex)
       this.bufferedFrames.shift();
@@ -218,6 +257,7 @@ export class LiveRecognitionSession {
     this.activeRequestId = requestId;
     this.publish("classifying");
     try {
+      this.options.timing?.record({ kind: "request", requestId });
       client.classify(requestId, input);
     } catch {
       this.fail("live.recognition.classification.failed");
@@ -256,15 +296,21 @@ export class LiveRecognitionSession {
   }
 
   private handleInferenceEvent(event: CandidateInferenceClientEvent): void {
-    if (this.closed || this.snapshotValue.phase === "failed") return;
+    if (this.closed || this.snapshotValue.phase === "failed") {
+      if (event.type === "result") this.options.timing?.record({ kind: "late" });
+      return;
+    }
     switch (event.type) {
       case "ready":
         this.updateDiagnostics({ backend: event.backend, bundle: event.bundle });
         if (++this.readyWorkers === 2) this.publish("ready");
         return;
       case "result": {
-        if (this.activeRequestId === null || event.requestId !== this.activeRequestId)
+        if (this.activeRequestId === null || event.requestId !== this.activeRequestId) {
+          this.options.timing?.record({ kind: "late" });
           return this.fail("live.recognition.inference.result_mismatch");
+        }
+        this.options.timing?.record({ kind: "reply", requestId: event.requestId });
         this.activeRequestId = null;
         return this.publish("result", event);
       }

@@ -22,6 +22,10 @@ await run(
     });
     await page.goto(server.origin);
     await waitMode(page, "Preview only");
+    check(
+      await page.evaluate(() => !("__signlabBenchmark" in window)),
+      "demo.preview.unexpectedRecorder",
+    );
     step("mobile camera layout");
     await page.setViewportSize({ width: 360, height: 800 });
     check(
