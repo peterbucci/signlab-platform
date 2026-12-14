@@ -34,6 +34,7 @@ export interface LiveRuntime extends VideoFrames {
 }
 
 export interface LiveDemoOptions {
+  readonly compareInitially?: boolean;
   readonly cameraEnvironment?: CameraEnvironment;
   readonly models?: readonly ModelId[];
   readonly modelBundleUrl?: string;
@@ -207,6 +208,7 @@ const loading: LiveRecognitionSnapshot = {
 };
 
 export function useLiveDemo({
+  compareInitially = false,
   cameraEnvironment,
   models = installedModels,
   modelBundleUrl = "",
@@ -217,7 +219,7 @@ export function useLiveDemo({
   const videoRef = useRef<HTMLVideoElement>(null);
   const [selection, setSelection] = useState<ModelSelection>(() => ({
     primary: models[0] ?? "desktop-dense",
-    compare: false,
+    compare: compareInitially && models.length > 1,
   }));
   const loader = models.length ? undefined : modelBundleSession;
   const {

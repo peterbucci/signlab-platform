@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import models from "../resources/comparison-models-v1.json" with { type: "json" };
 import { measurements } from "../src/performance/measurements.ts";
 import { scoreReplay } from "../src/performance/replayScoring.ts";
 import { qualify } from "./qualify.mjs";
@@ -11,7 +12,9 @@ function pass({
   source = true,
   signed = false,
   events = 1,
-  frames = 1200,
+  frameRate = 20,
+  frames = 60 * frameRate,
+  jitterMs = 0,
   steady = 60_000,
 } = {}) {
   const samples = [];
@@ -19,10 +22,11 @@ function pass({
   const ready = 1_500;
   emit(ready, "ready");
   for (let seq = 0; seq < frames; seq++) {
-    const t = ready + seq * 50;
+    const elapsed = (seq * 1000) / frameRate;
+    const t = ready + elapsed;
     emit(t, "callback", {
       seq,
-      mediaMs: seq * 50 + (gap && seq > 0 ? 51 : 0),
+      mediaMs: elapsed + (gap && seq > 0 ? 51 : 0) + (seq % 2) * jitterMs,
       presented: source ? seq + 1 : undefined,
     });
     emit(t + 1, "captured", { seq });
@@ -32,7 +36,7 @@ function pass({
     if (signed && seq >= 10 && seq < 10 + events) {
       emit(t + 29, "finalized", { seq, endSeq: seq - 4 });
       for (const [index, kind] of ["request", "reply", "commit", "present"].entries())
-        emit(t + 32 + index * 4, kind, { requestId: seq });
+        emit(t + 30 + index, kind, { requestId: seq });
     }
   }
   return measurements(samples, [], ready + steady);
@@ -40,6 +44,8 @@ function pass({
 
 const empty = pass(),
   approved = pass({ signed: true });
+const emptyDesktop = pass({ frameRate: 30 }),
+  approvedDesktop = pass({ frameRate: 30, signed: true });
 const hash = "sha256:" + "a".repeat(64);
 function benchmark() {
   const pairs = (sample) => Array.from({ length: 3 }, () => ({ cold: sample, warm: sample }));
@@ -59,6 +65,19 @@ function benchmark() {
   };
 }
 
+function desktopBenchmark(modelId = "desktop-dense") {
+  const report = benchmark();
+  report.format = "signlab-browser-desktop/2";
+  delete report.manifestSha256;
+  report.modelId = modelId;
+  report.modelSha256 = models[modelId].sha256;
+  report.camera.frameRate = 30;
+  report.tracking = "single-hand";
+  for (const pair of report.workloads.generated.pairs) pair.cold = pair.warm = emptyDesktop;
+  for (const pair of report.workloads.approved.pairs) pair.cold = pair.warm = approvedDesktop;
+  return report;
+}
+
 const intervals = Array.from({ length: 100 }, (_, i) => ({
   label: ["yes", "no", "hello", "thank_you", "please"][i % 5],
   startUs: i * 200_000,
@@ -70,14 +89,22 @@ const session = {
   intervals: [...intervals, { startUs: 20_000_000, endUs: 1_820_000_000, label: "inactive" }],
 };
 const baseline = {
-  sourceTimesUs: Array.from({ length: session.durationUs / 50_000 }, (_, i) => i * 50_000),
   decisions: intervals.map((x, id) => ({ ...x, id, presentedUs: x.endUs + 450_000 })),
 };
 function review(report, decisions = baseline.decisions) {
-  const reference = scoreReplay(session, baseline);
-  const trial = scoreReplay(session, { ...baseline, decisions }, baseline);
+  const desktop = report.format === "signlab-browser-desktop/2";
+  const frameRate = report.camera.frameRate;
+  const playback = { ...session, sourceFrameRate: frameRate };
+  const original = {
+    ...baseline,
+    sourceTimesUs: Array.from({ length: (session.durationUs * frameRate) / 1e6 }, (_, i) =>
+      Math.round((i * 1e6) / frameRate),
+    ),
+  };
+  const reference = scoreReplay(playback, original);
+  const trial = scoreReplay(playback, { ...original, decisions }, original);
   return {
-    format: "signlab-device-evidence/1",
+    format: desktop ? "signlab-device-evidence/2" : "signlab-device-evidence/1",
     reportSha256: qualify(report).reportSha256,
     approved: true,
     fixtureVersion: "v1",
@@ -97,14 +124,21 @@ function review(report, decisions = baseline.decisions) {
         sessionSha256: hash,
         reference,
         trial,
-        pass: pass({ signed: true, events: decisions.length }),
-        referencePass: pass({ signed: true, events: baseline.decisions.length }),
+        pass: pass({ frameRate, signed: true, events: decisions.length }),
+        referencePass: pass({ frameRate, signed: true, events: baseline.decisions.length }),
         configuration: {
           visible: report.visible,
           browser: report.browser,
           tracking: report.tracking,
           buildSha256: report.buildSha256,
-          manifestSha256: report.manifestSha256,
+          ...(desktop
+            ? {
+                modelId: report.modelId,
+                modelSha256: report.modelSha256,
+                cameraTargetFps: frameRate,
+                sourceFrameRate: frameRate,
+              }
+            : { manifestSha256: report.manifestSha256 }),
           requestedDelegate: report.requestedDelegate,
           delegate: report.delegate,
         },
@@ -113,19 +147,87 @@ function review(report, decisions = baseline.decisions) {
   };
 }
 
-test("a complete run becomes eligible for review and only aggregate fields leave the grader", () => {
+test("desktop cards identify each pinned model and require independent approved evidence", () => {
+  for (const id of Object.keys(models)) {
+    const report = desktopBenchmark(id);
+    assert.equal(qualify(report).status, "hold");
+    const evidence = review(report);
+    const card = qualify(report, evidence);
+    assert.equal(card.status, "review");
+    assert.equal(card.format, "signlab-device-scorecard/2");
+    assert.equal(card.targetFps, 30);
+    assert.equal(card.modelId, id);
+    assert.equal(card.modelSha256, models[id].sha256);
+    assert.equal(card.tracking, "single-hand");
+    assert.ok(!("manifestSha256" in card));
+    evidence.approved = false;
+    assert.ok(qualify(report, evidence).blockers.includes("missing-approved-fixture"));
+    evidence.format = "signlab-device-evidence/1";
+    assert.throws(() => qualify(report, evidence), /qualification.evidence/);
+  }
+});
+
+test("desktop grading enforces 30 FPS budgets and never substitutes a historical profile", () => {
+  const report = desktopBenchmark();
+  report.workloads.generated.pairs[0].warm = pass({ frameRate: 30, frames: 1710 });
+  assert.equal(qualify(report, review(report)).status, "review");
+  report.workloads.generated.pairs[1].warm = pass({ frameRate: 30, frames: 1709 });
+  report.workloads.generated.pairs[2].warm = pass({ frameRate: 30, jitterMs: 18 });
+  const card = qualify(report, review(report));
+  assert.equal(card.status, "hold");
+  assert.deepEqual(card.blockers.sort(), ["frame-gap", "throughput"]);
+  report.camera.frameRate = 20;
+  assert.ok(qualify(report).blockers.includes("camera-format"));
+  report.tracking = "hands-and-pose";
+  assert.ok(qualify(report).blockers.includes("unverified-configuration"));
+  report.tracking = "single-hand";
+  report.delegate = report.requestedDelegate = "GPU";
+  assert.ok(qualify(report).blockers.includes("unverified-configuration"));
+  report.modelSha256 = models["desktop-lstm"].sha256;
+  assert.throws(() => qualify(report), /qualification.report/);
+  report.modelId = "private-path";
+  assert.throws(() => qualify(report), /qualification.report/);
+});
+
+test("a paired replay must match the model and use 30 Hz media on both passes", () => {
+  const report = desktopBenchmark();
+  const evidence = review(report);
+  const { configuration, trial, reference } = evidence.comparisons[0];
+  for (const key of ["modelId", "modelSha256"]) {
+    configuration[key] = desktopBenchmark("desktop-tcn")[key];
+    assert.ok(qualify(report, evidence).blockers.includes("replay-configuration"));
+    configuration[key] = report[key];
+  }
+  for (const part of [configuration, trial, reference]) {
+    part.sourceFrameRate = 20;
+    assert.ok(qualify(report, evidence).blockers.includes("replay-frame-rate"));
+    delete part.sourceFrameRate;
+    assert.ok(qualify(report, evidence).blockers.includes("replay-frame-rate"));
+    part.sourceFrameRate = 30;
+  }
+  configuration.cameraTargetFps = 20;
+  assert.ok(qualify(report, evidence).blockers.includes("replay-frame-rate"));
+});
+
+test("archived 20 Hz evidence keeps the original scorecard and exposes aggregates only", () => {
   const report = benchmark();
   const evidence = review(report);
+  delete evidence.comparisons[0].trial.sourceFrameRate;
+  delete evidence.comparisons[0].reference.sourceFrameRate;
   evidence.device.name = "private-host";
   evidence.comparisons[0].trial.frame = "private-path";
   const card = qualify(report, evidence);
   assert.equal(card.status, "review");
+  assert.equal(card.format, "signlab-device-scorecard/1");
+  assert.equal(card.manifestSha256, hash);
   assert.equal(card.passes.length, 12);
   assert.equal(card.replay.referenceFalseActivations, 0);
   assert.equal(card.replay.worstSessionP95SignedMs, 450);
   assert.equal(card.replay.perPrompt[0].truths, 20);
   assert.ok(card.replay.perPrompt[0].recall95[0] < 1);
   assert.doesNotMatch(JSON.stringify(card), /private-/);
+  evidence.comparisons[0].trial.sourceFrameRate = 30;
+  assert.ok(qualify(report, evidence).blockers.includes("replay-frame-rate"));
 });
 
 test("prevents crossing build or tracking profiles and checks reference latency", () => {

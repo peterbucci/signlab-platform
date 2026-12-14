@@ -13,7 +13,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 PROMPTS = ("hello", "no", "please", "thank_you", "yes")
 SCENARIOS = ("fast", "slow", "close", "lost_hands", "pause", "idle", "unrelated")
-FRAME_US = 50_000
+FRAME_RATES = {b"F20:1": 20, b"F30:1": 30}
 FRAME_BYTES = 640 * 480 * 3 // 2
 MAX_SAFE_US = 2**53 - 1
 
@@ -70,23 +70,28 @@ def check_review(review: Any, now: datetime) -> None:
     require(start <= now < end and end - start <= timedelta(days=730), "retention")
 
 
-def check_video(path: Path, duration_us: int, digest: str) -> None:
+def check_video(path: Path, duration_us: int, digest: str) -> int:
     """Check a fixed-rate planar 8-bit 4:2:0 Y4M without decoding or exporting pixels."""
     require(
         not path.is_symlink() and path.is_file() and path.resolve(strict=True) == path, "media_path"
     )
-    frames = duration_us // FRAME_US
     with path.open("rb") as stream:
         header = stream.readline(1024)
         require(header.startswith(b"YUV4MPEG2 ") and header.endswith(b"\n"), "header")
         tags = [tag for tag in header.split()[1:] if tag[:1] in (b"W", b"H", b"I", b"F", b"C")]
         require(
             len(tags) == 5
-            and {b"W640", b"H480", b"Ip", b"F20:1"}.issubset(tags)
+            and {b"W640", b"H480", b"Ip"}.issubset(tags)
+            and any(t in FRAME_RATES for t in tags)
             and any(t in (b"C420", b"C420jpeg", b"C420mpeg2") for t in tags),
             "format",
         )
-        require(path.stat().st_size == len(header) + frames * (6 + FRAME_BYTES), "duration")
+        rate = next(FRAME_RATES[tag] for tag in tags if tag in FRAME_RATES)
+        frames, remainder = divmod(path.stat().st_size - len(header), 6 + FRAME_BYTES)
+        # Round the entire source duration once. At 30 Hz the individual periods
+        # alternate between 33,333 and 33,334 microseconds on the integer clock.
+        expected_us = (frames * 1_000_000 + rate // 2) // rate
+        require(remainder == 0 and frames > 0 and expected_us == duration_us, "duration")
         actual = hashlib.sha256(header)
         for _ in range(frames):
             require(stream.read(6) == b"FRAME\n", "frame_header")
@@ -95,6 +100,7 @@ def check_video(path: Path, duration_us: int, digest: str) -> None:
             actual.update(b"FRAME\n")
             actual.update(data)
         require(stream.read(1) == b"" and actual.hexdigest() == digest, "media_hash")
+        return rate
 
 
 @dataclass
@@ -158,7 +164,7 @@ def audit(development: Path, evaluation: Path | None = None) -> dict[str, Any]:
     now = datetime.now(timezone.utc)
     seen: dict[str, set[str]] = {k: set() for k in ("id", "source", "sha256")}
     signers: dict[str, str] = {}
-    pending: list[tuple[Path, int, str]] = []
+    pending: list[tuple[str, Path, int, str]] = []
     result: dict[str, Any] = {"format": "signlab-session-audit/1", "evaluation": None}
     for split, path in (("development", development), ("evaluation", evaluation)):
         if path is None:
@@ -193,17 +199,17 @@ def audit(development: Path, evaluation: Path | None = None) -> dict[str, Any]:
             require(session["timelineReviewed"] is True, "timeline")
             start = timestamp(session["sourceStartUs"])
             duration = timestamp(session["durationUs"])
-            require(
-                duration > 0 and duration % FRAME_US == 0 and start + duration <= MAX_SAFE_US,
-                "duration",
-            )
+            require(duration > 0 and start + duration <= MAX_SAFE_US, "duration")
             coverage.add_intervals(session["intervals"], start, duration)
-            pending.append((path.parent / session["video"], duration, digest))
-        result[split] = coverage.report()
+            pending.append((split, path.parent / session["video"], duration, digest))
+        result[split] = {**coverage.report(), "sourceFrameRate": None}
 
     # Reject scope failures and leakage across the whole set before opening any video.
-    for video, duration_us, digest in pending:
-        check_video(video, duration_us, digest)
+    for split, video, duration_us, digest in pending:
+        rate = check_video(video, duration_us, digest)
+        # Never pool historical and native sessions to satisfy coverage.
+        require(result[split]["sourceFrameRate"] in (None, rate), "mixed_frame_rates")
+        result[split]["sourceFrameRate"] = rate
     return result
 
 

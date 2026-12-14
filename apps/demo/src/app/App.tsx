@@ -1,6 +1,8 @@
 import { Link, NavLink, Navigate, Route, Routes } from "react-router-dom";
 
 import { Demo } from "./Demo";
+import { Accuracy } from "./Accuracy";
+import { installedModels } from "../modelBundle/comparisonModels";
 import { Icon } from "./Icons";
 
 function Guide() {
@@ -39,6 +41,16 @@ function Guide() {
             check <strong>Compare on the same gesture</strong> and start again.
           </p>
         </li>
+        {installedModels.length > 0 && (
+          <li>
+            <h2>Compare accuracy</h2>
+            <p>
+              Open <Link to="/accuracy">Accuracy</Link> to try 50 guided signs and 10 no-sign
+              checks. Start the camera, then choose <strong>Begin test</strong>. The summary stays
+              in this tab unless you download it.
+            </p>
+          </li>
+        )}
       </ol>
       <p>
         Frames and landmarks stay in this tab. Leaving the demo or hiding the tab stops the camera.
@@ -72,6 +84,12 @@ export function App() {
               <Icon name="camera" />
               Demo
             </NavLink>
+            {installedModels.length > 0 && (
+              <NavLink to="/accuracy">
+                <Icon name="pulse" />
+                Accuracy
+              </NavLink>
+            )}
             <NavLink to="/guide">
               <Icon name="guide" />
               Guide
@@ -85,6 +103,7 @@ export function App() {
       </header>
       <Routes>
         <Route path="/" element={<Demo />} />
+        {installedModels.length > 0 && <Route path="/accuracy" element={<Accuracy />} />}
         <Route path="/guide" element={<Guide />} />
         <Route path="*" element={<Navigate replace to="/" />} />
       </Routes>

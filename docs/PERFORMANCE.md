@@ -8,6 +8,41 @@ The [SignLab reference run](https://github.com/peterbucci/signlab/blob/c923c4ae8
 
 The earlier [detector configuration](https://github.com/peterbucci/signlab/blob/c923c4ae82e87f558ca1196b4861b581de29fa13/configs/evaluation/candidate-event-detector-v1.json) allows a 100 ms gap and two unusable frames. Exceeding either limit can interrupt a gesture. Settling takes 200 ms before a normal event is finalized. A fast classifier alone cannot protect detection.
 
+## Guided accuracy and classifier checks
+
+Use the [guided accuracy test](../apps/demo/README.md#guided-accuracy-test) to compare the
+installed classifiers on a shared camera stream. Each sign appears once per round across ten
+shuffled rounds. Score the first visible guess against the requested sign, including missed
+attempts. Ordinary motion and stillness have separate checks. The resulting report assumes the
+signer followed the prompts. It cannot identify the exact end of a sign or explain why an
+attempt produced no visible result. Use [reviewed replay](EVALUATION.md) for those measurements.
+
+The offline Chromium integration run completed 50 prompted signs and ten no-sign checks.
+The harness injected one identical synthetic landmark sweep on each sign. Dense and TCN always
+returned No. LSTM always returned Hello. The exported counts agreed with those predictions,
+including ten correct and forty incorrect per model, with no missed or extra guesses or control
+activations. This deliberately tests the scorer when predictions disagree. The injected
+landmarks bypass image-based hand tracking. Do not use these percentages to choose a model.
+
+A separate offline check reused the same 62 preprocessed test inputs for each verified desktop
+export. Both native ONNX Runtime 1.29.0 on CPU and the browser's inference engine with
+single-threaded ONNX Runtime Web 1.29.0 on WASM reproduced all 186 saved top labels. In
+Chromium 151.0.7922.34, the largest absolute difference from the original 930 class
+probabilities was below 0.00000042. The browser ran offline. Counts below are correct
+predictions over the number of examples. These are historical development results.
+
+| Checkpoint | Hello | No | Please | Thank you | Yes | Total |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Dense + Attention #459 | 11/12 | 11/14 | 11/11 | 9/11 | 10/14 | 52/62 |
+| TCN #439 | 10/12 | 12/14 | 11/11 | 10/11 | 11/14 | 54/62 |
+| LSTM #417 | 10/12 | 12/14 | 10/11 | 8/11 | 11/14 | 51/62 |
+
+The original split was reused during model development. An exact float32 tensor comparison
+found one input repeated across training (3 rows), validation (4) and test (4). Those four test
+rows have three different labels. The counts above preserve the original denominator. These
+examples bypass the camera, tracker and detector. Keep the default unchanged pending a
+comparison on independently labeled signs.
+
 ## Run the browser benchmark
 
 From `apps/demo`, install the [demo prerequisites](../apps/demo/README.md) and provide an original desktop export and the hand tracking file. Stop unrelated jobs before collecting a baseline. The runner starts and closes its own temporary loopback server. It uses a simulated camera and never requests access to a physical webcam.
@@ -30,26 +65,62 @@ The first command checks setup. The second runs three cold/warm pairs with at le
 Within each pass, durations use milliseconds. Each distribution has a sample count, median, nearest-rank p95 and maximum. Empty distributions have null times. The report also summarizes startup across cold and warm passes separately. Three starts give a coarse p95 equal to the slowest start.
 
 - **Startup** runs from browser navigation through both workers becoming ready, including the automated camera click. `permission` separately measures the video acquisition request.
-- **Frames** covers the interval between the first and last observed callback after readiness. `source` uses the browser's presented-frame counter. It cannot see losses inside the camera. Missing counter information makes the source total and loss percentage unknown. For a completed pass, reconcile the source count with missing callbacks plus processed, replaced, rejected, capture-failed, classification-time, canceled and failed-worker frames. Invalid or hand-free detections are included in processed frames. Unusable is a subset of processed.
+- **Frames** uses the time between worker readiness and the drain request for processed FPS. The source count spans the first to last observed callback in this interval. `source` uses the browser's presented-frame counter. It cannot see losses inside the camera. Missing counter information makes the source total and loss percentage unknown. For a completed pass, reconcile the source count with missing callbacks plus processed, replaced, rejected, capture-failed, classification-time, canceled and failed-worker frames. Invalid or hand-free detections are included in processed frames. Unusable is a subset of processed.
 - **Processing** uses the page's monotonic clock. `capture` ends when the bitmap is ready. `queue` ends on actual dispatch. `landmark` ends on receipt of the worker reply and includes message transport. `worker` is the worker's separate processing duration. `detector` covers projection and event detection. `inference` measures the complete request/reply interval.
 - **Gaps** compare source media times for consecutive processed frames, rounded to the same integer microseconds as the detector. `largeGaps` counts gaps over 100 ms. `longTasks.overlappingGaps` counts those with a main-thread task of at least 50 ms overlapping their callback interval. Overlap does not establish cause. Unsupported task measurement returns null.
 - **Presentation** anchors the first observed media timestamp to the first callback. `settling` spans the last detected gesture frame through event finalization, including tracking delay. The second animation callback after React commits provides a presentation estimate. Compare `detectedEndToPresentation` with `finalizationToPresentation` to separate earlier delays. Neither directly measures physical display time or a human-annotated gesture end. Compare the finalized, requested, replied and presented counts so missing results stay visible.
 
-Only the benchmark build enables the recorder. Frame sequence numbers, media timestamps and request numbers exist in memory for correlation. A pass stops admitting frames, waits up to five seconds for outstanding work, stops the camera and waits for worker shutdown. The late count covers ignored stale replies observed through termination. Rapid restarts need a separate stress test. Only aggregate fields leave the page. Invalid timelines, interrupted passes, timeouts and sample overflow fail the run. Keep raw timing traces, local paths, recordings and landmarks out of reports. The deterministic tests in `src/performance/` exercise a known delayed timeline without a camera or private model.
+Only the benchmark build enables the full timing recorder. The guided test counts events in memory on its own page. Frame sequence numbers, media timestamps and request numbers exist in memory for correlation. A pass stops admitting frames, waits up to five seconds for outstanding work, stops the camera and waits for worker shutdown. The late count covers ignored stale replies observed through termination. Rapid restarts need a separate stress test. Only aggregate fields leave the page. Invalid timelines, interrupted passes, timeouts and sample overflow fail the run. Keep raw timing traces, local paths, recordings and landmarks out of reports. The deterministic tests in `src/performance/` exercise a known delayed timeline without a camera or private model.
 
 ## Proposed release budgets
 
-Use a pinned reference device, browser and production build. Test the same 640 × 480, 20 FPS workload first with the generated camera, then with approved hand-containing video. Apply these initial targets to each run. Record failures before changing any target.
+Use a pinned reference device, browser and production build. Test the same 640 × 480, native 30 FPS workload first with the generated camera, then with approved hand-containing video. Use one hand on CPU and one desktop model at a time. The [desktop limits](../apps/demo/benchmark/qualification.v2.json) preserve the earlier 95% throughput and 1.5-frame gap targets at the new cadence. Keep [historical 20 FPS reports](QUALIFICATION.md#historical-reference-scorecard-at-20-fps) separate. Record failures before changing any target.
 
 | Measurement | Target |
 | --- | --- |
 | Navigation until both workers are ready, with simulated permission granted | Cold ≤3 s, warm ≤1.5 s |
-| Warm completed landmark frames per second | ≥19 |
+| Warm completed landmark frames per second | ≥28.5 |
 | Warm source frames lost before detection | ≤5% |
-| Gap between consecutive processed input timestamps | p95 ≤75 ms, investigate every gap >100 ms |
+| Gap between consecutive processed input timestamps | p95 ≤50 ms, investigate every gap >100 ms |
 | Event finalization to visible result | p95 ≤100 ms |
 | Annotated gesture end to visible result, including settling | p95 ≤450 ms |
 | Late results from stopped sessions or duplicate submissions | Zero |
+
+## Desktop timing with the guided test available
+
+The [30 FPS scorecard](benchmarks/device-v2.json) is on **hold**. On Windows, headless
+Chromium 151.0.7922.34 ran three 60-second cold and warm pairs with Node.js 24.20.0,
+Dense + Attention #459, CPU hand tracking and a generated 640 x 480 paced canvas without a
+person. The benchmark runs the ordinary single-model demo. The guided screen has its own
+comparison timing. Use `npm run --silent benchmark:reference -- --model=desktop-dense` from
+`apps/demo` to reproduce the workload. Other development activity was not controlled.
+
+| Pass | Ready ms | Processed / source | FPS | Loss | Worker p95 ms | Gap p95 ms | Max gap ms | Gaps >100 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 cold | 599.0 | 1711 / 1800 | 28.51 | 4.94% | 54.2 | 59.7 | 100.6 | 1 |
+| 1 warm | 389.8 | 1782 / 1801 | 29.70 | 1.05% | 35.7 | 34.8 | 76.8 | 0 |
+| 2 cold | 348.3 | 1761 / 1801 | 29.35 | 2.22% | 41.1 | 34.8 | 68.8 | 0 |
+| 2 warm | 333.9 | 1739 / 1801 | 28.97 | 3.44% | 39.2 | 35.0 | 71.8 | 0 |
+| 3 cold | 413.0 | 1799 / 1801 | 29.98 | 0.11% | 33.6 | 34.6 | 66.9 | 0 |
+| 3 warm | 401.6 | 1799 / 1800 | 29.98 | 0.06% | 29.1 | 34.7 | 67.3 | 0 |
+
+The tracker processed 10,591 of 10,804 frames. All 213 losses were pending-frame replacements.
+All warm passes met the throughput, loss and gap targets. The first cold pass exceeded the
+50 ms p95 gap target. Between seconds 30 and 35 it processed 87 of 150 frames (17.4 FPS).
+Hand tracking alone took 66.5 ms at p95. No main-thread long task overlapped the 100.623 ms
+gap. A gap that long during a real sign would reset the detector. The second warm pass also
+slowed to 21.8 FPS for five seconds. These measurements locate the delayed stage but do not
+establish the cause or how often a person would lose a gesture.
+
+After the other test jobs stopped, a separate 60-second cold and warm pair on the same build
+processed 1,797 of 1,801 frames cold (29.94 FPS, 0.22% loss) and 1,797 of 1,800 warm
+(29.95 FPS, 0.17% loss). The p95 gaps were 34.6 and 34.7 ms. Neither pass had a gap over
+100 ms. One repeat cannot attribute the first slowdown to background work. Keep the first
+series in the scorecard and test real signs under controlled load before changing the detector.
+
+The first series' separate synthetic worker test passed 50 predictions with median 0.4 ms and p95 0.6 ms.
+There were no prohibited requests. Visible browser tests, device and fallback review, approved
+signing video and paired annotated measurements are still needed for qualification.
 
 ## Local diagnostic run for [#13](https://github.com/peterbucci/signlab-platform/issues/13)
 
@@ -263,8 +334,8 @@ Separately, 16 synthetic landmark sweeps covered horizontal and vertical motion 
 for 300, 400, 500 and 600 ms. All 16 matched the original Python segment boundaries, float32
 input tensors and highest-ranked labels from the original weights. The largest absolute score
 difference against the Python weight calculation was below 0.00000027. The
-[local browser test](../apps/demo/browser/local.mjs) replays the 300 ms horizontal sweep at
-20 FPS through the live detector and verifies the visible label and score. These tests start
+[local browser test](../apps/demo/browser/local.mjs) feeds the original sweep coordinates through
+the live detector with 30 FPS timestamps and verifies the visible label and score. These tests start
 from landmarks. They cannot establish agreement between the two camera trackers.
 
 ## Comparing the original desktop checkpoints

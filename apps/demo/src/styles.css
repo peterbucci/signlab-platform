@@ -651,3 +651,188 @@ dd {
     display: none;
   }
 }
+.accuracy > .panel + .panel {
+  margin-top: 18px;
+}
+.accuracy .comparison {
+  margin: 20px 0 0;
+}
+.accuracy ol {
+  padding-left: 20px;
+  color: #414b65;
+  line-height: 1.5;
+}
+.accuracy li {
+  padding-left: 4px;
+  margin-bottom: 12px;
+}
+.accuracy li::marker,
+.accuracy td b {
+  color: var(--purple);
+  font-weight: 700;
+}
+.accuracy .tip {
+  min-height: 0;
+  font-size: 14px;
+  margin-top: 14px;
+}
+.accuracy aside .primary,
+.accuracy progress {
+  width: 100%;
+}
+.accuracy progress {
+  accent-color: var(--purple);
+  height: 10px;
+  margin: 16px 0;
+}
+.cue {
+  position: relative;
+  overflow: hidden;
+  color: #4634be;
+  border-radius: 14px;
+  background: #f1efff;
+  padding: 20px;
+}
+.cue.go {
+  color: #09654f;
+  background: #e3f8f1;
+}
+.cue b {
+  font-size: 14px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.cue strong {
+  display: block;
+  font-size: clamp(30px, 3vw, 42px);
+  line-height: 1.15;
+  margin: 8px 0;
+  letter-spacing: -0.04em;
+}
+.cue p {
+  min-height: 4.5em;
+  color: #343e57;
+  font-size: 16px;
+  line-height: 1.5;
+}
+.clock {
+  position: absolute;
+  background: currentColor;
+  bottom: 0;
+  left: 0;
+  height: 5px;
+  width: 100%;
+  transform-origin: left;
+  animation: countdown linear forwards;
+}
+@keyframes countdown {
+  to {
+    transform: scaleX(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .clock {
+    animation: none;
+  }
+}
+.accuracy dl,
+.accuracy .table-scroll,
+.accuracy .actions {
+  margin-top: 18px;
+}
+.accuracy .actions,
+.accuracy dl {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+.accuracy .table-scroll {
+  overflow: auto;
+}
+.accuracy table {
+  font-size: 15px;
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.accuracy th,
+.accuracy td {
+  text-align: right;
+  padding: 12px;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--line);
+}
+.accuracy th:first-child {
+  text-align: left;
+}
+.accuracy thead th {
+  color: #4c5670;
+  font-size: 14px;
+  background: #f7f8fc;
+}
+@media (max-width: 880px) {
+  .accuracy .view {
+    min-height: 240px;
+    max-height: 40vh;
+    aspect-ratio: auto;
+    height: 66vw;
+  }
+  .accuracy .workspace {
+    gap: 14px;
+  }
+  .accuracy .under {
+    display: none;
+  }
+}
+@media (max-width: 550px) {
+  nav svg {
+    display: none;
+  }
+  nav {
+    gap: 10px;
+  }
+  .brand {
+    font-size: 17px;
+  }
+  .brand svg {
+    width: 24px;
+  }
+  .accuracy .heading .mode {
+    display: none;
+  }
+  .accuracy .heading h1 {
+    font-size: 26px;
+  }
+  .accuracy .intro {
+    font-size: 14px;
+  }
+  .accuracy .view {
+    min-height: 190px;
+    max-height: 32vh;
+  }
+  .accuracy .controls {
+    bottom: 10px;
+  }
+  .accuracy .controls button {
+    padding: 6px 12px;
+    font-size: 13px;
+  }
+  .accuracy .panel {
+    padding: 16px;
+  }
+  .accuracy progress {
+    margin: 8px 0;
+  }
+  .cue {
+    padding: 14px;
+  }
+  .cue p {
+    min-height: 0;
+  }
+}
+@media (max-width: 380px) {
+  .bar .brand svg {
+    display: none;
+  }
+}

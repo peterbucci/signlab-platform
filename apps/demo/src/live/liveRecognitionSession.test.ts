@@ -233,7 +233,7 @@ describe("LiveRecognitionSession", () => {
       [3, 4, 5, 6, 6, 6, 6, 6, 6, 6].map((v) => v * 0.025),
     );
     expect(quality).toEqual({ timestampDiscontinuityCount: 0, gaps: [] });
-    expect(trace).toContainEqual({ kind: "finalized", seq: 22, endSeq: 22 });
+    expect(trace).toContainEqual({ kind: "finalized", startSeq: 13, seq: 22, endSeq: 22 });
     runtime.emitInference(result(0));
     expect(runtime.snapshots.at(-1)?.stableResult?.decision).toEqual(result(0).decision);
     await runtime.session.close();

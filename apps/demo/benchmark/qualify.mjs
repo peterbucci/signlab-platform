@@ -3,7 +3,9 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 
 import { check } from "../browser/checks.mjs";
-import limits from "./qualification.v1.json" with { type: "json" };
+import models from "../resources/comparison-models-v1.json" with { type: "json" };
+import historicalLimits from "./qualification.v1.json" with { type: "json" };
+import desktopLimits from "./qualification.v2.json" with { type: "json" };
 import { aggregatePass } from "./report.mjs";
 
 const prompts = ["hello", "no", "please", "thank_you", "yes"];
@@ -32,7 +34,7 @@ function completeResults(gestures, paint) {
   );
 }
 
-function checkPlayback(raw, score, blockers) {
+function checkPlayback(raw, score, blockers, limits) {
   if (!raw) {
     blockers.add("missing-playback-timing");
     return;
@@ -54,7 +56,7 @@ function checkPlayback(raw, score, blockers) {
   if (paint.p95 > limits.finalizationP95Ms) blockers.add("presentation");
 }
 
-function passCard(raw, workload, pair, mode) {
+function passCard(raw, workload, pair, mode, limits) {
   const { frames, gestures, timingMs } = aggregatePass(raw);
   const { startup, steady, gap, finalizationToPresentation: paint } = timingMs;
   const gapExceedsThreshold = gap.max > limits.gapReviewMs;
@@ -133,7 +135,7 @@ function promptCounts(score) {
   return rows;
 }
 
-function scoreCard(comparisons, blockers, report) {
+function scoreCard(comparisons, blockers, report, limits) {
   if (!comparisons?.length) {
     blockers.add("missing-annotated-comparison");
     return null;
@@ -142,19 +144,33 @@ function scoreCard(comparisons, blockers, report) {
   const seen = new Set();
   const records = comparisons.map((comparison) => {
     const { sessionSha256, trial, reference, configuration } = comparison;
-    checkPlayback(comparison.pass, trial, blockers);
-    checkPlayback(comparison.referencePass, reference, blockers);
+    checkPlayback(comparison.pass, trial, blockers, limits);
+    checkPlayback(comparison.referencePass, reference, blockers, limits);
+    const desktop = report.format === "signlab-browser-desktop/2";
     const fields = [
       "visible",
       "browser",
       "buildSha256",
-      "manifestSha256",
+      ...(desktop ? ["modelId", "modelSha256"] : ["manifestSha256"]),
       "tracking",
       "requestedDelegate",
       "delegate",
     ];
     if (!fields.every((key) => configuration?.[key] === report[key]))
       blockers.add("replay-configuration");
+    // Legacy 20 Hz scores predate explicit media rates. Never accept those for 30 Hz
+    // qualification. Both sides must use the matching one-frame boundary tolerance.
+    if (
+      desktop
+        ? configuration?.sourceFrameRate !== limits.frameRate ||
+          configuration?.cameraTargetFps !== limits.frameRate ||
+          trial.sourceFrameRate !== limits.frameRate ||
+          reference.sourceFrameRate !== limits.frameRate
+        : [trial, reference].some(
+            (s) => s.sourceFrameRate !== undefined && s.sourceFrameRate !== 20,
+          )
+    )
+      blockers.add("replay-frame-rate");
     check(isDigest(sessionSha256) && !seen.has(sessionSha256), "qualification.duplicate");
     seen.add(sessionSha256);
     for (const score of [trial, reference]) {
@@ -288,10 +304,17 @@ function hardware(device) {
 
 export function qualify(report, evidence) {
   const { format, browser, buildSha256, manifestSha256, camera, workloads } = report;
+  const desktop = format === "signlab-browser-desktop/2";
+  const limits = desktop ? desktopLimits : historicalLimits;
+  const { modelId, modelSha256 } = report;
   check(
-    (format === "signlab-browser-reference/3" || format === "signlab-browser-unavailable/1") &&
+    (desktop
+      ? typeof modelId === "string" &&
+        Object.hasOwn(models, modelId) &&
+        modelSha256 === models[modelId].sha256
+      : (format === "signlab-browser-reference/3" || format === "signlab-browser-unavailable/1") &&
+        isDigest(manifestSha256)) &&
       isDigest(buildSha256) &&
-      isDigest(manifestSha256) &&
       typeof browser === "string" &&
       /^(Chromium|Firefox|WebKit) [0-9]+(?:\.[0-9]+){1,3}$/.test(browser),
     "qualification.report",
@@ -303,7 +326,8 @@ export function qualify(report, evidence) {
   if (report.forbiddenRequests !== 0) blockers.add("network-isolation");
   if (!count(camera.secondsPerPass) || camera.secondsPerPass * 1000 < limits.steadyMs)
     blockers.add("short-pass");
-  if (camera.width !== 640 || camera.height !== 480 || camera.frameRate !== 20)
+  const frameRate = desktop ? limits.frameRate : 20;
+  if (camera.width !== 640 || camera.height !== 480 || camera.frameRate !== frameRate)
     blockers.add("camera-format");
   const generatedSource = ["canvas", "paced-canvas", "chromium-camera"].includes(
     report.generatedSource,
@@ -311,7 +335,8 @@ export function qualify(report, evidence) {
     ? report.generatedSource
     : null;
   if (!generatedSource) blockers.add("unknown-source");
-  const tracking = ["hands", "hands-and-pose"].includes(report.tracking) ? report.tracking : null;
+  const profiles = desktop ? ["single-hand"] : ["hands", "hands-and-pose"];
+  const tracking = profiles.includes(report.tracking) ? report.tracking : null;
   const requestedDelegate = ["CPU", "GPU"].includes(report.requestedDelegate)
     ? report.requestedDelegate
     : null;
@@ -319,7 +344,12 @@ export function qualify(report, evidence) {
     ? report.delegate
     : null;
   if (format === "signlab-browser-unavailable/1") blockers.add("delegate-unavailable");
-  if (!tracking || !requestedDelegate || requestedDelegate !== delegate)
+  if (
+    !tracking ||
+    !requestedDelegate ||
+    requestedDelegate !== delegate ||
+    (desktop && delegate !== "CPU")
+  )
     blockers.add("unverified-configuration");
   for (const workload of ["generated", "approved"]) {
     const pairs = workloads[workload]?.pairs ?? [];
@@ -327,7 +357,7 @@ export function qualify(report, evidence) {
     if (pairs.length < limits.pairs) blockers.add("missing-" + workload + "-pairs");
     for (const [index, pair] of pairs.entries()) {
       for (const mode of ["cold", "warm"]) {
-        const card = passCard(pair[mode], workload, index + 1, mode);
+        const card = passCard(pair[mode], workload, index + 1, mode, limits);
         passes.push(card);
         for (const reason of card.blockers) blockers.add(reason);
       }
@@ -335,7 +365,8 @@ export function qualify(report, evidence) {
   }
   if (evidence !== undefined)
     check(
-      evidence?.format === "signlab-device-evidence/1" && evidence.reportSha256 === reportSha256,
+      evidence?.format === (desktop ? "signlab-device-evidence/2" : "signlab-device-evidence/1") &&
+        evidence.reportSha256 === reportSha256,
       "qualification.evidence",
     );
   const device = hardware(evidence?.device);
@@ -355,9 +386,9 @@ export function qualify(report, evidence) {
     "largeGaps",
   );
   if (largeGaps && evidence?.investigatedGaps !== largeGaps) blockers.add("unreviewed-gaps");
-  const replay = scoreCard(evidence?.comparisons, blockers, report);
+  const replay = scoreCard(evidence?.comparisons, blockers, report, limits);
   return {
-    format: "signlab-device-scorecard/1",
+    format: desktop ? "signlab-device-scorecard/2" : "signlab-device-scorecard/1",
     status: blockers.size ? "hold" : "review",
     blockers: [...blockers],
     reportSha256,
@@ -365,7 +396,7 @@ export function qualify(report, evidence) {
     browser,
     generatedSource,
     buildSha256,
-    manifestSha256,
+    ...(desktop ? { modelId, modelSha256, targetFps: frameRate } : { manifestSha256 }),
     tracking,
     requestedDelegate,
     delegate,

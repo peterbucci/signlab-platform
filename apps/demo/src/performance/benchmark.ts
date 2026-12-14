@@ -22,8 +22,8 @@ declare global {
 // Never retain a frame, landmark, worker payload or DOM element. Only explicit
 // annotated sessions retain transient labels for in-page matching.
 const MAX_SAMPLES = 100_000;
-// A 30-minute negative session has ~180,000 frame events at 20 FPS.
-const MAX_ANNOTATED_SAMPLES = 300_000;
+// A 30-minute negative session has ~270,000 frame events at 30 FPS.
+const MAX_ANNOTATED_SAMPLES = 350_000;
 const DRAIN_TIMEOUT_MS = 5_000;
 
 export function createBenchmark(

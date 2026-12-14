@@ -1,0 +1,15 @@
+{
+  "frameRate": 30,
+  "pairs": 3,
+  "steadyMs": 60000,
+  "startupMs": { "cold": 3000, "warm": 1500 },
+  "minimumFps": 28.5,
+  "maximumLossPercent": 5,
+  "gapP95Ms": 50,
+  "gapReviewMs": 100,
+  "finalizationP95Ms": 100,
+  "annotatedEndP95Ms": 450,
+  "minimumEvents": 100,
+  "minimumNegativeMinutes": 30,
+  "minimumAgreement": 0.99
+}

@@ -7,6 +7,27 @@ const session = {
   intervals: [{ startUs: 1_000_000, endUs: 1_150_000, label: "yes" as const }],
 };
 describe("annotated source clock", () => {
+  it("uses the next native 30 Hz boundary and admits paint during the final sample", () => {
+    const capture = annotatedPass({
+      ...session,
+      durationUs: 166_667,
+      sourceFrameRate: 30,
+      intervals: [{ startUs: 1_000_000, endUs: 1_066_667, label: "yes" }],
+    });
+    [0, 33_333, 66_667, 100_000, 133_333].forEach((us, seq) =>
+      capture.observe({ kind: "callback", seq, mediaMs: us / 1000 }, 700 + us / 1000),
+    );
+    capture.candidate(1, 0, 33_333);
+    capture.commit(1, "yes");
+    capture.observe({ kind: "present", requestId: 1 }, 760);
+    expect(capture.score()).toMatchObject({
+      sourceFrameRate: 30,
+      coverage: { complete: true },
+      correct: 1,
+      maxEndDriftUs: 0,
+      presentation: { count: 1, p95SignedUs: -6667 },
+    });
+  });
   it("uses media boundaries, ignores uncommitted results and measures from the labeled end", () => {
     const capture = annotatedPass(session);
     [0, 50, 100, 150].forEach((mediaMs, seq) =>

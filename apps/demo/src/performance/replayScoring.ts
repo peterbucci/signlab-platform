@@ -10,6 +10,8 @@ type Annotation = Interval & { readonly label: Label };
 export interface ReplaySession {
   readonly sourceStartUs: number;
   readonly durationUs: number;
+  /** Historical synthetic sessions and archived trials use 20 Hz. */
+  readonly sourceFrameRate?: 20 | 30;
   readonly intervals: readonly Annotation[];
 }
 export interface ReplayDecision extends Interval {
@@ -24,7 +26,6 @@ export interface ReplayTrial {
 }
 
 export const REPLAY_SCORER = "signlab-browser-replay/1";
-const FRAME_US = 50_000;
 // The synthetic 101 ms boundary case shifts exactly one 20 FPS sample by 1 ms.
 const CADENCE_TOLERANCE_US = 1_000;
 const MIN_IOU_PPM = 200_000;
@@ -74,25 +75,32 @@ function annotations(session: ReplaySession) {
 }
 
 // The clock must come from the source itself. A looped capture clock may keep increasing.
-function validate(trial: ReplayTrial, durationUs: number) {
+function validate(trial: ReplayTrial, durationUs: number, frameRate: number) {
+  const frameUs = Math.ceil(1_000_000 / frameRate);
+  const expected = Math.round((durationUs * frameRate) / 1_000_000);
+  check(Math.round((expected * 1_000_000) / frameRate) === durationUs);
   const { sourceTimesUs: times } = trial;
   let previous = -1,
     gaps = 0;
   for (const at of times) {
     check(time(at) && at > previous && at < durationUs);
-    if (previous >= 0 && at - previous > FRAME_US + CADENCE_TOLERANCE_US) gaps++;
+    if (previous >= 0 && at - previous > frameUs + CADENCE_TOLERANCE_US) gaps++;
     previous = at;
   }
   const missingStart = times[0] !== 0;
-  const missingEnd = previous < 0 || durationUs - previous > FRAME_US;
+  const missingEnd = previous < 0 || durationUs - previous > frameUs;
   const ids = new Set<number>();
   for (const row of trial.decisions) {
     check(valid(row, durationUs) && time(row.id) && !ids.has(row.id));
     check(target(row.label) || ["inactive", "other", "abstain"].includes(row.label));
-    check(row.presentedUs === undefined || (time(row.presentedUs) && row.presentedUs >= row.endUs));
+    // The last observed frame may still be on screen when the result is painted.
+    // Its exclusive end is the *next* sample boundary.
+    check(
+      row.presentedUs === undefined ||
+        (time(row.presentedUs) && row.presentedUs >= Math.max(row.startUs, row.endUs - frameUs)),
+    );
     ids.add(row.id);
   }
-  const expected = Math.ceil(durationUs / FRAME_US);
   return {
     missingStart,
     missingEnd,
@@ -145,7 +153,11 @@ function ratio(n: number, d: number) {
 
 // Chronological, greedy maximum temporal IoU as in continuous_replay.py.
 // Iterating the sorted unused set makes equal IoU prefer earlier start then lower id.
-function match(signs: readonly (Interval & { label: Prompt })[], trial: ReplayTrial) {
+function match(
+  signs: readonly (Interval & { label: Prompt })[],
+  trial: ReplayTrial,
+  frameUs: number,
+) {
   const unused = new Set(accepted(trial));
   const classes = new Map(PROMPTS.map((prompt) => [prompt, counters()]));
   const totals = counters();
@@ -174,7 +186,7 @@ function match(signs: readonly (Interval & { label: Prompt })[], trial: ReplayTr
       if (best.label !== sign.label) row.wrongLabel++;
       else {
         row.correct++;
-        if (Math.max(start, end) <= FRAME_US) row.aligned++;
+        if (Math.max(start, end) <= frameUs) row.aligned++;
       }
     }
     if (best) {
@@ -202,9 +214,12 @@ function match(signs: readonly (Interval & { label: Prompt })[], trial: ReplayTr
 
 /** Derive public aggregate fields only. Never return identities, source times or event traces. */
 export function scoreReplay(session: ReplaySession, trial: ReplayTrial, reference?: ReplayTrial) {
+  const { sourceFrameRate = 20 } = session;
+  check(sourceFrameRate === 20 || sourceFrameRate === 30);
+  const frameUs = Math.ceil(1_000_000 / sourceFrameRate);
   const { signs, negatives } = annotations(session);
-  const coverage = validate(trial, session.durationUs);
-  const { totals, perPrompt, falseTargets, latency } = match(signs, trial);
+  const coverage = validate(trial, session.durationUs, sourceFrameRate);
+  const { totals, perPrompt, falseTargets, latency } = match(signs, trial, frameUs);
   const negativeUs = negatives.reduce((total, row) => total + span(row), 0);
   const falseOnNegative = { inactive: 0, other: 0 };
   for (const decision of falseTargets) {
@@ -216,8 +231,8 @@ export function scoreReplay(session: ReplaySession, trial: ReplayTrial, referenc
   for (const { label } of trial.decisions) if (!target(label)) kinds[label]++;
   latency.sort((a, b) => a - b);
   function compare(baseline: ReplayTrial) {
-    check(validate(baseline, session.durationUs).complete);
-    const paired = match(accepted(baseline), trial);
+    check(validate(baseline, session.durationUs, sourceFrameRate).complete);
+    const paired = match(accepted(baseline), trial, frameUs);
     return {
       ...paired.totals,
       perPrompt: paired.perPrompt,
@@ -227,6 +242,7 @@ export function scoreReplay(session: ReplaySession, trial: ReplayTrial, referenc
   }
   return {
     format: REPLAY_SCORER,
+    sourceFrameRate,
     coverage,
     ...totals,
     perPrompt,

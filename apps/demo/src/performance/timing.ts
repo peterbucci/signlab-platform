@@ -36,7 +36,12 @@ export type TimingEvent =
       readonly usable: boolean;
       readonly valid: boolean;
     }
-  | { readonly kind: "finalized"; readonly seq: number; readonly endSeq: number }
+  | {
+      readonly kind: "finalized";
+      readonly seq: number;
+      readonly endSeq: number;
+      readonly startSeq?: number;
+    }
   | {
       readonly kind: "request" | "reply" | "commit" | "present" | "unpresented";
       readonly requestId: number;
