@@ -21,6 +21,7 @@ function settings() {
       video: { type: "string" },
       canvas: { type: "boolean", default: false },
       visible: { type: "boolean", default: false },
+      gpu: { type: "boolean", default: false },
       "hand-only": { type: "boolean", default: false },
       "no-stages": { type: "boolean", default: false },
       "bundle-root": { type: "string" },
@@ -43,6 +44,7 @@ function settings() {
     canvas: values.canvas,
     visible: values.visible,
     handOnly: values["hand-only"],
+    gpu: values.gpu,
     profile: !values["no-stages"],
     video: values.video,
     bundleRoot: values["bundle-root"],
@@ -76,7 +78,9 @@ async function approvedVideo(path) {
   }
 }
 
-async function measurePass({ context, traffic }, server, seconds, cold, profile) {
+class GpuUnavailable extends Error {}
+
+async function measurePass({ context, traffic }, server, { seconds, profile, gpu }, cold) {
   const page = await context.newPage();
   page.on("pageerror", () => traffic.errors++);
   let downloads = 0;
@@ -84,15 +88,30 @@ async function measurePass({ context, traffic }, server, seconds, cold, profile)
     if (request.url() === server.origin + candidatePrefix + "model.onnx") downloads++;
   });
   try {
+    if (gpu) {
+      await page.addInitScript(() => {
+        window.__signlabBenchmarkGpu = "requested";
+      });
+    }
     await page.goto(server.origin);
     await waitMode(page, "Recognition");
     // Playwright routing disables HTTP caching. Only the explicitly verified
     // model cache should avoid downloading the candidate on the warm pass.
     check(downloads === (cold ? 1 : 0), "benchmark.cache.mismatch");
     await start(page);
-    await page.waitForFunction(() => window.__signlabBenchmark?.ready === true, undefined, {
-      timeout: 60000,
-    });
+    await page.waitForFunction(
+      () =>
+        window.__signlabBenchmark?.ready === true ||
+        (window.__signlabBenchmarkGpu &&
+          !["requested", "webgl2"].includes(window.__signlabBenchmarkGpu)),
+      undefined,
+      { timeout: 60000 },
+    );
+    if (gpu)
+      check(
+        await page.evaluate(() => window.__signlabBenchmarkGpu === "webgl2"),
+        "benchmark.gpu.unconfirmed",
+      );
     check(
       await page.evaluate(() => {
         const { width, height, frameRate } = window.__camera.tracks.at(-1).getSettings();
@@ -112,6 +131,22 @@ async function measurePass({ context, traffic }, server, seconds, cold, profile)
     );
     check(traffic.requests === before, "benchmark.offline.failed");
     return result;
+  } catch (error) {
+    if (gpu) {
+      const status = await page.evaluate(() => window.__signlabBenchmarkGpu);
+      if (["unsupported", "software", "context-lost", "initialization-failed"].includes(status)) {
+        // Wait for the ordinary failure path to stop the camera before allowing a fresh attempt.
+        await page.waitForFunction(
+          () =>
+            window.__camera.tracks.length > 0 &&
+            window.__camera.tracks.every((t) => t.readyState === "ended"),
+          undefined,
+          { timeout: 5000 },
+        );
+        throw new GpuUnavailable(status);
+      }
+    }
+    throw error;
   } finally {
     await page.close();
     await context.setOffline(false);
@@ -132,9 +167,9 @@ async function cameraWorkload(browser, server, options, canvas) {
     const checked = await createCheckedContext(browser, server, canvas);
     try {
       stage = "cold camera pass";
-      const cold = await measurePass(checked, server, options.seconds, true, options.profile);
+      const cold = await measurePass(checked, server, options, true);
       stage = "warm camera pass";
-      const warm = await measurePass(checked, server, options.seconds, false, options.profile);
+      const warm = await measurePass(checked, server, options, false);
       pairs.push({ cold, warm });
     } finally {
       await closeCheckedContext(checked);
@@ -168,6 +203,28 @@ async function run(server, options, video) {
     stage = "synthetic ONNX worker";
     const synthetic = await syntheticWorkload(browser, server);
     return { generated: camera, synthetic, browser: browser.version() };
+  } catch (error) {
+    if (!options.gpu || !(error instanceof GpuUnavailable)) throw error;
+    // No failed pass contributes samples to a successful series. Use a new
+    // context and fresh workers for exactly one brief, separately timed CPU retry.
+    stage = "CPU retry";
+    const checked = await createCheckedContext(browser, server, !video && options.canvas);
+    try {
+      const retry = await measurePass(
+        checked,
+        server,
+        { ...options, gpu: false, seconds: 3 },
+        true,
+      );
+      check(retry.gestures.late === 0, "benchmark.retry.stale");
+      return {
+        browser: browser.version(),
+        failure: error.message,
+        retry: { delegate: "CPU", startupMs: retry.timingMs.startup, frames: retry.frames },
+      };
+    } finally {
+      await closeCheckedContext(checked);
+    }
   } finally {
     await browser.close();
   }
@@ -193,20 +250,25 @@ try {
     server.paths.includes("/models/mediapipe/pose_landmarker_lite.task") === !options.handOnly,
     "benchmark.pose.staging",
   );
-  const { browser, generated, synthetic } = await run(server, options);
-  const approved = video ? await run(server, options, video) : {};
+  const base = await run(server, options);
+  const signed = video && !base.failure ? await run(server, options, video) : {};
+  const failed = base.failure ? base : signed.failure ? signed : null;
   const report = {
-    format: "signlab-browser-reference/3",
     generatedSource: options.canvas ? "canvas" : "chromium-camera",
+    format: failed ? "signlab-browser-unavailable/1" : "signlab-browser-reference/3",
+    requestedDelegate: options.gpu ? "GPU" : "CPU",
+    // A live WebGL2 context cannot prove which kernels a task delegated.
+    delegate: failed ? "unavailable" : options.gpu ? "unverified" : "CPU",
+    ...(failed && { failure: failed.failure, retry: failed.retry }),
     visible: options.visible,
     stages: options.profile,
     tracking: options.handOnly ? "hands" : "hands-and-pose",
-    browser: "Chromium " + browser,
+    browser: "Chromium " + base.browser,
     node: process.version,
     buildSha256: server.buildSha256,
     manifestSha256: budgets.candidateBundle.manifestSha256,
     camera: { width: 640, height: 480, frameRate: 20, secondsPerPass: options.seconds },
-    workloads: { generated, ...approved, synthetic },
+    workloads: failed ? {} : { generated: base.generated, ...signed, synthetic: base.synthetic },
     forbiddenRequests,
   };
   process.stdout.write(JSON.stringify(report, null, 2) + "\n");

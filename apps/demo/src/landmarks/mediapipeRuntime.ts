@@ -17,6 +17,7 @@ import {
   type LandmarkPoint,
   type ReportedHandedness,
 } from "./protocol";
+import { GpuTrial, GpuTrialError } from "./benchmarkGpu";
 import type { HandDetection } from "./tracking";
 
 const BODY_ANCHOR_INDICES = [11, 12, 13, 14, 15, 16] as const;
@@ -47,11 +48,13 @@ export interface LandmarkDetectorResult {
 }
 
 export interface LandmarkDetector {
+  readonly benchmarkGpu?: "webgl2";
   infer(frame: ImageBitmap, taskTimestampMs: number): LandmarkDetectorResult;
   close(): void;
 }
 
 export interface LandmarkModelBuffers {
+  readonly benchmarkGpu?: true;
   readonly handModelBuffer: ArrayBuffer;
   readonly poseModelBuffer: ArrayBuffer;
 }
@@ -178,14 +181,29 @@ export function normalizePoseResult(result: PoseResultLike): BodyAnchors {
 
 class BrowserMediaPipeDetector implements LandmarkDetector {
   private closed = false;
+  readonly benchmarkGpu?: "webgl2";
 
   constructor(
     private readonly handLandmarker: HandLandmarker,
     private readonly poseLandmarker?: PoseLandmarker,
-  ) {}
+    private readonly gpu?: GpuTrial,
+  ) {
+    if (gpu) this.benchmarkGpu = "webgl2";
+  }
 
   infer(frame: ImageBitmap, taskTimestampMs: number): LandmarkDetectorResult {
     if (this.closed) throw new Error("extraction.runtime.closed");
+    if (!this.gpu) return this.detect(frame, taskTimestampMs);
+    this.gpu.check();
+    try {
+      return this.detect(frame, taskTimestampMs);
+    } finally {
+      // Never release a partially computed result after context loss.
+      this.gpu.check();
+    }
+  }
+
+  private detect(frame: ImageBitmap, taskTimestampMs: number): LandmarkDetectorResult {
     const start = profile ? performance.now() : 0;
     const handResult = this.handLandmarker.detectForVideo(frame, taskTimestampMs);
     const afterHand = profile ? performance.now() : 0;
@@ -212,7 +230,11 @@ class BrowserMediaPipeDetector implements LandmarkDetector {
   close(): void {
     if (this.closed) return;
     this.closed = true;
-    closeTaskPair(this.handLandmarker, this.poseLandmarker);
+    try {
+      closeTaskPair(this.handLandmarker, this.poseLandmarker);
+    } finally {
+      this.gpu?.close();
+    }
   }
 }
 
@@ -230,6 +252,7 @@ function closeTaskPair(
 export async function createMediaPipeDetector(
   models: LandmarkModelBuffers,
   handOnly = import.meta.env.SIGNLAB_HAND_ONLY === true,
+  useGpu = import.meta.env.SIGNLAB_BENCHMARK === true && models.benchmarkGpu === true,
 ): Promise<LandmarkDetector> {
   if (handOnly !== (models.poseModelBuffer.byteLength === 0)) {
     throw new Error("extraction.runtime.initialization.failed");
@@ -241,13 +264,16 @@ export async function createMediaPipeDetector(
     wasmLoaderPath: `${wasmLoaderUrl}${loaderSeparator}task=${task}`,
     wasmBinaryPath: wasmBinaryUrl,
   });
+  const gpu = useGpu ? new GpuTrial() : undefined;
+  const delegate = gpu ? "GPU" : PINNED_MEDIAPIPE_CONFIG.delegate;
   let handLandmarker: HandLandmarker | undefined;
   let poseLandmarker: PoseLandmarker | undefined;
   try {
     handLandmarker = await HandLandmarker.createFromOptions(wasmFileset("hand"), {
+      ...(gpu && { canvas: gpu.canvas() }),
       baseOptions: {
         modelAssetBuffer: new Uint8Array(models.handModelBuffer),
-        delegate: PINNED_MEDIAPIPE_CONFIG.delegate,
+        delegate,
       },
       runningMode: PINNED_MEDIAPIPE_CONFIG.runningMode,
       numHands: PINNED_MEDIAPIPE_CONFIG.numHands,
@@ -255,11 +281,13 @@ export async function createMediaPipeDetector(
       minHandPresenceConfidence: PINNED_MEDIAPIPE_CONFIG.minHandPresenceConfidence,
       minTrackingConfidence: PINNED_MEDIAPIPE_CONFIG.minHandTrackingConfidence,
     });
-    if (handOnly) return new BrowserMediaPipeDetector(handLandmarker);
+    gpu?.check();
+    if (handOnly) return new BrowserMediaPipeDetector(handLandmarker, undefined, gpu);
     poseLandmarker = await PoseLandmarker.createFromOptions(wasmFileset("pose"), {
+      ...(gpu && { canvas: gpu.canvas() }),
       baseOptions: {
         modelAssetBuffer: new Uint8Array(models.poseModelBuffer),
-        delegate: PINNED_MEDIAPIPE_CONFIG.delegate,
+        delegate,
       },
       runningMode: PINNED_MEDIAPIPE_CONFIG.runningMode,
       numPoses: PINNED_MEDIAPIPE_CONFIG.numPoses,
@@ -268,13 +296,17 @@ export async function createMediaPipeDetector(
       minTrackingConfidence: PINNED_MEDIAPIPE_CONFIG.minPoseTrackingConfidence,
       outputSegmentationMasks: false,
     });
-    return new BrowserMediaPipeDetector(handLandmarker, poseLandmarker);
-  } catch {
+    gpu?.check();
+    return new BrowserMediaPipeDetector(handLandmarker, poseLandmarker, gpu);
+  } catch (error) {
     try {
       closeTaskPair(handLandmarker, poseLandmarker);
     } catch {
       // Initialization still reports one stable public failure code.
     }
-    throw new Error("extraction.runtime.initialization.failed");
+    gpu?.close();
+    if (gpu)
+      throw error instanceof GpuTrialError ? error : new GpuTrialError("initialization-failed");
+    throw new Error("extraction.runtime.initialization.failed", { cause: error });
   }
 }

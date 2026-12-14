@@ -176,3 +176,34 @@ Model `sha256:a2277b8cd4f7f738080594977e59b9942dc31d456e0d00b365287325c14c2954`
 
 Keep full CPU tracking. Hand-only tracking changes pose availability. Its effect on real signs is unresolved.
 No sign latency or class errors could be measured. Repeat on approved sessions before adoption.
+
+## Delegate trial (#44)
+
+Run from `apps/demo` with the [tracking comparison](../apps/demo/benchmark/TRACKING.md) setup.
+
+```sh
+node benchmark/compare.mjs --contrast=delegate --canvas --pairs=2 --seconds=5
+```
+
+Headless Chromium 151.0.7922.34 on the Windows laptop described in the stage baseline.
+Each row is a short diagnostic pass. Round two reversed the order. The input was a generated
+canvas without hands. Worker, startup and gap times are in milliseconds. Missing callbacks and
+replacements are counted against the delivered source. These short passes include startup effects.
+
+| Round | Requested | Pass | Startup | Worker p95 | FPS | Processed / source | Replaced | Missing | Loss (%) | Gap p95 | Gaps >100 ms |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | CPU | cold | 701.40 | 38.90 | 16.97 | 85 / 87 | 2 | 0 | 2.30 | 94.08 | 1 |
+| 1 | CPU | warm | 430.00 | 37.30 | 18.13 | 91 / 92 | 1 | 0 | 1.09 | 93.22 | 0 |
+| 1 | GPU | cold | 708.10 | 4532.20 | 2.19 | 11 / 95 | 47 | 37 | 88.42 | 4487.84 | 1 |
+| 1 | GPU | warm | 422.70 | 37.00 | 17.19 | 86 / 93 | 7 | 0 | 7.53 | 92.88 | 1 |
+| 2 | GPU | cold | 687.30 | 4492.30 | 2.19 | 11 / 87 | 47 | 29 | 87.36 | 4441.99 | 1 |
+| 2 | GPU | warm | 435.40 | 35.80 | 17.14 | 86 / 94 | 8 | 0 | 8.51 | 93.48 | 1 |
+| 2 | CPU | cold | 688.50 | 36.40 | 17.14 | 86 / 87 | 1 | 0 | 1.15 | 93.71 | 1 |
+| 2 | CPU | warm | 421.80 | 36.70 | 17.95 | 90 / 91 | 1 | 0 | 1.10 | 93.88 | 0 |
+
+Model `sha256:a2277b8cd4f7f738080594977e59b9942dc31d456e0d00b365287325c14c2954`
+
+- hands-and-pose build `sha256:48d681d120bb18c1ee50ae5af26a5782d8c0ace7fbac0e010d0fb8b89bef1d7f`
+
+Keep full CPU tracking. GPU requests are unverified even if WebGL initialization succeeds.
+No sign latency or class errors could be measured. Repeat on approved sessions before adoption.

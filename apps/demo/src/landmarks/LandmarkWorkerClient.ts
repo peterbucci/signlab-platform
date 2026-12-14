@@ -5,6 +5,13 @@ import {
   type LandmarkWorkerOutputMessage,
 } from "./protocol";
 
+declare global {
+  interface Window {
+    __signlabBenchmarkGpu?:
+      "requested" | "webgl2" | import("./benchmarkGpu").GpuTrialError["reason"];
+  }
+}
+
 export interface LandmarkWorkerPort {
   post(message: LandmarkWorkerInputMessage, transfer?: readonly Transferable[]): void;
   onMessage(listener: (message: LandmarkWorkerOutputMessage) => void): () => void;
@@ -139,6 +146,8 @@ export class LandmarkWorkerClient {
       this.port.post(
         {
           type: "initialize",
+          ...(import.meta.env.SIGNLAB_BENCHMARK === true &&
+            window.__signlabBenchmarkGpu === "requested" && { benchmarkGpu: true }),
           protocolVersion: LANDMARK_WORKER_PROTOCOL_VERSION,
           handModelBuffer,
           poseModelBuffer,
@@ -303,6 +312,13 @@ export class LandmarkWorkerClient {
       return;
     }
     this.failureEvents = Math.max(this.failureEvents, message.failureCount);
+    if (
+      import.meta.env.SIGNLAB_BENCHMARK === true &&
+      "benchmarkGpu" in message &&
+      message.benchmarkGpu
+    ) {
+      window.__signlabBenchmarkGpu = message.benchmarkGpu;
+    }
 
     if (message.type === "ready") {
       this.ready = true;
