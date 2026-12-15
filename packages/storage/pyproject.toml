@@ -1,0 +1,20 @@
+[project]
+name = "signlab-storage"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = []
+
+[dependency-groups]
+dev = ["mypy==1.20.2", "pytest==9.1.1", "ruff==0.16.5"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.mypy]
+strict = true
+mypy_path = "src"
+explicit_package_bases = true
