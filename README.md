@@ -36,7 +36,7 @@ The archive preserves 457 completed runs, six failures and one entry still marke
 
 The public repository contains the code, versioned settings, lockfiles, schemas, tests and small synthetic fixtures needed to reproduce experiments. Review model cards and aggregate reports for privacy, provenance and distribution rights before committing them. The [historical catalog](experiments.html) remains available offline for recovery.
 
-The planned research workspace will store run metadata and metrics in PostgreSQL. Recordings, datasets, checkpoints and detailed outputs stay in private storage, initially on local disk. Stable artifact IDs and content hashes let the workspace find and verify those files after a move. See the [engineering guide](AGENTS.md) for the storage policy.
+The [private storage CLI](packages/storage/README.md) registers existing recordings and landmarks in place. It verifies files after a move and publishes immutable processed datasets tied to the inputs, feature plan, split, fitted statistics and code revision. PostgreSQL will index this metadata later. See the [engineering guide](AGENTS.md) for the storage policy.
 
 ## Development
 

@@ -17,6 +17,7 @@ class DocumentationTests(unittest.TestCase):
             "apps/*/README.md",
             "apps/*/resources/README.md",
             "packages/contracts/*/README.md",
+            "packages/storage/README.md",
         ):
             for doc in ROOT.glob(pattern):
                 for href in LINK.findall(doc.read_text(encoding="utf-8")):
