@@ -11,6 +11,7 @@ import {
   LIVE_DESKTOP_VERSION,
   liveDesktopPlan,
   preprocessDesktop,
+  preprocessDesktopReplay,
 } from "./desktopPreprocessing";
 
 function syntheticHand(i: number): LandmarkPoint[] {
@@ -57,6 +58,18 @@ describe("desktop pos_vel_handscale_smooth_30f", () => {
       const values = preprocessDesktop(segment(length), version);
       expect(values).toHaveLength(30 * 126);
       expect(createHash("sha256").update(values).digest("hex")).toBe(goldens[version][length]);
+      // The private format stores the selected float32 XYZ observations only.
+      const saved = Array.from({ length }, (_, i) => ({
+        seq: 100 + i * 2,
+        timeUs: 500_000 + i * 50_000,
+        xyz: syntheticHand(i).flatMap(({ x, y, z }) => [x, y, z].map(Math.fround)),
+      }));
+      const plan = version === "v1" ? liveDesktopPlan : corrected;
+      const replay = preprocessDesktopReplay(saved, plan, version);
+      expect(createHash("sha256").update(replay).digest("hex")).toBe(goldens[version][length]);
+      expect(() => preprocessDesktopReplay(saved, plan, version === "v1" ? "v2" : "v1")).toThrow(
+        "comparison.preprocessing.invalid",
+      );
     });
     it(version + " rejects fewer than ten observations", () => {
       expect(() => preprocessDesktop(segment(9), version)).toThrow("too_short");

@@ -392,7 +392,7 @@ export function Accuracy() {
         setReport(null);
       }}
     >
-      {reviewing && <AttemptReview attempts={capture.attempts} discard={discard} />}
+      {reviewing && <AttemptReview attempts={capture.attempts} report={report} discard={discard} />}
     </AccuracySummary>
   ) : (
     <TestSession onFinish={finish} capture={capture} />

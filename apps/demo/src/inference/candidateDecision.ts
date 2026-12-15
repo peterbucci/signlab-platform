@@ -1,7 +1,9 @@
 import livePolicy from "../../resources/live-decision-v1.json";
 import candidateDecisionPolicy from "../../resources/popsign-constructed-calibration-policy-v1.json";
 
-export const CANDIDATE_LABELS = ["hello", "no", "please", "thank_you", "yes", "other"] as const;
+export const DESKTOP_LABELS = ["hello", "no", "please", "thank_you", "yes"] as const;
+export const DESKTOP_DECISION_POLICY = "first-maximum/1";
+export const CANDIDATE_LABELS = [...DESKTOP_LABELS, "other"] as const;
 
 export type CandidateLabel = (typeof CANDIDATE_LABELS)[number];
 export type CandidateDecision =

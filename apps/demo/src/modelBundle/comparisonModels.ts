@@ -1,4 +1,5 @@
 import catalog from "../../resources/comparison-models-v1.json";
+import { DESKTOP_DECISION_POLICY, DESKTOP_LABELS, exactJson } from "../inference/candidateDecision";
 import { readBoundedResponse } from "../network/readBoundedResponse";
 import type { VerifiedModelBundle } from "./modelBundleSession";
 
@@ -52,6 +53,11 @@ export async function verifyDesktopModel(
   if (!isDesktopModel(id)) invalid();
   if (catalog[id].preprocessing !== preprocessing)
     throw new Error("comparison.preprocessing.invalid");
+  if (
+    catalog[id].decisionPolicy !== DESKTOP_DECISION_POLICY ||
+    !exactJson(catalog[id].labels, DESKTOP_LABELS)
+  )
+    throw new Error("comparison.decision.invalid");
   if (buffer.byteLength !== catalog[id].bytes) invalid();
   const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", buffer));
   const digest = Array.from(hash, (byte) => byte.toString(16).padStart(2, "0")).join("");

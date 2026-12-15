@@ -16,7 +16,7 @@ async function selectedAttempt(page, number, prompt) {
       !attempt.truncated,
     "demo.manual.selection",
   );
-  return attempt;
+  return file;
 }
 
 // Wait longer than a preparation timer, using the live preview as the clock.
@@ -140,7 +140,8 @@ export async function manualPrompts({ page, ids, step }, review) {
   step("offline review while the preview remains live");
   await current.click();
   check(!(await button(page, "Download diagnostics").count()), "demo.manual.earlyExport");
-  const signed = await selectedAttempt(page, 1, first);
+  const selected = await selectedAttempt(page, 1, first);
+  const [signed] = selected.attempts;
   verifyClips(signed, ids);
   await verifyPause(page);
   const viewport = page.viewportSize();
@@ -162,7 +163,7 @@ export async function manualPrompts({ page, ids, step }, review) {
   await next.waitFor();
   check((await rows.filter({ hasText: "Missed" }).count()) === ids.length, "demo.manual.missing");
   check((await selector.inputValue()) === "1", "demo.manual.latestAttempt");
-  const missed = await selectedAttempt(page, 2, second);
+  const [missed] = (await selectedAttempt(page, 2, second)).attempts;
   check(
     missed.frames[0].seq > signed.frames.at(-1).seq &&
       missed.frames.some((frame) => frame.seq >= missed.first && frame.seq <= missed.last) &&
@@ -175,11 +176,11 @@ export async function manualPrompts({ page, ids, step }, review) {
   await button(page, "Previous attempt").click();
   await review.getByRole("img", { name: "Mirrored hand with 21 tracked points" }).waitFor();
   const revisited = await selectedAttempt(page, 1, first);
-  check(JSON.stringify(signed) === JSON.stringify(revisited), "demo.manual.changed");
+  check(JSON.stringify(selected) === JSON.stringify(revisited), "demo.manual.changed");
   await button(page, "Next attempt").click();
   check((await selector.inputValue()) === "1", "demo.manual.forward");
   await page.setViewportSize(viewport);
-  return { prompts: [first, null], extras: 1, attempts: [signed, missed] };
+  return { prompts: [first, null], extras: 1, attempts: [signed, missed], selected };
 }
 
 export async function verifyDiagnostics(page, attempts) {
@@ -189,4 +190,5 @@ export async function verifyDiagnostics(page, attempts) {
       JSON.stringify(file.attempts) === JSON.stringify(attempts),
     "demo.manual.allAttempts",
   );
+  return file;
 }
