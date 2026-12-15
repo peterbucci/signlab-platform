@@ -47,6 +47,19 @@ The [browser transform](../../../apps/demo/src/inference/desktopPreprocessing.ts
 `preprocessDesktop(frames, "v2")` with the same observations in timestamped frames.
 The demo selects v1 automatically for the existing exports.
 
+For interactive use after `uv sync --locked`, run `uv run --locked --directory src python`
+from `services/worker`. This puts the worker source on the import path. Try a synthetic
+hand with all joints at the wrist to check the scale floor.
+
+```python
+import numpy as np
+from signlab_worker.desktop_preprocessing import preprocess_desktop
+
+observations = np.zeros((10, 21, 3), dtype=np.float32)
+features = preprocess_desktop(observations, version="v2")
+assert features.shape == (30, 126) and np.isfinite(features).all()
+```
+
 [Frozen SHA-256 values](feature-goldens.json) cover every little-endian float32 output byte for
 10, 30 and 43 synthetic observations. The v1 values come from the original live pipeline with
 NumPy 2.2.2. The v2 values come from the corrected Python transform. Both test suites also
