@@ -1,12 +1,13 @@
 import type { ModelBytes, ModelId } from "../modelBundle/comparisonModels";
 import type { ScoredCandidateDecision } from "./candidateDecision";
+import type { ReplayFrame } from "./desktopPreprocessing";
 import type {
   CandidateFrame,
   CandidateQualityEvidence,
   SourceMirrorState,
 } from "./candidatePreprocessing";
 
-export const CANDIDATE_INFERENCE_PROTOCOL_VERSION = "signlab-candidate-inference-worker/3" as const;
+export const CANDIDATE_INFERENCE_PROTOCOL_VERSION = "signlab-candidate-inference-worker/5" as const;
 
 export interface CandidateInferenceInput {
   readonly frames: readonly CandidateFrame[];
@@ -32,13 +33,21 @@ export interface ClassifyCandidate {
   readonly input: CandidateInferenceInput;
 }
 
+export interface ReplayCandidate {
+  readonly type: "replay";
+  readonly protocolVersion: typeof CANDIDATE_INFERENCE_PROTOCOL_VERSION;
+  readonly requestId: number;
+  readonly frames: readonly ReplayFrame[];
+  readonly preprocessing: unknown;
+}
+
 export interface StopCandidateInference {
   readonly type: "stop";
   readonly protocolVersion: typeof CANDIDATE_INFERENCE_PROTOCOL_VERSION;
 }
 
 export type CandidateInferenceWorkerInput =
-  InitializeCandidateInference | ClassifyCandidate | StopCandidateInference;
+  InitializeCandidateInference | ClassifyCandidate | ReplayCandidate | StopCandidateInference;
 
 interface CandidateInferenceOutputBase {
   readonly protocolVersion: typeof CANDIDATE_INFERENCE_PROTOCOL_VERSION;
@@ -67,6 +76,7 @@ export interface CandidateInferenceResult
   readonly timings: CandidateInferenceTimings;
   readonly comparisons?: readonly (Pick<ScoredCandidateDecision, "decision" | "reason"> & {
     readonly modelId: ModelId;
+    readonly inferenceMs?: number;
   })[];
 }
 

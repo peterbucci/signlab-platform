@@ -4,6 +4,8 @@ import {
   type CandidateInferenceInput,
   type CandidateInferenceWorkerInput,
   type CandidateInferenceWorkerOutput,
+  type ClassifyCandidate,
+  type ReplayCandidate,
 } from "./candidateInferenceProtocol";
 
 export interface CandidateInferenceWorkerPort {
@@ -110,16 +112,30 @@ export class CandidateInferenceWorkerClient {
   }
 
   classify(requestId: number, input: CandidateInferenceInput): void {
+    this.submit({
+      type: "classify",
+      protocolVersion: CANDIDATE_INFERENCE_PROTOCOL_VERSION,
+      requestId,
+      input,
+    });
+  }
+
+  replay(requestId: number, frames: ReplayCandidate["frames"], preprocessing: unknown): void {
+    this.submit({
+      type: "replay",
+      protocolVersion: CANDIDATE_INFERENCE_PROTOCOL_VERSION,
+      requestId,
+      frames,
+      preprocessing,
+    });
+  }
+
+  private submit(message: ClassifyCandidate | ReplayCandidate): void {
     if (!this.ready || this.closed) throw new Error("candidate.inference.client.not_ready");
     if (this.inFlightRequestId !== null) throw new Error("candidate.inference.client.busy");
-    this.inFlightRequestId = requestId;
+    this.inFlightRequestId = message.requestId;
     try {
-      this.port.post({
-        type: "classify",
-        protocolVersion: CANDIDATE_INFERENCE_PROTOCOL_VERSION,
-        requestId,
-        input,
-      });
+      this.port.post(message);
     } catch {
       this.failTransport();
     }

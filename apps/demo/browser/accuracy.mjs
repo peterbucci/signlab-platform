@@ -2,6 +2,7 @@ import { expected, sweep } from "../benchmark/synthetic.mjs";
 import { distribution } from "../src/performance/measurements.ts";
 import { check, downloadJson, start } from "./checks.mjs";
 import { manualPrompts, verifyDiagnostics } from "./manual.mjs";
+import { verifyReplay } from "./replay.mjs";
 
 // Always replay the same landmark motion, regardless of the requested sign. The
 // known answers verify scoring and wiring. These are not human accuracy data.
@@ -167,7 +168,7 @@ async function guidedPass(options, enabled, previousCalls) {
   } else if (enabled) await optIn.check();
   await begin.click();
   check(!(await review.count()), "demo.review.duringCapture");
-  const { prompts, extras, attempts } = manual
+  const { prompts, extras, attempts, selected } = manual
     ? await manualPrompts(options, review)
     : await automaticPrompts(options);
   step("guided test summary and camera release");
@@ -182,9 +183,10 @@ async function guidedPass(options, enabled, previousCalls) {
       !window.__probe.active.size && window.__camera.tracks.every((t) => t.readyState === "ended"),
   );
   check(await page.evaluate(() => !window.__probe.failures), "demo.accuracy.worker");
+  let session;
   if (enabled) {
     step("offline gesture review and discard");
-    if (manual) await verifyDiagnostics(page, attempts);
+    if (manual) session = await verifyDiagnostics(page, attempts);
     await verifyReview(review, ids, report.attempts + report.controls);
   } else {
     check(
@@ -200,6 +202,7 @@ async function guidedPass(options, enabled, previousCalls) {
   );
   check(requests === traffic.requests, "demo.accuracy.network");
   await page.context().setOffline(false);
+  if (manual) await verifyReplay(options, selected, session);
   return report;
 }
 

@@ -8,6 +8,7 @@ import {
   type ReviewPrediction,
 } from "../accuracy/attemptReview";
 import { diagnosticExport } from "../accuracy/diagnosticExport";
+import type { AccuracyReport } from "../accuracy/guidedTest";
 import { installedModels, modelNames } from "../modelBundle/comparisonModels";
 import { prompts } from "./prompts";
 import "./attemptReview.css";
@@ -328,8 +329,8 @@ function Clips({ attempt }: { attempt: ReviewAttempt }) {
   );
 }
 
-function download(attempts: readonly ReviewAttempt[], selected?: number) {
-  const data = diagnosticExport(attempts, installedModels, selected);
+function download(attempts: readonly ReviewAttempt[], selected?: number, report?: AccuracyReport) {
+  const data = diagnosticExport(attempts, installedModels, selected, report);
   const url = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: "application/json" }));
   const link = document.createElement("a");
   link.href = url;
@@ -344,9 +345,11 @@ function download(attempts: readonly ReviewAttempt[], selected?: number) {
 export function AttemptReview({
   attempts,
   discard,
+  report,
 }: {
   attempts: readonly ReviewAttempt[];
   discard?: () => void;
+  report?: AccuracyReport;
 }) {
   const [selected, setSelected] = useState(discard ? 0 : Math.max(0, attempts.length - 1));
   const attempt = attempts[selected];
@@ -356,7 +359,11 @@ export function AttemptReview({
         <h2>Attempt review</h2>
         {discard && (
           <div className="review-navigation">
-            {attempt && <button onClick={() => download(attempts)}>Download diagnostics</button>}
+            {attempt && (
+              <button onClick={() => download(attempts, undefined, report)}>
+                Download diagnostics
+              </button>
+            )}
             <button onClick={discard}>Discard diagnostics</button>
           </div>
         )}

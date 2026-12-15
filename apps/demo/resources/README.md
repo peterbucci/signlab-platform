@@ -48,11 +48,12 @@ least 0.003 and end on the sixth consecutive change of at most 0.0015. The
 ten-observation minimum and defines the 30 x 126 position and velocity input. Valid segments trigger
 five frames of cooldown.
 
-[comparison-models-v1.json](comparison-models-v1.json) lists the SHA-256, byte count and required
-preprocessing version of each original export. The [Dense](../../../tools/export_desktop_dense.py),
-[TCN](../../../tools/export_desktop_tcn.py) and [LSTM](../../../tools/export_desktop_lstm.py)
-exporters pin the original Keras checkpoints. All three share the five labels in the same order.
-They return the first maximum on valid input. No idle or Other label was trained.
+[comparison-models-v1.json](comparison-models-v1.json) pins each export's SHA-256, byte count,
+preprocessing version, label order and decision policy for both live recognition and offline replay.
+The [Dense](../../../tools/export_desktop_dense.py), [TCN](../../../tools/export_desktop_tcn.py) and
+[LSTM](../../../tools/export_desktop_lstm.py) exporters pin the original Keras checkpoints. All
+three share the five labels in the same order. They return the first maximum on valid input. No idle
+or Other label was trained.
 
 The historical candidate feature plan, calibration and live policies remain for isolated reference
 and regression tests. They do not select models or modify desktop predictions.

@@ -47,7 +47,7 @@ interface Detection {
   predictions?: Map<ModelId, Gesture>;
 }
 
-function summarize(modelId: ModelId, trials: Trial[]) {
+export function summarize(modelId: ModelId, trials: Pick<Trial, "cue" | "labels">[]) {
   const bySign = gestures.map((gesture) => {
     const attempts = trials.filter((t) => t.cue === gesture);
     let missed = 0;

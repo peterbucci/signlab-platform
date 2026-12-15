@@ -12,11 +12,11 @@ import {
 import {
   CANDIDATE_INFERENCE_PROTOCOL_VERSION,
   type CandidateInferenceFailureCode,
-  type CandidateInferenceInput,
   type CandidateInferenceWorkerInput,
   type CandidateInferenceWorkerOutput,
   type ClassifyCandidate,
   type InitializeCandidateInference,
+  type ReplayCandidate,
 } from "./candidateInferenceProtocol";
 import { preprocessCandidate } from "./candidatePreprocessing";
 import {
@@ -24,6 +24,7 @@ import {
   LIVE_DESKTOP_VERSION,
   liveDesktopPlan,
   preprocessDesktop,
+  preprocessDesktopReplay,
 } from "./desktopPreprocessing";
 
 // Only the independent reference fixture uses a 64-step, six-class tensor.
@@ -31,10 +32,12 @@ type EngineId = ModelId | "reference";
 const referenceContract = { steps: 64, width: 126, classes: 6 };
 const desktopContract = { steps: 30, width: 126, classes: 5 };
 
-function features(
-  desktop: boolean,
-  { frames, sourceMirrorState, quality }: CandidateInferenceInput,
-) {
+function features(desktop: boolean, message: ClassifyCandidate | ReplayCandidate) {
+  if (message.type === "replay") {
+    if (!desktop) throw new Error("comparison.preprocessing.invalid");
+    return preprocessDesktopReplay(message.frames, message.preprocessing, LIVE_DESKTOP_VERSION);
+  }
+  const { frames, sourceMirrorState, quality } = message.input;
   if (!desktop) return preprocessCandidate(frames, sourceMirrorState, quality, featurePlan).values;
   if (sourceMirrorState !== "not_mirrored") throw new Error("desktop.mirror.invalid");
   return desktopRejection(frames) ?? preprocessDesktop(frames, LIVE_DESKTOP_VERSION);
@@ -136,7 +139,7 @@ export class CandidateInferenceSession {
     if (message.protocolVersion !== CANDIDATE_INFERENCE_PROTOCOL_VERSION) {
       this.fail("candidate.inference.protocol.invalid", null, true);
     } else if (message.type === "initialize") await this.initialize(message);
-    else if (message.type === "classify") await this.classify(message);
+    else if (message.type === "classify" || message.type === "replay") await this.classify(message);
     else if (message.type === "stop") await this.stop();
     else this.fail("candidate.inference.protocol.invalid", null, true);
   }
@@ -203,7 +206,7 @@ export class CandidateInferenceSession {
     }
   }
 
-  private async classify(message: ClassifyCandidate): Promise<void> {
+  private async classify(message: ClassifyCandidate | ReplayCandidate): Promise<void> {
     if (!safeId(message.requestId) || this.engines.size === 0 || !this.bundle || this.stopped) {
       this.fail("candidate.inference.protocol.invalid", message.requestId, true);
       return;
@@ -220,7 +223,7 @@ export class CandidateInferenceSession {
       const desktop = !this.engines.has("reference");
       let tensor;
       try {
-        tensor = features(desktop, message.input);
+        tensor = features(desktop, message);
       } catch {
         this.fail("candidate.inference.input.invalid", message.requestId, false);
         return;
@@ -261,9 +264,15 @@ export class CandidateInferenceSession {
           return;
         }
         scored ??= result;
+        const durationMs = elapsed(cursor, inferred);
         if (this.engines.size > 1 && modelId !== "reference")
-          comparisons.push({ modelId, decision: result.decision, reason: result.reason });
-        inferenceMs += elapsed(cursor, inferred);
+          comparisons.push({
+            modelId,
+            decision: result.decision,
+            reason: result.reason,
+            ...(message.type === "replay" && { inferenceMs: durationMs }),
+          });
+        inferenceMs += durationMs;
         cursor = this.now();
         decisionMs += elapsed(inferred, cursor);
       }

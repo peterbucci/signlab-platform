@@ -3,6 +3,7 @@ const paths = {
   lock: "M7 10V7a5 5 0 0 1 10 0v3m-10 0h10q2 0 2 2v7q0 2-2 2H7q-2 0-2-2v-7q0-2 2-2Zm5 4v3",
   flip: "M12 3v2m0 3v2m0 4v2m0 3v2M8 5 3 9v6l5 4Zm8 0 5 4v6l-5 4Z",
   guide: "M12 6C9 4 5 4 2 5v14c3-1 7-1 10 1 3-2 7-2 10-1V5c-3-1-7-1-10 1Zm0 0v14",
+  replay: "M4 10a8 8 0 1 1 1 7M4 4v6h6m1-1 5 3-5 3z",
   pulse: "M2 12h4l3-8 5 16 3-8h5",
   next: "m9 5 7 7-7 7",
   stop: "M6 5h12q1 0 1 1v12q0 1-1 1H6q-1 0-1-1V6q0-1 1-1Z",

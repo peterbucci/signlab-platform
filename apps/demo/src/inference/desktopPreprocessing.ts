@@ -1,5 +1,6 @@
 import v1 from "../../../../packages/contracts/desktop/desktop-pos-vel-30-v1.json";
 import v2 from "../../../../packages/contracts/desktop/desktop-pos-vel-30-v2.json";
+import { exactJson } from "./candidateDecision";
 import type { CandidateFrame } from "./candidatePreprocessing";
 
 const plans = { v1, v2 };
@@ -151,13 +152,52 @@ export function preprocessDesktop(
   frames: readonly CandidateFrame[],
   version: DesktopVersion,
 ): Float32Array {
+  return desktopFeatures(observedPositions(frames), version);
+}
+
+export interface ReplayFrame {
+  readonly seq: number;
+  readonly timeUs: number;
+  readonly xyz: readonly number[] | null;
+}
+
+// Consume exactly the selected observations. There is no need to recreate tracker
+// output (handedness, missing frames, world landmarks) from image coordinates.
+export function preprocessDesktopReplay(
+  frames: readonly ReplayFrame[],
+  preprocessing: unknown,
+  version: DesktopVersion,
+): Float32Array {
+  if (!exactJson(preprocessing, plans[version]))
+    throw new Error("comparison.preprocessing.invalid");
+  const positions = frames.map(({ seq, timeUs, xyz }, i) => {
+    const previous = frames[i - 1];
+    if (
+      !Number.isSafeInteger(seq) ||
+      seq <= (previous?.seq ?? -1) ||
+      !Number.isSafeInteger(timeUs) ||
+      timeUs <= (previous?.timeUs ?? -1)
+    )
+      throw new Error("desktop.preprocessing.invalid_timeline");
+    if (xyz?.length !== POSITION_WIDTH || !xyz.every(Number.isFinite))
+      throw new Error("desktop.preprocessing.invalid_landmarks");
+    const row = Float32Array.from(xyz);
+    if (!row.every(Number.isFinite)) throw new Error("desktop.preprocessing.invalid_landmarks");
+    return row;
+  });
+  return desktopFeatures(positions, version);
+}
+
+function desktopFeatures(
+  observations: readonly Float32Array[],
+  version: DesktopVersion,
+): Float32Array {
   if (version !== "v1" && version !== "v2")
     throw new Error("desktop.preprocessing.invalid_version");
   const plan = plans[version];
   if (plan.format !== "signlab-desktop-preprocessing/" + version.slice(1)) {
     throw new Error("desktop.preprocessing.invalid_version");
   }
-  const observations = observedPositions(frames);
   if (observations.length < plan.minimum_observed_frames) {
     throw new Error("desktop.preprocessing.too_short");
   }

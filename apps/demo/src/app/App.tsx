@@ -1,5 +1,6 @@
 import { Link, NavLink, Navigate, Route, Routes } from "react-router-dom";
 
+import { Replay } from "./Replay";
 import { Demo } from "./Demo";
 import { Accuracy } from "./Accuracy";
 import { installedModels } from "../modelBundle/comparisonModels";
@@ -50,7 +51,8 @@ function Guide() {
               <strong>Advance automatically</strong> to pause after the current prompt. When paused,
               choose <strong>Continue</strong> for one more prompt or check the box to resume
               automatic pacing. Use <strong>Current sign</strong> to see the first prediction each
-              model scored for this prompt.
+              model scored for this prompt. Open <Link to="/replay">Replay</Link> to compare models
+              using a saved diagnostic file.
             </p>
           </li>
         )}
@@ -94,6 +96,12 @@ export function App() {
                 Accuracy
               </NavLink>
             )}
+            {installedModels.length > 0 && (
+              <NavLink to="/replay">
+                <Icon name="replay" />
+                Replay
+              </NavLink>
+            )}
             <NavLink to="/guide">
               <Icon name="guide" />
               Guide
@@ -108,6 +116,7 @@ export function App() {
       <Routes>
         <Route path="/" element={<Demo />} />
         {installedModels.length > 0 && <Route path="/accuracy" element={<Accuracy />} />}
+        {installedModels.length > 0 && <Route path="/replay" element={<Replay />} />}
         <Route path="/guide" element={<Guide />} />
         <Route path="*" element={<Navigate replace to="/" />} />
       </Routes>

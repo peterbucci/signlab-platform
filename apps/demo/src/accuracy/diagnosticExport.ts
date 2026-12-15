@@ -2,8 +2,13 @@ import detection from "../../resources/desktop-detection-v1.json";
 import quality from "../../resources/landmark-quality-policy-1.default.json";
 import { liveDesktopPlan } from "../inference/desktopPreprocessing";
 import { modelNames, type ModelId } from "../modelBundle/comparisonModels";
-import { visibleGuesses, type ReviewAttempt, type ReviewFrame } from "./attemptReview";
-import type { Cue, Gesture } from "./guidedTest";
+import {
+  visibleGuesses,
+  type ReviewAttempt,
+  type ReviewClip,
+  type ReviewFrame,
+} from "./attemptReview";
+import type { AccuracyReport, Cue, Gesture } from "./guidedTest";
 
 function outcome(cue: Cue, label: Gesture | null) {
   if (cue === "idle" || cue === "movement") return label ? "false activation" : "quiet";
@@ -27,10 +32,29 @@ function exportFrame(frame: ReviewFrame) {
   };
 }
 
+export function diagnosticOutcomes(
+  cue: Cue,
+  clips: readonly ReviewClip[],
+  models: readonly ModelId[],
+) {
+  const control = cue === "idle" || cue === "movement";
+  const guesses = visibleGuesses({ clips });
+  return models.map((modelId) => {
+    const shown = guesses.filter((prediction) => prediction.modelId === modelId);
+    const label = shown[0]?.label ?? null;
+    return {
+      modelId,
+      label,
+      score: shown[0]?.score ?? null,
+      outcome: outcome(cue, label),
+      extra: control ? 0 : Math.max(0, shown.length - 1),
+      falseActivations: control ? shown.length : 0,
+    };
+  });
+}
+
 function exportAttempt(attempt: ReviewAttempt, models: readonly ModelId[]) {
   const { cue, first, last, frames, clips, issues, truncated } = attempt;
-  const control = cue === "idle" || cue === "movement";
-  const guesses = visibleGuesses(attempt);
   return {
     number: attempt.number,
     cue,
@@ -63,21 +87,27 @@ function exportAttempt(attempt: ReviewAttempt, models: readonly ModelId[]) {
         })),
       };
     }),
-    outcomes: models.map((modelId) => {
-      const shown = guesses.filter((prediction) => prediction.modelId === modelId);
-      const label = shown[0]?.label ?? null;
-      return {
-        modelId,
-        label,
-        score: shown[0]?.score ?? null,
-        outcome: outcome(cue, label),
-        extra: control ? 0 : Math.max(0, shown.length - 1),
-        falseActivations: control ? shown.length : 0,
-      };
-    }),
+    outcomes: diagnosticOutcomes(cue, clips, models),
     issues,
     truncated,
   };
+}
+
+// A session can start recording partway through a test. Include aggregate denominators
+// without adding any unrecorded attempts or disclosing them in single-attempt files.
+function sessionCounts(report: AccuracyReport): Record<Cue, number> {
+  // planTest alternates control prompts, starting with idle.
+  const counts = {
+    idle: Math.ceil(report.controls / 2),
+    movement: Math.floor(report.controls / 2),
+    hello: 0,
+    no: 0,
+    please: 0,
+    thank_you: 0,
+    yes: 0,
+  };
+  for (const row of report.models[0]!.bySign) counts[row.gesture] = row.attempts;
+  return counts;
 }
 
 // Build this private file only on request, separately from the aggregate score report.
@@ -85,9 +115,11 @@ export function diagnosticExport(
   attempts: readonly ReviewAttempt[],
   models: readonly ModelId[],
   selected?: number,
+  report?: AccuracyReport,
 ) {
   return {
     format: "signlab-guided-diagnostics/1",
+    ...(report && selected === undefined ? { session: sessionCounts(report) } : {}),
     coordinates: "21 unmirrored image landmarks in XYZ order, wrist-relative depth",
     detection,
     maximumGapUs: quality.timestamp_discontinuity_absolute_us,

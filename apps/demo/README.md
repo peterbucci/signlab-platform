@@ -173,6 +173,40 @@ and resume, navigation and both private downloads. Use `npm run test:local -- --
 paired 30 FPS check or `npm run test:local -- --full-accuracy --diagnostics` for a full automatic
 review session. These use generated input and require the local assets described above.
 
+### Replay saved gestures
+
+After setup, open **Replay**. The page loads all installed desktop classifiers from the local
+launcher and verifies the model files before enabling **Diagnostic JSON**. Choose a single attempt
+or session download (up to 64 MiB). The camera stays off. Import, comparison and discard work
+offline. The worker closes after scoring. **Discard replay** or leaving Replay clears the results.
+The original download stays on disk.
+
+- Replay checks the diagnostic format, XYZ layout, detector settings, feature plan, timestamps,
+  frame IDs, prompt boundaries and original scores. Each clip must declare the same ordered IDs as
+  its retained observations. Dropped callbacks and missing hands can leave gaps. Replay never
+  inserts observations or chooses new boundaries.
+- Every installed model uses its pinned label order and first-maximum decision rule. **Reproduced**
+  counts replayed predictions with the same top label and an absolute score difference at most
+  `0.00001`, the tolerance used for the synthetic desktop sweep. Missing original scores are omitted
+  from that check. A complete unpresented clip can be checked but never scores.
+- **Matched sign attempts** pairs models by the original prompt number within this file. The first
+  visible prediction counts. Later guesses are extras. A prompt without a visible label is a miss.
+  An incomplete first input excludes that sign from comparisons, even when a later clip is intact.
+  **Inspect model** shows per-sign confusion, first scores and clip checks. During idle and
+  unrelated motion, each visible activation counts separately.
+- Session downloads include counts by cue so opting in partway still preserves every completed
+  prompt in the totals. Unrecorded prompts stay separate from misses. For older downloads without
+  these counts and for individual attempts, totals cover only the prompts in the file.
+- Median offline inference measures each model's ONNX calls. It excludes setup, tracking,
+  preprocessing and display. Saved landmarks cannot test the tracker. These development diagnostics
+  stay separate from [sealed evaluation](../../docs/EVALUATION.md). Share only generated examples or
+  reviewed aggregates.
+
+Run `npm test -- diagnostic Replay desktopPreprocessing` for synthetic inputs, including v2 feature
+parity without v2 weights. With the research services stopped, run `npm run test:local -- --manual`
+to replay both generated downloads in offline Chromium. The test compares each installed model's
+labels and scores, checks the extra prediction and miss, and requires zero requests through discard.
+
 ## Recognition under load
 
 Tracking continues while a sign is being classified. The landmark worker accepts one active frame
