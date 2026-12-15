@@ -15,6 +15,7 @@ class DocumentationTests(unittest.TestCase):
             "*.md",
             "docs/**/*.md",
             "apps/*/README.md",
+            "services/*/README.md",
             "apps/*/resources/README.md",
             "packages/contracts/*/README.md",
         ):

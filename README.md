@@ -32,6 +32,13 @@ python -B -m unittest discover -s tests
 
 The archive preserves 457 completed runs, six failures and one entry still marked running at capture. Archived availability means a file was observed during the audit. It does not mean private files are bundled. Earlier experiments reused a clip-level split, so keep these scores separate from claims about new signers. See [evidence and source mapping](docs/MIGRATION.md).
 
+## Train a desktop model locally
+
+The [Python worker guide](services/worker/README.md) walks through a synthetic training run
+for Dense + Attention #459, TCN #439 and LSTM #417. The worker supports both versioned
+preprocessing plans. It trains fresh checkpoints outside the checkout and leaves the live
+demo and original weights unchanged. No Studio, API or database is required.
+
 ## Research artifacts
 
 The public repository contains the code, versioned settings, lockfiles, schemas, tests and small synthetic fixtures needed to reproduce experiments. Review model cards and aggregate reports for privacy, provenance and distribution rights before committing them. The [historical catalog](experiments.html) remains available offline for recovery.
