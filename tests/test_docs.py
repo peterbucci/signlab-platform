@@ -11,7 +11,13 @@ LINK = re.compile(r"\]\(([^)\s]+)\)")
 
 class DocumentationTests(unittest.TestCase):
     def test_local_links(self) -> None:
-        for pattern in ("*.md", "docs/**/*.md", "apps/*/README.md", "apps/*/resources/README.md"):
+        for pattern in (
+            "*.md",
+            "docs/**/*.md",
+            "apps/*/README.md",
+            "apps/*/resources/README.md",
+            "packages/contracts/*/README.md",
+        ):
             for doc in ROOT.glob(pattern):
                 for href in LINK.findall(doc.read_text(encoding="utf-8")):
                     url = urlsplit(href)

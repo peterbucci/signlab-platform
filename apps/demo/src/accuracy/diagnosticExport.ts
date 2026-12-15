@@ -1,6 +1,6 @@
 import detection from "../../resources/desktop-detection-v1.json";
-import preprocessing from "../../resources/desktop-pos-vel-30-v1.json";
 import quality from "../../resources/landmark-quality-policy-1.default.json";
+import { liveDesktopPlan } from "../inference/desktopPreprocessing";
 import { modelNames, type ModelId } from "../modelBundle/comparisonModels";
 import { visibleGuesses, type ReviewAttempt, type ReviewFrame } from "./attemptReview";
 import type { Cue, Gesture } from "./guidedTest";
@@ -91,7 +91,7 @@ export function diagnosticExport(
     coordinates: "21 unmirrored image landmarks in XYZ order, wrist-relative depth",
     detection,
     maximumGapUs: quality.timestamp_discontinuity_absolute_us,
-    preprocessing,
+    preprocessing: liveDesktopPlan,
     models: models.map((modelId) => ({ modelId, name: modelNames[modelId] })),
     attempts: attempts.flatMap((attempt, index) =>
       selected === undefined || selected === index ? [exportAttempt(attempt, models)] : [],

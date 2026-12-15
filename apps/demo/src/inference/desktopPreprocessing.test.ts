@@ -1,9 +1,17 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 
+import corrected from "../../../../packages/contracts/desktop/desktop-pos-vel-30-v2.json";
+import goldens from "../../../../packages/contracts/desktop/feature-goldens.json";
+import { verifyDesktopModel } from "../modelBundle/comparisonModels";
 import { absentBodyAnchors, absentHandSlots, type LandmarkPoint } from "../landmarks/protocol";
 import type { CandidateFrame } from "./candidatePreprocessing";
-import { desktopRejection, preprocessDesktop } from "./desktopPreprocessing";
+import {
+  desktopRejection,
+  LIVE_DESKTOP_VERSION,
+  liveDesktopPlan,
+  preprocessDesktop,
+} from "./desktopPreprocessing";
 
 function syntheticHand(i: number): LandmarkPoint[] {
   return Array.from({ length: 21 }, (_, j) => ({
@@ -42,17 +50,66 @@ function segment(count: number): CandidateFrame[] {
 }
 
 describe("desktop pos_vel_handscale_smooth_30f", () => {
-  // SHA-256 of the complete little-endian float32 output from the original live
-  // apply_preprocess(plan, resample_sequence(syntheticHandRows, 30)), NumPy 2.2.2.
-  it.each([
-    [10, "f6330bb1bfee2d513565e8e3c3c394c32b7a278894c2817edfcf295c58b1c73c"],
-    [30, "439b784e5e5eba5c8d0f87b96c939fda682c007cdcc9568be1679dbef1260ddc"],
-    [43, "1fdb28d0b7e9653cba01bf58dc7928fd45161714fca26e7d36f64216650b3bd4"],
-  ] as const)("matches every Python feature from %i observed frames", (length, digest) => {
-    const values = preprocessDesktop(segment(length));
-    expect(values).toHaveLength(30 * 126);
-    expect(createHash("sha256").update(values).digest("hex")).toBe(digest);
+  // SHA-256 covers all 3,780 little-endian float32 features. V1 hashes came
+  // from the original Python live controller. V2 shares the worker fixtures.
+  for (const version of ["v1", "v2"] as const) {
+    it.each([10, 30, 43] as const)(version + " matches Python for %i observed frames", (length) => {
+      const values = preprocessDesktop(segment(length), version);
+      expect(values).toHaveLength(30 * 126);
+      expect(createHash("sha256").update(values).digest("hex")).toBe(goldens[version][length]);
+    });
+    it(version + " rejects fewer than ten observations", () => {
+      expect(() => preprocessDesktop(segment(9), version)).toThrow("too_short");
+    });
+  }
+
+  it.each([10, 30, 43])("centers every XYZ joint before scaling for %i samples", (length) => {
+    // Translate the same float32 inputs as the training test before interpolation.
+    const shifted = Array.from({ length }, (_, i) =>
+      frame(
+        i,
+        syntheticHand(i).map((point) => ({
+          ...point,
+          x: Math.fround(point.x) - Math.fround(0.05),
+          y: Math.fround(point.y) + Math.fround(0.03),
+          z: Math.fround(point.z) + Math.fround(0.1),
+        })),
+      ),
+    );
+    const original = preprocessDesktop(segment(length), "v2");
+    const translated = preprocessDesktop(shifted, "v2");
+    // Decimal coordinates round when converted to and interpolated in float32.
+    const errors = translated.map((value, i) => Math.abs(value - original[i]!));
+    expect(Math.max(...errors)).toBeLessThanOrEqual(5e-5);
+    for (let i = 0; i < 30; i++) {
+      for (const offset of [0, 63]) {
+        const start = i * 126 + offset;
+        expect([...original.slice(start, start + 3)]).toEqual([0, 0, 0]);
+      }
+    }
   });
+
+  it("keeps a collapsed hand finite and rejects unknown versions", () => {
+    const collapsed = segment(10).map((_, i) =>
+      frame(i, syntheticHand(i).fill(syntheticHand(i)[0]!)),
+    );
+    expect(preprocessDesktop(collapsed, "v2").every((value) => value === 0)).toBe(true);
+    expect(() => preprocessDesktop(collapsed, "v3" as "v2")).toThrow("invalid_version");
+  });
+
+  it.each(["desktop-dense", "desktop-tcn", "desktop-lstm"] as const)(
+    "refuses v2 for %s even though the tensor shape is identical",
+    async (modelId) => {
+      expect(LIVE_DESKTOP_VERSION).toBe("v1");
+      expect(liveDesktopPlan.format).toBe("signlab-desktop-preprocessing/1");
+      await expect(
+        verifyDesktopModel(modelId, new ArrayBuffer(0), corrected.format),
+      ).rejects.toThrow("comparison.preprocessing.invalid");
+      await expect(
+        verifyDesktopModel(modelId, new ArrayBuffer(0), liveDesktopPlan.format),
+      ).rejects.toThrow("comparison.asset.invalid");
+    },
+  );
 
   it("keeps only hand observations and interpolates by sample index", () => {
     const observed = segment(10);
@@ -63,7 +120,9 @@ describe("desktop pos_vel_handscale_smooth_30f", () => {
     withGap.splice(5, 0, { ...frame(5), hands: absentHandSlots() });
     expect(desktopRejection(withGap.slice(0, 10))).toBe("too_short");
     expect(desktopRejection(withGap)).toBeNull();
-    expect(preprocessDesktop(withGap)).toEqual(preprocessDesktop(observed));
+    for (const version of ["v1", "v2"] as const) {
+      expect(preprocessDesktop(withGap, version)).toEqual(preprocessDesktop(observed, version));
+    }
   });
 
   it("keeps detector 0 parity but rejects multiple tracked hands during live inference", () => {
@@ -80,20 +139,27 @@ describe("desktop pos_vel_handscale_smooth_30f", () => {
         ],
       };
     });
-    expect(preprocessDesktop(moved)).toEqual(preprocessDesktop(observed));
+    expect(preprocessDesktop(moved, "v1")).toEqual(preprocessDesktop(observed, "v1"));
     expect(desktopRejection(moved)).toBe("multiple_hands");
     const onlySecondSlot = moved.filter((_, i) => i % 2 === 0);
     expect(desktopRejection([...onlySecondSlot, ...onlySecondSlot])).toBeNull();
     expect(desktopRejection([...observed, ...onlySecondSlot])).toBe("multiple_hands");
   });
 
-  it("rejects invalid timelines and incomplete or nonfinite image landmarks", () => {
-    expect(() => preprocessDesktop([])).toThrow("desktop.preprocessing.empty_segment");
-    expect(() => preprocessDesktop([frame(1), frame(1)])).toThrow("invalid_timeline");
-    expect(() => preprocessDesktop([{ ...frame(0), valid: false }])).toThrow("invalid_timeline");
-    expect(() => preprocessDesktop([frame(0, syntheticHand(0).slice(1))])).toThrow("invalid_hand");
-    expect(() => preprocessDesktop([frame(0, syntheticHand(Number.NaN))])).toThrow(
-      "invalid_landmarks",
-    );
-  });
+  it.each(["v1", "v2"] as const)(
+    "%s rejects invalid timelines and incomplete or nonfinite image landmarks",
+    (version) => {
+      expect(() => preprocessDesktop([], version)).toThrow("desktop.preprocessing.empty_segment");
+      expect(() => preprocessDesktop([frame(1), frame(1)], version)).toThrow("invalid_timeline");
+      expect(() => preprocessDesktop([{ ...frame(0), valid: false }], version)).toThrow(
+        "invalid_timeline",
+      );
+      expect(() => preprocessDesktop([frame(0, syntheticHand(0).slice(1))], version)).toThrow(
+        "invalid_hand",
+      );
+      expect(() => preprocessDesktop([frame(0, syntheticHand(Number.NaN))], version)).toThrow(
+        "invalid_landmarks",
+      );
+    },
+  );
 });

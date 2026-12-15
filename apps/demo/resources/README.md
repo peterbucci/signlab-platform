@@ -44,11 +44,12 @@ Measuring sign recognition accuracy requires separate annotated sessions.
 `frontends/live/segmentation/motion_segmenter.py` and the live controller. Motion is the mean
 absolute change across 63 image coordinates in float32. Start on the third consecutive change of at
 least 0.003 and end on the sixth consecutive change of at most 0.0015. The
-[desktop feature plan](desktop-pos-vel-30-v1.json) sets the ten-observation minimum and defines the
-30 x 126 position and velocity input. Valid segments trigger five frames of cooldown.
+[desktop feature plan](../../../packages/contracts/desktop/desktop-pos-vel-30-v1.json) sets the
+ten-observation minimum and defines the 30 x 126 position and velocity input. Valid segments trigger
+five frames of cooldown.
 
-[comparison-models-v1.json](comparison-models-v1.json) lists the SHA-256 and byte count of each
-original export. The [Dense](../../../tools/export_desktop_dense.py),
+[comparison-models-v1.json](comparison-models-v1.json) lists the SHA-256, byte count and required
+preprocessing version of each original export. The [Dense](../../../tools/export_desktop_dense.py),
 [TCN](../../../tools/export_desktop_tcn.py) and [LSTM](../../../tools/export_desktop_lstm.py)
 exporters pin the original Keras checkpoints. All three share the five labels in the same order.
 They return the first maximum on valid input. No idle or Other label was trained.
