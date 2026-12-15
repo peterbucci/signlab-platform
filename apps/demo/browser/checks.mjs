@@ -1,4 +1,5 @@
 // Playwright-only instrumentation. Never imported by the production app.
+import { json } from "node:stream/consumers";
 import { chromium, firefox, webkit } from "playwright";
 
 function observeCamera(canvasOnly) {
@@ -68,6 +69,15 @@ export function check(condition, code) {
   if (!condition) throw new Error(code);
 }
 
+export async function downloadJson(page, name, filename) {
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name, exact: true }).click(),
+  ]);
+  check(download.suggestedFilename() === filename, "demo.download.name");
+  return json(await download.createReadStream());
+}
+
 export async function createCheckedContext(browser, server, canvasOnly = false) {
   const context = await browser.newContext({
     permissions: canvasOnly ? [] : ["camera"],
@@ -105,12 +115,12 @@ export async function createCheckedContext(browser, server, canvasOnly = false) 
 }
 
 // Keep failures actionable without copying local paths, URLs or candidate inputs to CI logs.
-export async function run(name, prepare, exercise, canvasEngine) {
+export async function run(name, prepare, exercise, canvasEngine, { pacedCanvas = false } = {}) {
   let server;
   let browser;
   let stage = "setup";
   try {
-    const canvasOnly = canvasEngine !== undefined;
+    const canvasOnly = pacedCanvas ? "paced-canvas" : canvasEngine !== undefined;
     const engine = [chromium, firefox, webkit].find(
       (e) => e.name() === (canvasEngine ?? "chromium"),
     );

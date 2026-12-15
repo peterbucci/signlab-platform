@@ -1,4 +1,4 @@
-import type { TimingSink } from "../performance/timing";
+import { excludedByPause, type TimingSink } from "../performance/timing";
 import {
   LANDMARK_WORKER_PROTOCOL_VERSION,
   type LandmarkWorkerInputMessage,
@@ -251,6 +251,7 @@ export class LandmarkWorkerClient {
     this.pendingFrame = frame;
     if (replaced !== null) {
       replaced.frame.close();
+      if (excludedByPause(this.timing, replaced.frameId)) return;
       this.droppedFrames += 1;
       this.onEvent({
         type: "frame-dropped",
@@ -297,6 +298,7 @@ export class LandmarkWorkerClient {
     ) {
       return;
     }
+    if (excludedByPause(this.timing, this.pendingFrame.frameId)) return this.releasePending();
     this.send(this.pendingFrame);
   }
 

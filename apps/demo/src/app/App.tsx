@@ -46,14 +46,18 @@ function Guide() {
             <h2>Compare accuracy</h2>
             <p>
               Open <Link to="/accuracy">Accuracy</Link> to try 50 guided signs and 10 no-sign
-              checks. Start the camera, then choose <strong>Begin test</strong>. The summary stays
-              in this tab unless you download it.
+              checks. Start the camera, then choose <strong>Begin test</strong>. Uncheck{" "}
+              <strong>Advance automatically</strong> to pause after the current prompt. When paused,
+              choose <strong>Continue</strong> for one more prompt or check the box to resume
+              automatic pacing. Use <strong>Current sign</strong> to see the first prediction each
+              model scored for this prompt.
             </p>
           </li>
         )}
       </ol>
       <p>
-        Frames and landmarks stay in this tab. Leaving the demo or hiding the tab stops the camera.
+        The app saves no video. Diagnostic downloads include private hand coordinates. Leaving the
+        demo or hiding the tab stops the camera.
       </p>
       <Link className="primary" to="/">
         <Icon name="camera" /> Back to demo

@@ -49,7 +49,15 @@ export type TimingEvent =
 export interface TimingSink {
   record(event: TimingEvent): void;
   readonly draining: boolean;
+  // A manual review keeps the preview and workers alive. Only frames from the
+  // most recent uninterrupted capture interval may reach the detector and UI.
+  readonly paused?: boolean;
+  readonly resumeSeq?: number;
   candidate?(id: number, startUs: number, lastUs: number): void;
   committedLabel?(id: number, label: import("./replayScoring").ReplayDecision["label"]): void;
   closing?(completion: Promise<void>): void;
+}
+
+export function excludedByPause(timing: TimingSink | undefined, seq: number): boolean {
+  return timing?.paused === true || seq < (timing?.resumeSeq ?? 0);
 }

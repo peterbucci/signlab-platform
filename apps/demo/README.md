@@ -80,10 +80,24 @@ npm run demo -- --comparison-root="<export-directory>" --task-root="<task-direct
 
 ## Guided accuracy test
 
-With the local models installed, choose **Accuracy**, **Start camera**, then **Begin test**. The
-camera preview is mirrored. Frame one signing hand and keep the tab visible for about six minutes.
-The test runs hands-free after startup. It compares every installed desktop classifier on the same
-detected clip, regardless of the selection in Demo.
+With the local models installed, choose **Accuracy** and **Start camera**. Frame one signing hand in
+the mirrored preview. Choose **Begin test** and keep the tab visible. Every installed desktop
+classifier sees the same detected clip, regardless of the selection in Demo.
+
+- Leave **Advance automatically** checked for a hands-free test of about six minutes. Landmark
+  review is off by default. Check **Review gestures after the test** to inspect attempts afterward.
+- Uncheck **Advance automatically** before starting to pause and review every prompt. This enables
+  in-memory hand coordinates. Each prompt gets one second to settle, then recognition pauses with
+  the camera preview still on. Review time is excluded from processed FPS.
+
+During the test, use **Advance automatically** below the progress bar to change pace. Unchecking it
+pauses after the current prompt without restarting the timer or changing scores. While paused,
+**Continue** advances one prompt. Checking the box starts the next prompt immediately and keeps the
+test moving. Choose **View results** after the last manual check.
+
+Switching pace during the test preserves your review setting. If you started with scores only,
+select **Review remaining prompts** at a pause to keep hand coordinates from the next prompt onward.
+Earlier scores still count. Review and downloads use the original prompt numbers.
 
 Each of ten rounds shuffles Hello, No, Please, Thank you and Yes. Wait through two seconds of
 preparation, then sign once when **Sign now** appears. Return to rest within four seconds. Each
@@ -91,21 +105,62 @@ round ends with a four-second no-sign check, alternating between rest and ordina
 each prompt once even if the last guess was wrong. **End test** stops early and scores finished
 prompts. Hiding the tab stops the camera. Leaving the page clears the test.
 
-The first visible prediction for a sign counts. Misses stay in the denominator. Additional
-predictions count as extras. A prediction during a no-sign check is a false activation. Each gesture
-belongs to the window containing the first frame kept by the detector, even if its prediction
-arrives later. Preparation movements are excluded. A one-second pause after the final check allows
-the last result to appear. The prompts assume the signer followed the instructions. Use
+In **Models in this test**, **Last prediction** follows each new prediction. **Current sign** shows
+the first scored label for each model and whether it matched the requested sign. It clears for the
+next prompt. A missed prompt stays in the denominator. Additional predictions count as extras. A
+prediction during a no-sign check is a false activation. Each gesture belongs to the window
+containing the first frame kept by the detector, even if its prediction arrives later. Preparation
+movements are excluded. A one-second pause after the final check allows the last result to appear.
+The prompts assume the signer followed the instructions. Use
 [approved annotated replay](../../docs/EVALUATION.md) to measure actual sign boundaries.
 
 **Download summary** saves aggregate counts, per-sign confusions, control durations, processed FPS,
 frame loss and estimated finalization-to-display delay as JSON. Timing includes all models running
-together. A missing camera frame counter makes the loss total unknown. No frames, landmarks, device
-identifiers or individual attempts are exported. Keep summaries private.
+together. A missing camera frame counter makes the loss total unknown. The summary excludes frames,
+landmarks, device identifiers and individual attempts. Keep summaries private.
 
 Run `npm run test:local` for a short offline integration check. Add `-- --full-accuracy` to exercise
 all 60 windows at normal speed with the same synthetic motion for every sign. These checks verify
 scoring and camera shutdown. They cannot determine a model's live accuracy.
+
+### Review a missed or incorrect gesture
+
+Use manual review to pause between prompts, or enable review before starting an automatic test. The
+**Attempt** list includes completed signs, misses and no-sign checks. **Previous attempt** and
+**Next attempt** change the displayed evidence without changing the score. When paused, **Current
+sign** continues to show the prompt you just finished.
+
+- Use **Jump to event** or the slider's arrow keys to step through the movement. Shading marks
+  retained observations. A gap in the motion line means the detector had no motion comparison.
+  **Hand landmarks** shows all 21 normalized XYZ points. The drawing mirrors the preview, while the
+  table shows the coordinates the detector received.
+- Check the clip start, last retained frame and finalization separately. Losing sight of a hand can
+  end a sign without adding samples. Look for a reset, short clip, unfinished motion, or a clip that
+  began outside the prompt before interpreting a miss as a classification error.
+- Compare each model's label and score for the same clip. A reply that never reached the screen is
+  marked **unpresented**. Scores describe the model's guess and do not certify correctness.
+
+Review keeps coordinates in tab memory starting at **Begin test**. At 30 FPS each completed prompt
+normally includes two seconds of preparation and up to one second of settling, extended when a
+scored clip finishes later. Capture is bounded to 60 prompts with at most 240 processed samples per
+action and 120 per preparation or final pause. The panel flags truncated windows. **Discard
+diagnostics** clears the review while leaving your scorecard available. **New test**, leaving
+Accuracy or leaving the page also clears diagnostics. No camera images are retained.
+
+**Download attempt** saves just the selected prompt and its surrounding context. After the test,
+**Download diagnostics** saves all recorded attempts. Both write private local JSON files in
+`signlab-guided-diagnostics/1` format. They include the cue, source times and gaps in microseconds,
+tracking interruptions, motion, thresholds, automatic boundaries, scores and first-guess outcomes.
+Each tracked frame contains 21 unmirrored XYZ triples in landmark order. A missing hand has
+`xyz: null`. Each clip's `inputSeq` identifies the retained source frames shared by the classifiers.
+`inputComplete` is false if some inputs are unavailable and null if the clip was never submitted.
+The app never uploads this information. Clearing the review leaves downloaded files on disk. Keep
+them out of Git, issue attachments and public reports.
+
+Run `npm run test:local -- --manual` to check two gestures in one prompt, a miss in the next, pause
+and resume, navigation and both private downloads. Use `npm run test:local -- --diagnostics` for the
+paired 30 FPS check or `npm run test:local -- --full-accuracy --diagnostics` for a full automatic
+review session. These use generated input and require the local assets described above.
 
 ## Recognition under load
 

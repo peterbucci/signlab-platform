@@ -1,5 +1,6 @@
-import { useCallback, useLayoutEffect, useState } from "react";
+import { useCallback, useEffectEvent, useLayoutEffect, useMemo, useState } from "react";
 
+import { DiagnosticCapture } from "../accuracy/diagnosticCapture";
 import {
   actionMs,
   finishMs,
@@ -8,22 +9,27 @@ import {
   prepareMs,
   type AccuracyReport,
   type Cue,
+  type FirstPredictions,
 } from "../accuracy/guidedTest";
-import type { CandidateInferenceResult } from "../inference/candidateInferenceProtocol";
-import { installedModels, modelNames } from "../modelBundle/comparisonModels";
+import { installedModels } from "../modelBundle/comparisonModels";
 import { AccuracySummary } from "./AccuracySummary";
+import { AttemptReview } from "./AttemptReview";
 import { HandMark, Icon } from "./Icons";
+import { ModelPredictions } from "./ModelPredictions";
 import { prompts } from "./prompts";
 import { useLiveDemo } from "./useLiveDemo";
 
+function instruction(cue: Cue): readonly [string, string] {
+  return cue === "idle"
+    ? ["Stay still", "Rest without signing. Keep your hand in its usual resting position."]
+    : cue === "movement"
+      ? ["Move naturally", "Adjust your sleeve or reach for something without signing."]
+      : prompts[cue];
+}
+
 function Instructions({ cue, active }: { cue: Cue; active: boolean }) {
   const control = cue === "idle" || cue === "movement";
-  const [title, tip] =
-    cue === "idle"
-      ? ["Stay still", "Rest without signing. Keep your hand in its usual resting position."]
-      : cue === "movement"
-        ? ["Move naturally", "Adjust your sleeve or reach for something without signing."]
-        : prompts[cue];
+  const [title, tip] = instruction(cue);
   return (
     <div className={active ? "cue go" : "cue"} role="status">
       <b data-testid="cue">{!active ? "Get ready" : control ? "No sign" : "Sign now"}</b>
@@ -38,90 +44,115 @@ function Instructions({ cue, active }: { cue: Cue; active: boolean }) {
   );
 }
 
-function ModelPredictions({ result }: { result?: CandidateInferenceResult | null }) {
-  return (
-    <section className="panel">
-      <h2>
-        <Icon name="pulse" />
-        {result ? "Last prediction" : "Models in this test"}
-      </h2>
-      <div className="comparison">
-        {installedModels.map((id) => {
-          const decision =
-            result?.comparisons?.find((row) => row.modelId === id)?.decision ??
-            (result?.bundle.id === id ? result.decision : undefined);
-          return (
-            <div key={id}>
-              <span>{modelNames[id]}</span>
-              <b>{decision?.kind === "target" ? prompts[decision.label][0] : "—"}</b>
-            </div>
-          );
-        })}
-      </div>
-      <p className="tip">
-        Every model sees the same gesture. Continue with the next prompt even if the prediction was
-        wrong or missing.
-      </p>
-    </section>
-  );
+interface Position {
+  index: number;
+  phase: "preparing" | "active" | "settling" | "paused";
 }
 
-function TestSession({ onFinish }: { onFinish: (report: AccuracyReport) => void }) {
-  const [test] = useState(() => new GuidedTest(installedModels));
+function TestSession({
+  capture,
+  onFinish,
+}: {
+  capture: DiagnosticCapture;
+  onFinish: (report: AccuracyReport) => void;
+}) {
+  const test = useMemo(() => new GuidedTest(installedModels), []);
+  const [automatic, setAutomatic] = useState(true);
+  const [reviewEnabled, setReviewEnabled] = useState(false);
   const [plan, setPlan] = useState<Cue[]>([]);
-  const [step, setStep] = useState(0);
-  const { videoRef, ...demo } = useLiveDemo({ compareInitially: true, timing: test });
+  const [first, setFirst] = useState<FirstPredictions>();
+  const [{ index, phase }, setPosition] = useState<Position>({ index: 0, phase: "preparing" });
+  const { videoRef, ...demo } = useLiveDemo({
+    compareInitially: true,
+    timing: test,
+    observer: test.observer,
+  });
   const { camera, snapshot, stop } = demo;
-  const running = plan.length > 0;
-  const index = Math.floor(step / 2);
   const cue = plan[index];
-  const acting = step % 2 === 1;
+  const running = cue !== undefined;
+  const diagnostics = reviewEnabled || (!running && !automatic);
+  const setupHint = automatic ? "About 6 minutes" : "Self-paced review";
+  const reviewStatus = diagnostics ? "Gesture review on" : "Scores only";
+  const paused = phase === "paused";
+  const reviewing = paused && capture.attempts.length > 0;
+  const completed = index + Number(paused || phase === "settling");
+  const last = index + 1 === plan.length;
   const active = camera.status === "active";
   const waiting = camera.status === "requesting";
   const ready = active && !!snapshot?.diagnostics?.processedFrames;
   const result = snapshot?.stableResult;
   const finish = useCallback(() => {
-    const report = test.finish();
     stop();
-    onFinish(report);
+    onFinish(test.finish());
   }, [test, stop, onFinish]);
 
   useLayoutEffect(() => {
     if (result) test.commit(result);
   }, [test, result]);
 
+  // Read the latest pacing choice at the deadline. Changing it mid-gesture
+  // must not reschedule a timer or reopen the current scoring window.
+  const onDeadline = useEffectEvent(() => {
+    if (phase === "preparing") {
+      setPosition({ index, phase: "active" });
+      return;
+    }
+    if (phase === "active") {
+      test.close();
+      setPosition(
+        automatic && !last
+          ? { index: index + 1, phase: "preparing" }
+          : { index, phase: "settling" },
+      );
+      return;
+    }
+    if (!automatic) {
+      test.pause();
+      setPosition({ index, phase: "paused" });
+    } else if (last) finish();
+    else setPosition({ index: index + 1, phase: "preparing" });
+  });
+
   // Open the scoring interval when its instruction reaches the DOM. If the camera stops,
   // discard the interrupted window rather than marking an unseen prompt as a miss.
   useLayoutEffect(() => {
-    if (!running) return;
-    if (!active || !cue) {
-      const id = setTimeout(finish, active ? finishMs : 0);
+    if (!cue) return;
+    if (!active) {
+      const id = setTimeout(finish, 0);
       return () => clearTimeout(id);
     }
-    if (acting) test.open(cue);
-    const id = setTimeout(
-      () => {
-        if (acting) test.close();
-        setStep((previous) => previous + 1);
-      },
-      acting ? actionMs : prepareMs,
-    );
+    if (phase === "paused") return;
+    if (phase === "preparing" && (index === 0 || test.paused)) {
+      // The setup and review controls can be a screen below the preview on phones.
+      const video = videoRef?.current;
+      if (video && video.getBoundingClientRect().top < 0) video.scrollIntoView({ block: "start" });
+      if (test.paused) test.resume(diagnostics ? capture : undefined);
+    }
+    if (phase === "active") test.open(cue);
+    const delay = phase === "preparing" ? prepareMs : phase === "active" ? actionMs : finishMs;
+    const id = setTimeout(() => onDeadline(), delay);
     return () => clearTimeout(id);
-  }, [test, running, cue, step, acting, active, finish]);
+  }, [test, cue, index, phase, active, finish, diagnostics, capture, videoRef]);
+
+  function advance() {
+    setPosition({ index: index + 1, phase: "preparing" });
+  }
 
   return (
     <main className="wrap with-models accuracy">
       <div className="heading">
         <div>
           <h1>Accuracy test</h1>
-          <p className="intro">50 signs · 10 no-sign checks · About 6 minutes</p>
+          <p className="intro">
+            50 signs · 10 no-sign checks · {running ? reviewStatus : setupHint}
+          </p>
         </div>
         <span className="mode ready">
           <Icon name="lock" />
           Local only
         </span>
       </div>
-      <div className="workspace">
+      <div className={reviewing ? "workspace paused" : "workspace"}>
         <section aria-label="Camera" className="camera">
           <div className="view">
             <video
@@ -165,16 +196,20 @@ function TestSession({ onFinish }: { onFinish: (report: AccuracyReport) => void 
               <div className="toolbar">
                 <span className="live indicator">
                   <i />
-                  {!ready
-                    ? "Starting"
-                    : snapshot?.diagnostics?.detectedHands
-                      ? "Hand in view"
-                      : "No hand in view"}
+                  {paused
+                    ? "Camera on"
+                    : !ready
+                      ? "Starting"
+                      : snapshot?.diagnostics?.detectedHands
+                        ? "Hand in view"
+                        : "No hand in view"}
                 </span>
-                <span className="indicator">{running ? "Test in progress" : "Preview"}</span>
+                <span className="indicator">
+                  {paused ? "Paused" : running ? "Test in progress" : "Preview"}
+                </span>
               </div>
             )}
-            {(active || waiting) && (
+            {!paused && (active || waiting) && (
               <div className="controls">
                 <button onClick={running ? finish : stop}>
                   <Icon name="stop" />
@@ -186,7 +221,9 @@ function TestSession({ onFinish }: { onFinish: (report: AccuracyReport) => void 
           <div className="under">
             <span>
               <Icon name="lock" />
-              No video or landmarks are saved.
+              {diagnostics
+                ? "Review uses hand coordinates. No video is saved."
+                : "No video or landmarks are saved."}
             </span>
           </div>
         </section>
@@ -195,12 +232,66 @@ function TestSession({ onFinish }: { onFinish: (report: AccuracyReport) => void 
             <section className="panel">
               <div className="row">
                 <h2>Round {Math.min(10, Math.floor(index / 6) + 1)} of 10</h2>
-                <span className="phase">
-                  {Math.min(50, index - Math.floor(index / 6))} / 50 signs
-                </span>
+                <span className="phase">{completed - Math.floor(completed / 6)} / 50 signs</span>
               </div>
-              <progress aria-label="Test progress" value={index} max={plan.length} />
-              {cue ? <Instructions active={acting} cue={cue} /> : <p role="status">Finishing…</p>}
+              <progress aria-label="Test progress" value={completed} max={plan.length} />
+              {!(paused && last) && (
+                <label className="compare-toggle live-pacing">
+                  <input
+                    type="checkbox"
+                    checked={automatic}
+                    aria-description={
+                      paused
+                        ? "Start the next prompt now and continue automatically."
+                        : "Uncheck to pause after this prompt."
+                    }
+                    onChange={(event) => {
+                      const checked = event.currentTarget.checked;
+                      setAutomatic(checked);
+                      if (paused && checked) advance();
+                    }}
+                  />
+                  Advance automatically
+                </label>
+              )}
+              {paused ? (
+                <div className="pause-controls">
+                  <p role="status">
+                    <strong>{instruction(cue)[0]}</strong> · Recognition paused
+                  </p>
+                  {!reviewing && !last && (
+                    <div className="diagnostic-opt-in">
+                      <label className="compare-toggle">
+                        <input
+                          type="checkbox"
+                          aria-describedby="remaining-help"
+                          checked={reviewEnabled}
+                          onChange={(event) => setReviewEnabled(event.currentTarget.checked)}
+                        />
+                        Review remaining prompts
+                      </label>
+                      <p id="remaining-help">
+                        Keep hand coordinates in this tab starting with the next prompt. Earlier
+                        prompts have scores only.
+                      </p>
+                    </div>
+                  )}
+                  <div className="row">
+                    <button className="primary" onClick={last ? finish : advance}>
+                      {last ? "View results" : "Continue"}
+                    </button>
+                    {!last && (
+                      <button className="end-review" onClick={finish}>
+                        End test
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ) : phase === "settling" ? (
+                <p role="status">Finishing this prompt…</p>
+              ) : (
+                <Instructions active={phase === "active"} cue={cue} />
+              )}
             </section>
           ) : (
             <section className="panel">
@@ -212,11 +303,42 @@ function TestSession({ onFinish }: { onFinish: (report: AccuracyReport) => void 
                 </li>
                 <li>Follow the no-sign prompt after each round to check for false activations.</li>
               </ol>
+              <div className="diagnostic-opt-in">
+                <label className="compare-toggle">
+                  <input
+                    type="checkbox"
+                    aria-describedby="pacing-help"
+                    checked={automatic}
+                    onChange={(event) => setAutomatic(event.currentTarget.checked)}
+                  />
+                  Advance automatically
+                </label>
+                <p id="pacing-help">
+                  {automatic
+                    ? "Uncheck to pause and keep hand coordinates for review. You can change pace during the test."
+                    : "Review any completed attempt, then choose Continue for the next prompt."}
+                </p>
+                <label className="compare-toggle">
+                  <input
+                    type="checkbox"
+                    aria-describedby="diagnostics-help"
+                    checked={diagnostics}
+                    disabled={!automatic}
+                    onChange={(event) => setReviewEnabled(event.currentTarget.checked)}
+                  />
+                  Review gestures after the test
+                </label>
+                <p id="diagnostics-help">
+                  {automatic ? "Optional." : "Included with manual review."} Hand coordinates stay
+                  in this tab unless you download them. Leaving clears the review.
+                </p>
+              </div>
               <button
                 className="primary"
                 disabled={!ready}
                 onClick={() => {
-                  test.begin();
+                  setReviewEnabled(diagnostics);
+                  test.begin(diagnostics ? capture : undefined, setFirst);
                   setPlan(planTest());
                 }}
               >
@@ -227,18 +349,52 @@ function TestSession({ onFinish }: { onFinish: (report: AccuracyReport) => void 
               </p>
             </section>
           )}
-          <ModelPredictions result={running ? result : null} />
+          <ModelPredictions
+            result={running ? result : null}
+            cue={cue}
+            phase={running ? phase : "setup"}
+            first={first?.index === index ? first.labels : {}}
+          />
         </aside>
+        {reviewing && <AttemptReview attempts={capture.attempts} />}
       </div>
     </main>
   );
 }
 
 export function Accuracy() {
+  const capture = useMemo(() => new DiagnosticCapture(installedModels), []);
   const [report, setReport] = useState<AccuracyReport | null>(null);
+  const [reviewing, setReviewing] = useState(false);
+  const finish = useCallback(
+    (result: AccuracyReport) => {
+      setReviewing(capture.attempts.length > 0);
+      setReport(result);
+    },
+    [capture],
+  );
+  const discard = useCallback(() => {
+    capture.clear();
+    setReviewing(false);
+  }, [capture]);
+  useLayoutEffect(() => {
+    window.addEventListener("pagehide", discard);
+    return () => {
+      window.removeEventListener("pagehide", discard);
+      capture.clear();
+    };
+  }, [capture, discard]);
   return report ? (
-    <AccuracySummary report={report} restart={() => setReport(null)} />
+    <AccuracySummary
+      report={report}
+      restart={() => {
+        discard();
+        setReport(null);
+      }}
+    >
+      {reviewing && <AttemptReview attempts={capture.attempts} discard={discard} />}
+    </AccuracySummary>
   ) : (
-    <TestSession onFinish={setReport} />
+    <TestSession onFinish={finish} capture={capture} />
   );
 }

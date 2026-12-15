@@ -35,6 +35,25 @@ export interface DesktopEvent {
   readonly frames: readonly LandmarkFrameMessage[];
 }
 
+interface StepDetails {
+  // No comparison (lost hand, fresh baseline or cooldown) differs from zero motion.
+  motion: number | null;
+  started?: boolean;
+  retained: boolean;
+  cooldown: boolean;
+  reason?: "gap" | "invalid" | "multiple_hands" | "too_short" | "overflow";
+}
+
+export interface DesktopTrace extends Readonly<StepDetails> {
+  readonly state: CandidateEventState;
+  readonly finalized: boolean;
+  readonly count?: number;
+}
+
+export interface DesktopFrameObserver {
+  frame(frame: LandmarkFrameMessage, trace: DesktopTrace): void;
+}
+
 /** Original MotionSegmenter and LiveController frame rules for desktop run 459. */
 export class DesktopEventDetector {
   private readonly delta = new Float32Array(WIDTH);
@@ -58,8 +77,34 @@ export class DesktopEventDetector {
     this.cooldown = 0;
   }
 
-  push(frame: LandmarkFrameMessage): DesktopEvent | "overflow" | null {
+  push(
+    frame: LandmarkFrameMessage,
+    observer?: DesktopFrameObserver,
+    gap = false,
+  ): DesktopEvent | "overflow" | null {
+    if (gap) this.reset();
+    if (!observer) return this.advance(frame);
+    // Report the real decision, including the final retained row before a reset.
+    // Nothing from the observer is stored on the detector or sent to a worker.
+    const details: StepDetails = { motion: null, retained: false, cooldown: false };
+    if (gap) details.reason = "gap";
+    const event = this.advance(frame, details);
+    const accepted = event !== null && event !== "overflow";
+    observer.frame(frame, {
+      ...details,
+      state: this.state,
+      finalized: accepted,
+      ...(accepted && { count: event.frames.length }),
+    });
+    return event;
+  }
+
+  private advance(
+    frame: LandmarkFrameMessage,
+    details?: StepDetails,
+  ): DesktopEvent | "overflow" | null {
     if (!frame.valid || frame.hands.every((hand) => hand.present)) {
+      if (details) details.reason = frame.valid ? "multiple_hands" : "invalid";
       this.reset();
       return null;
     }
@@ -72,14 +117,22 @@ export class DesktopEventDetector {
     this.previous = current;
     // During cooldown the controller still updates (or clears) the baseline.
     if (this.cooldown > 0) {
+      if (details) details.cooldown = true;
       this.cooldown--;
       return null;
     }
     const change = current && prior ? motion(prior, current, this.delta) : 0;
+    if (details && current && prior) details.motion = change;
     if (this.frames.length === 0) {
       this.moving = change >= policy.motion_start_thresh ? this.moving + 1 : 0;
       // Only the observation that completes the start streak belongs to the clip.
-      if (this.moving === policy.k_start_frames) this.frames.push(frame);
+      if (this.moving === policy.k_start_frames) {
+        this.frames.push(frame);
+        if (details) {
+          details.started = true;
+          details.retained = true;
+        }
+      }
       return null;
     }
 
@@ -87,17 +140,23 @@ export class DesktopEventDetector {
     // A visible hand stays in the clip through the last settling frame.
     if (current) {
       if (this.frames.length >= overload.maximum_buffered_frames) {
+        if (details) details.reason = "overflow";
         this.reset();
         return "overflow";
       }
       this.frames.push(frame);
+      if (details) details.retained = true;
     }
     this.still = change <= policy.motion_end_thresh ? this.still + 1 : 0;
     if (this.still < policy.k_end_frames) return null;
 
     const frames = this.frames;
     this.reset();
-    if (desktopRejection(frames)) return null;
+    const rejection = desktopRejection(frames);
+    if (rejection) {
+      if (details) details.reason = rejection;
+      return null;
+    }
     this.cooldown = policy.segment_refractory_frames;
     return { frames };
   }

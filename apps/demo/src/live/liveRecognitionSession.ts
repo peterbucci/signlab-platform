@@ -24,9 +24,13 @@ import {
 import type { LandmarkModelAssetBuffers } from "../landmarks/landmarkModelAssets";
 import type { LandmarkFrameMessage } from "../landmarks/protocol";
 import { candidateQuality } from "../landmarks/quality";
-import { DesktopEventDetector, type DesktopEvent } from "../inference/desktopEvents";
+import {
+  DesktopEventDetector,
+  type DesktopEvent,
+  type DesktopFrameObserver,
+} from "../inference/desktopEvents";
 import type { InferenceBundle } from "../modelBundle/comparisonModels";
-import type { TimingSink } from "../performance/timing";
+import { excludedByPause, type TimingSink } from "../performance/timing";
 
 export type LiveRecognitionPhase =
   "loading" | "ready" | "watching" | "recording" | "classifying" | "result" | "failed";
@@ -53,11 +57,18 @@ export type LiveInferenceClient = Pick<
   CandidateInferenceWorkerClient,
   "initialize" | "classify" | "close"
 >;
+// Only local, explicitly enabled review can see the underlying samples and scores.
+// Keep them out of generic timing events and render snapshots.
+export interface DesktopObserver extends DesktopFrameObserver {
+  result(result: CandidateInferenceResult): void;
+}
+
 export interface LiveRecognitionSessionOptions {
   readonly bundle: InferenceBundle;
   readonly taskBuffers: LandmarkModelAssetBuffers;
   readonly onState: (snapshot: LiveRecognitionSnapshot) => void;
   readonly timing?: TimingSink;
+  readonly observer?: DesktopObserver;
   readonly nowMs?: () => number;
   readonly createLandmarkClient?: (
     onEvent: (event: LandmarkClientEvent) => void,
@@ -72,6 +83,7 @@ type BufferedFrame = readonly [detectorIndex: number, frame: LandmarkFrameMessag
 
 interface Classification {
   readonly id: number;
+  readonly resumeSeq: number;
   readonly startedMs: number;
   readonly sourceUs: number;
   readonly watchdog: ReturnType<typeof setTimeout>;
@@ -91,6 +103,7 @@ export class LiveRecognitionSession {
   private closed = false;
   private landmarkClosePromise: Promise<void> = Promise.resolve();
   private nextDetectorIndex = 0;
+  private resumeSeq = 0;
   private nextRequestId = 0;
   private active: Classification | null = null;
   private previousSourceUs = 0;
@@ -152,6 +165,10 @@ export class LiveRecognitionSession {
   }
 
   submitFrame(frame: ImageBitmap, captureTimestampMs: number, seq?: number): number | null {
+    if (seq !== undefined && excludedByPause(this.options.timing, seq)) {
+      frame.close();
+      return null;
+    }
     if (
       this.closed ||
       this.landmarkClient === null ||
@@ -189,6 +206,7 @@ export class LiveRecognitionSession {
       if (event.type === "frame") this.options.timing?.record({ kind: "late" });
       return;
     }
+    if ("frameId" in event && excludedByPause(this.options.timing, event.frameId)) return;
     switch (event.type) {
       case "ready":
         if (++this.readyWorkers === 2) this.publish("ready");
@@ -235,6 +253,15 @@ export class LiveRecognitionSession {
   private handleLandmarkFrame(frame: LandmarkFrameMessage): void {
     const detector = this.detector!;
     try {
+      // Start from a new motion baseline even if Continue was pressed before
+      // the next video callback. A review interval is not a camera gap.
+      const resumeSeq = this.options.timing?.resumeSeq ?? 0;
+      if (resumeSeq !== this.resumeSeq && detector instanceof DesktopEventDetector) {
+        this.resumeSeq = resumeSeq;
+        this.nextDetectorIndex = 0;
+        this.retryUntilUs = 0;
+        detector.reset();
+      }
       const deltaUs = frame.relativeTimestampUs - this.previousSourceUs;
       const detectorIndex = this.nextDetectorIndex++;
       if (detectorIndex > 0 && deltaUs <= 0) throw new Error("live.timestamp.invalid");
@@ -242,14 +269,12 @@ export class LiveRecognitionSession {
       if (detector instanceof DesktopEventDetector) {
         // Missing hands count toward the original quiet-frame rule. A failed
         // extraction or broken camera clock is a different kind of interruption.
-        if (
-          !frame.valid ||
-          (detectorIndex > 0 && deltaUs > qualityPolicy.timestamp_discontinuity_absolute_us)
-        ) {
-          detector.reset();
+        const gap =
+          detectorIndex > 0 && deltaUs > qualityPolicy.timestamp_discontinuity_absolute_us;
+        if (!frame.valid || gap) {
           this.retryUntilUs = frame.relativeTimestampUs + overload.recovery_interval_us;
         }
-        const event = detector.push(frame);
+        const event = detector.push(frame, this.options.observer, gap);
         this.observe(
           frame,
           detector.state,
@@ -281,11 +306,12 @@ export class LiveRecognitionSession {
         );
         if (event) return this.classify(event, frame.frameId);
       }
-      if (this.active && this.expired(this.active)) return this.retry();
+      const classifying = this.active?.resumeSeq === this.resumeSeq;
+      if (this.active && classifying && this.expired(this.active)) return this.retry();
       this.publish(
         ["arming", "recording", "finalizing"].includes(detector.state)
           ? "recording"
-          : this.active
+          : classifying
             ? "classifying"
             : "watching",
       );
@@ -378,6 +404,7 @@ export class LiveRecognitionSession {
     this.retryUntilUs = 0;
     this.active = {
       id: requestId,
+      resumeSeq: this.resumeSeq,
       startedMs: this.options.nowMs?.() ?? performance.now(),
       sourceUs: this.previousSourceUs,
       expired: false,
@@ -436,10 +463,13 @@ export class LiveRecognitionSession {
           this.options.timing?.record({ kind: "late" });
           return this.fail("live.recognition.inference.result_mismatch");
         }
-        this.options.timing?.record({ kind: "reply", requestId: event.requestId });
         clearTimeout(request.watchdog);
         this.active = null;
-        if (this.expired(request)) {
+        if (excludedByPause(this.options.timing, request.resumeSeq)) return;
+        this.options.timing?.record({ kind: "reply", requestId: event.requestId });
+        const expired = this.expired(request);
+        if (this.detector instanceof DesktopEventDetector) this.options.observer?.result(event);
+        if (expired) {
           this.options.timing?.record({ kind: "unpresented", requestId: event.requestId });
           return this.retry();
         }

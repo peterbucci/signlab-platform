@@ -16,6 +16,8 @@ build/
 # Research storage and private material
 *.sessions.private.json
 *.review.private.json
+signlab-diagnostics*.json
+signlab-attempt-*.json
 data/
 private/
 datasets/

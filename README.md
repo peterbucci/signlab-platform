@@ -10,7 +10,7 @@ The [issue #12 implementation](https://github.com/peterbucci/signlab-platform/is
 
 The demo offers **Dense + Attention #459**, **TCN #439** and **LSTM #417**, in order of their [historical desktop results](docs/MIGRATION.md#what-is-available-immediately). It selects the first installed model. All three use the same single-hand detector and target 30 FPS. Enable **Compare on the same gesture** before starting the camera to compare their predictions on identical input.
 
-Choose [**Accuracy**](apps/demo/README.md#guided-accuracy-test) in the local demo for 50 guided signs and ten no-sign checks. It compares all installed models on the same gestures. The scores stay in this tab unless you download the summary.
+Choose [**Accuracy**](apps/demo/README.md#guided-accuracy-test) in the local demo for 50 guided signs and ten no-sign checks. It compares all installed models on the same gestures. Uncheck **Advance automatically** at any time to pause after each prompt. Scores and optional hand coordinates stay in the tab unless you download them. Keep diagnostics private.
 
 Follow the [setup and verification guide](apps/demo/README.md) to run either mode without a research API.
 

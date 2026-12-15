@@ -13,6 +13,8 @@ const { values } = parseArgs({
     "task-root": { type: "string" },
     canvas: { type: "string" },
     "full-accuracy": { type: "boolean" },
+    diagnostics: { type: "boolean" },
+    manual: { type: "boolean" },
   },
 });
 
@@ -317,7 +319,17 @@ async function exercise({ page, server, traffic, step }) {
   await start(page);
   await waitForFrames(page, 3);
   await stopWorkers(page, true);
-  await exerciseAccuracy({ page, traffic, step, ids, full: !!values["full-accuracy"] });
+  await exerciseAccuracy({
+    page,
+    traffic,
+    step,
+    ids,
+    full: !!values["full-accuracy"],
+    diagnostics: !!values.diagnostics,
+    manual: !!values.manual,
+  });
 }
 
-await run("on-device recognition", prepare, exercise, values.canvas);
+await run("on-device recognition", prepare, exercise, values.canvas, {
+  pacedCanvas: values.diagnostics || values.manual,
+});

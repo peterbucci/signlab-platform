@@ -3,6 +3,7 @@ import type { CandidateInferenceResult } from "../inference/candidateInferencePr
 import type { ModelId } from "../modelBundle/comparisonModels";
 import { distribution } from "../performance/measurements";
 import type { TimingEvent, TimingSink } from "../performance/timing";
+import type { DiagnosticCapture } from "./diagnosticCapture";
 
 export type Gesture = Exclude<CandidateLabel, "other">;
 export const gestures = ["hello", "no", "please", "thank_you", "yes"] as const;
@@ -25,7 +26,13 @@ export function planTest(random = Math.random): Cue[] {
   return plan;
 }
 
+export interface FirstPredictions {
+  readonly index: number;
+  readonly labels: Partial<Record<ModelId, Gesture>>;
+}
+
 interface Trial {
+  index: number;
   cue: Cue;
   first: number;
   last: number;
@@ -89,6 +96,8 @@ function summarize(modelId: ModelId, trials: Trial[]) {
 // first frame of its clip, never by whichever instruction happens to be visible when it arrives.
 export class GuidedTest implements TimingSink {
   readonly draining = false;
+  paused = false;
+  resumeSeq = 0;
   private running = false;
   private lastSeq = -1;
   private trials: Trial[] = [];
@@ -104,21 +113,33 @@ export class GuidedTest implements TimingSink {
   private sourceKnown = true;
   private startSeq = 0;
   private started = 0;
+  private elapsedMs = 0;
+  private capture?: DiagnosticCapture;
+  private onFirst?: (first: FirstPredictions) => void;
+
+  // Resolve at the time a frame arrives. Opting in after camera setup must not restart workers.
+  readonly observer = () => (this.paused ? undefined : this.capture);
 
   constructor(
     private readonly models: readonly ModelId[],
     private readonly now = () => performance.now(),
   ) {}
 
-  begin() {
+  begin(capture?: DiagnosticCapture, onFirst?: (first: FirstPredictions) => void) {
     this.running = true;
+    this.onFirst = onFirst;
     this.startSeq = this.lastSeq + 1;
     this.started = this.now();
+    this.capture = capture;
+    capture?.begin(this.startSeq);
   }
 
   open(cue: Cue) {
+    if (this.paused || !this.running) return;
     this.opened = this.now();
+    this.capture?.open(cue, this.lastSeq + 1, this.trials.length + 1);
     this.current = {
+      index: this.trials.length,
       cue,
       first: this.lastSeq + 1,
       last: Infinity,
@@ -133,12 +154,42 @@ export class GuidedTest implements TimingSink {
     this.current.last = this.lastSeq;
     this.current.durationMs = Math.round(this.now() - this.opened);
     this.trials.push(this.current);
+    this.capture?.close(this.current.last);
     this.current = undefined;
   }
 
+  // Freeze a completed prompt after its settling interval. No waiting time or
+  // camera frames from the review belong to either side of this boundary.
+  pause() {
+    if (!this.running || this.paused || this.current) return;
+    this.elapsedMs += this.now() - this.started;
+    this.paused = true;
+    this.resumeSeq = this.lastSeq + 1;
+    // Cancel callbacks still in flight. They cannot become pending work in
+    // the next segment and were intentionally excluded from capture.
+    this.callbacks = this.processed + this.dropped;
+    this.finalized = undefined;
+    this.requests.clear();
+    this.previousPresented = undefined;
+    this.capture?.checkpoint();
+  }
+
+  resume(capture?: DiagnosticCapture) {
+    if (!this.running || !this.paused) return;
+    this.startSeq = this.resumeSeq;
+    if (!this.capture && capture) {
+      this.capture = capture;
+      capture.begin(this.startSeq);
+    } else this.capture?.resume(this.startSeq);
+    this.started = this.now();
+    this.paused = false;
+  }
+
   record(event: TimingEvent) {
+    if (this.paused) return;
     if (event.kind === "callback") this.lastSeq = event.seq;
     if (!this.running || ("seq" in event && event.seq < this.startSeq)) return;
+    this.capture?.record(event);
     switch (event.kind) {
       case "callback":
         this.callbacks++;
@@ -162,7 +213,7 @@ export class GuidedTest implements TimingSink {
       case "finalized": {
         const start = event.startSeq;
         this.finalized = undefined;
-        if (start === undefined) break;
+        if (start === undefined || start < this.startSeq) break;
         const trial =
           this.current && this.current.first <= start
             ? this.current
@@ -183,10 +234,19 @@ export class GuidedTest implements TimingSink {
         if (!detection?.predictions) break;
         const { trial, predictions, finalized } = detection;
         trial.latencies.push(this.now() - finalized);
+        let changed = false;
         for (const [id, label] of predictions) {
           const labels = trial.labels.get(id) ?? [];
+          if (!labels.length) changed = true;
           labels.push(label);
           trial.labels.set(id, labels);
+        }
+        // Publish only when a model makes its first scored prediction. Late
+        // results still count for their own prompt, never the next one.
+        if (changed && this.onFirst && trial === (this.current ?? this.trials.at(-1))) {
+          const labels: FirstPredictions["labels"] = {};
+          for (const [model, guesses] of trial.labels) labels[model] = guesses[0]!;
+          this.onFirst({ index: trial.index, labels });
         }
         break;
       }
@@ -210,7 +270,10 @@ export class GuidedTest implements TimingSink {
     this.running = false;
     this.current = undefined;
     this.requests.clear();
-    const durationMs = Math.round(this.now() - this.started);
+    this.onFirst = undefined;
+    const durationMs = Math.round(this.elapsedMs + (this.paused ? 0 : this.now() - this.started));
+    this.capture?.finish();
+    this.capture = undefined;
     const controls = this.trials.filter((t) => t.cue === "idle" || t.cue === "movement");
     const controlMs = (cue: Cue) =>
       controls.filter((t) => t.cue === cue).reduce((total, t) => total + t.durationMs, 0);
