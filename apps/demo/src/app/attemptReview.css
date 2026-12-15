@@ -76,10 +76,67 @@
   border-top: 10px solid #dedbff;
   margin-bottom: 0;
 }
-.review-legend span:last-child::before {
+.review-legend span.event-key::before {
   width: 3px;
   border-top: 10px solid #a32e60;
   margin-bottom: 0;
+}
+.review-legend span.range-key::before {
+  border-top: 8px solid #007478;
+  margin-bottom: 0;
+}
+.boundary-editor {
+  grid-column: 1/-1;
+  background: #f7f8fc;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: clamp(12px, 2vw, 20px);
+}
+.boundary-editor .tip {
+  margin: 0;
+  font-size: 14px;
+}
+.boundary-editor kbd {
+  padding: 1px 5px;
+  background: white;
+  border: 1px solid #c7ccdc;
+  border-radius: 4px;
+}
+.marker-row,
+.marker-row > div {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  font-variant-numeric: tabular-nums;
+}
+.marker-row {
+  padding-block: 14px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.marker-row > div {
+  flex: 1 1 190px;
+}
+.marker-row small {
+  display: block;
+  color: var(--muted);
+  margin-top: 2px;
+}
+.marker-row > div button {
+  color: #006163;
+  background: #dff3f2;
+  min-width: 92px;
+}
+.review .score-range {
+  background: var(--purple);
+  color: white;
+}
+.review .score-range:enabled:hover {
+  background: #392cab;
+}
+.range-error {
+  color: #a2224e;
 }
 .review-chart {
   display: block;

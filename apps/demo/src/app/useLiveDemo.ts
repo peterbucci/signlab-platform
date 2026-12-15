@@ -9,6 +9,7 @@ import {
 import {
   LiveRecognitionSession,
   type DesktopObserver,
+  type LiveRecognitionSessionOptions,
   type LiveRecognitionSnapshot,
 } from "../live/liveRecognitionSession";
 import {
@@ -23,6 +24,7 @@ import type { TimingSink } from "../performance/timing";
 type BundleLoader = Pick<ModelBundleSession, "status" | "load"> &
   Partial<Pick<ModelBundleSession, "rollback">>;
 type LiveSession = Pick<LiveRecognitionSession, "initialize" | "close" | "submitFrame">;
+type InferenceFactory = LiveRecognitionSessionOptions["createInferenceClient"];
 
 export interface LiveRuntime extends VideoFrames {
   loadAssets(signal: AbortSignal, desktop: boolean): Promise<LandmarkModelAssetBuffers>;
@@ -32,6 +34,7 @@ export interface LiveRuntime extends VideoFrames {
     onState: (snapshot: LiveRecognitionSnapshot) => void,
     timing?: TimingSink,
     observer?: () => DesktopObserver | undefined,
+    createInferenceClient?: InferenceFactory,
   ): LiveSession;
 }
 
@@ -44,6 +47,7 @@ export interface LiveDemoOptions {
   readonly liveRuntime?: LiveRuntime;
   readonly timing?: TimingSink;
   readonly observer?: () => DesktopObserver | undefined;
+  readonly createInferenceClient?: InferenceFactory;
 }
 
 const browserRuntime: LiveRuntime = {
@@ -54,12 +58,13 @@ const browserRuntime: LiveRuntime = {
       signal,
       desktop || import.meta.env.SIGNLAB_HAND_ONLY === true,
     ),
-  createSession: (bundle, taskBuffers, onState, timing, observer) =>
+  createSession: (bundle, taskBuffers, onState, timing, observer, createInferenceClient) =>
     new LiveRecognitionSession({
       bundle,
       taskBuffers,
       onState,
       timing,
+      createInferenceClient,
       get observer() {
         return observer?.();
       },
@@ -129,6 +134,7 @@ function runRecognition(
   publish: (state: LiveRecognitionSnapshot) => void,
   timing?: TimingSink,
   observer?: () => DesktopObserver | undefined,
+  createInferenceClient?: InferenceFactory,
 ) {
   const controller = new AbortController();
   const { signal } = controller;
@@ -202,7 +208,14 @@ function runRecognition(
     try {
       const assets = await runtime.loadAssets(signal, "selection" in bundle);
       if (signal.aborted) return;
-      session = runtime.createSession(bundle, assets, onState, timing, observer);
+      session = runtime.createSession(
+        bundle,
+        assets,
+        onState,
+        timing,
+        observer,
+        createInferenceClient,
+      );
       await session.initialize();
     } catch {
       fail();
@@ -228,6 +241,7 @@ export function useLiveDemo({
   liveRuntime = browserRuntime,
   timing,
   observer,
+  createInferenceClient,
 }: LiveDemoOptions = {}) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [selection, setSelection] = useState<ModelSelection>(() => ({
@@ -280,12 +294,23 @@ export function useLiveDemo({
       },
       timing,
       observer,
+      createInferenceClient,
     );
     return () => {
       close();
       setSnapshot((current) => (current?.phase === "failed" ? current : null));
     };
-  }, [bundle, running, runtimeFailed, liveRuntime, camera.stream, stop, timing, observer]);
+  }, [
+    bundle,
+    running,
+    runtimeFailed,
+    liveRuntime,
+    camera.stream,
+    stop,
+    timing,
+    observer,
+    createInferenceClient,
+  ]);
 
   const requestId =
     running && bundle && !runtimeFailed ? snapshot?.stableResult?.requestId : undefined;

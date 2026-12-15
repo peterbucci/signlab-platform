@@ -73,7 +73,103 @@ function verifyClips(attempt, ids) {
   );
 }
 
-export async function manualPrompts({ page, ids, step }, review) {
+const comparison = (review) => review.getByRole("region", { name: "Clip comparison" });
+
+async function editMarkers(review) {
+  const slider = review.getByRole("slider", { name: "Review frame" });
+  const score = button(review, "Rescore selection");
+  check(await score.isEnabled(), "demo.boundaries.initial");
+  // The automatic sweep has exactly ten samples. Moving either marker inward
+  // must prevent submission until the original range is restored.
+  await slider.press("ArrowRight");
+  await slider.press("i");
+  const status = review.getByRole("region", { name: "Gesture boundaries" }).getByRole("status");
+  check(
+    (await score.isDisabled()) && /10 tracked frames.*9/.test(await status.innerText()),
+    "demo.boundaries.start",
+  );
+  await slider.press("ArrowLeft");
+  await button(review, "Set start").click();
+  check(await score.isEnabled(), "demo.boundaries.restore");
+  await slider.press("o");
+  check(await score.isDisabled(), "demo.boundaries.end");
+  await button(review, "Reset range").click();
+  check(await score.isEnabled(), "demo.boundaries.reset");
+}
+
+async function rescore({ page, ids, traffic }, review, attempt) {
+  const requests = traffic.requests;
+  const previous = await page.evaluate(() => window.__probe.result.requestId);
+  const pair = comparison(review);
+  check(!(await pair.count()), "demo.boundaries.stale");
+  await button(review, "Rescore selection").click();
+  await pair.waitFor();
+  const result = await page.evaluate(() => window.__probe.result);
+  check(result.requestId !== previous && result.backend === "wasm", "demo.boundaries.worker");
+  const decisions = result.comparisons ?? [
+    { modelId: result.bundle.id, decision: result.decision },
+  ];
+  const [clip] = attempt.clips;
+  const range = "Frames " + clip.first + "–" + clip.last;
+  check(
+    (await pair.getByText(range, { exact: true }).count()) === 2 &&
+      (await pair.getByRole("img").count()) === 2,
+    "demo.boundaries.clips",
+  );
+  for (const id of ids) {
+    const { name, label, score } = expected[id];
+    const decision = decisions.find((row) => row.modelId === id)?.decision;
+    const original = clip.predictions.find((row) => row.modelId === id);
+    const cells = await pair
+      .getByRole("row")
+      .filter({ hasText: name })
+      .getByRole("cell")
+      .allInnerTexts();
+    const outcome = cueLabel(label) === attempt.cue ? "Match" : "Wrong";
+    check(
+      decision?.kind === "target" &&
+        decision.label === cueLabel(label) &&
+        decision.label === original?.label &&
+        decision.confidence === original.score &&
+        Math.abs(decision.confidence - score) < 1e-5 &&
+        cells.length === 2 &&
+        cells.every(
+          (text) =>
+            text.includes(label) &&
+            text.includes((score * 100).toFixed(1) + "%") &&
+            text.includes(outcome),
+        ),
+      "demo.boundaries.parity",
+    );
+  }
+  check(requests === traffic.requests && !traffic.forbidden, "demo.boundaries.network");
+}
+
+async function extendStart(page, review, attempt) {
+  // The synthetic sweep includes tracked motion just before the automatic start.
+  const slider = review.getByRole("slider", { name: "Review frame" });
+  await slider.press("ArrowLeft");
+  await slider.press("i");
+  const start = attempt.frames[Number(await slider.inputValue())].seq;
+  const [clip] = attempt.clips;
+  const pair = comparison(review);
+  const previous = await page.evaluate(() => window.__probe.result.requestId);
+  await button(review, "Rescore selection").click();
+  await pair.getByText("Before start", { exact: true }).waitFor();
+  const result = await page.evaluate(() => window.__probe.result);
+  const predictions = result.comparisons ?? [result];
+  const ranges = await pair.locator("figcaption span").allTextContents();
+  check(
+    result.requestId !== previous &&
+      ranges[0] === `Frames ${clip.first}–${clip.last}` &&
+      ranges[1] === `Frames ${start}–${clip.last}` &&
+      predictions.some(({ decision }, i) => decision.confidence !== clip.predictions[i].score),
+    "demo.boundaries.extend",
+  );
+}
+
+export async function manualPrompts(options, review) {
+  const { page, ids, step } = options;
   const current = page.getByRole("tab", { name: "Current sign" });
   const latest = page.getByRole("tab", { name: "Last prediction" });
   const rows = page.getByRole("tabpanel", { name: "Current sign" }).locator(".comparison > div");
@@ -88,6 +184,7 @@ export async function manualPrompts({ page, ids, step }, review) {
   await current.click();
   await signNow.waitFor();
   const first = await page.getByTestId("prompt").innerText();
+  check(first === "No", "demo.boundaries.cue");
   await advance.check();
   // Mirror the second sweep so the latest response can differ from the scored one.
   const mirrored = structuredClone(sweep);
@@ -123,10 +220,10 @@ export async function manualPrompts({ page, ids, step }, review) {
   }
   await latest.click();
   const result = await page.evaluate(() => window.__probe.result);
-  const labels = await page
+  const lastLabels = page
     .getByRole("tabpanel", { name: "Last prediction" })
-    .locator(".comparison b")
-    .allInnerTexts();
+    .locator(".comparison b");
+  const labels = await lastLabels.allInnerTexts();
   check(
     result.requestId === 1 &&
       ids.every((id, i) => {
@@ -143,6 +240,14 @@ export async function manualPrompts({ page, ids, step }, review) {
   const selected = await selectedAttempt(page, 1, first);
   const [signed] = selected.attempts;
   verifyClips(signed, ids);
+  step("edit boundaries and rescore the original sweep offline while paused");
+  await editMarkers(review);
+  await rescore(options, review, signed);
+  await extendStart(page, review, signed);
+  await latest.click();
+  const after = await lastLabels.allInnerTexts();
+  check(after.join() === labels.join(), "demo.boundaries.livePrediction");
+  await current.click();
   await verifyPause(page);
   const viewport = page.viewportSize();
   await page.setViewportSize({ width: 375, height: 812 });
@@ -163,6 +268,10 @@ export async function manualPrompts({ page, ids, step }, review) {
   await next.waitFor();
   check((await rows.filter({ hasText: "Missed" }).count()) === ids.length, "demo.manual.missing");
   check((await selector.inputValue()) === "1", "demo.manual.latestAttempt");
+  check(
+    !(await comparison(review).count()) && (await button(review, "Rescore selection").isDisabled()),
+    "demo.boundaries.empty",
+  );
   const [missed] = (await selectedAttempt(page, 2, second)).attempts;
   check(
     missed.frames[0].seq > signed.frames.at(-1).seq &&
@@ -174,16 +283,35 @@ export async function manualPrompts({ page, ids, step }, review) {
 
   step("revisit completed attempts without rescoring");
   await button(page, "Previous attempt").click();
-  await review.getByRole("img", { name: "Mirrored hand with 21 tracked points" }).waitFor();
+  await review
+    .locator(".review-inspector")
+    .getByRole("img", { name: "Mirrored hand with 21 tracked points" })
+    .waitFor();
+  await comparison(review).waitFor();
   const revisited = await selectedAttempt(page, 1, first);
   check(JSON.stringify(selected) === JSON.stringify(revisited), "demo.manual.changed");
   await button(page, "Next attempt").click();
   check((await selector.inputValue()) === "1", "demo.manual.forward");
   await page.setViewportSize(viewport);
+  step("continue without carrying a review into the next prompt");
+  await next.click();
+  await page.getByTestId("cue").filter({ hasText: "Get ready" }).waitFor();
+  check(
+    !(await review.count()) && (await rows.filter({ hasText: "Waiting" }).count()) === ids.length,
+    "demo.boundaries.continue",
+  );
   return { prompts: [first, null], extras: 1, attempts: [signed, missed], selected };
 }
 
-export async function verifyDiagnostics(page, attempts) {
+export async function verifyDiagnostics(options, review, attempts, report) {
+  const { page, step } = options;
+  step("discard and rescore offline with the camera off");
+  await comparison(review).waitFor();
+  await button(review, "Discard review").click();
+  await comparison(review).waitFor({ state: "detached" });
+  await rescore(options, review, attempts[0]);
+  const unchanged = await downloadJson(page, "Download summary", "signlab-accuracy.json");
+  check(JSON.stringify(unchanged) === JSON.stringify(report), "demo.boundaries.summary");
   const file = await downloadJson(page, "Download diagnostics", "signlab-diagnostics.json");
   check(
     file.format === "signlab-guided-diagnostics/1" &&

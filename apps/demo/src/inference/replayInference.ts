@@ -24,7 +24,9 @@ export interface ReplayInference {
 
 type Reply = CandidateInferenceReady | CandidateInferenceResult;
 
-function predictions(reply: CandidateInferenceResult): ReplayPrediction[] {
+export function replayPredictions(reply: CandidateInferenceResult): ReplayPrediction[] {
+  if (reply.bundle.id !== installedModels[0] || reply.bundle.version !== "1")
+    throw new Error("replay.bundle.mismatch");
   const rows = reply.comparisons ?? [
     {
       modelId: reply.bundle.id,
@@ -113,7 +115,7 @@ export async function prepareReplayInference(signal: AbortSignal): Promise<Repla
       const observations = frames.map(({ seq, timeUs, xyz }) => ({ seq, timeUs, xyz }));
       const result = await request(() => worker.replay(nextId++, observations, preprocessing));
       if (closed || result.type !== "result") throw new Error("replay.result.unavailable");
-      return predictions(result);
+      return replayPredictions(result);
     },
   };
 }

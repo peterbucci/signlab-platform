@@ -17,6 +17,7 @@ import { AttemptReview } from "./AttemptReview";
 import { HandMark, Icon } from "./Icons";
 import { ModelPredictions } from "./ModelPredictions";
 import { prompts } from "./prompts";
+import { useBoundaryReviews, type BoundaryReviews } from "./useBoundaryReviews";
 import { useLiveDemo } from "./useLiveDemo";
 
 function instruction(cue: Cue): readonly [string, string] {
@@ -51,9 +52,11 @@ interface Position {
 
 function TestSession({
   capture,
+  reviews,
   onFinish,
 }: {
   capture: DiagnosticCapture;
+  reviews: BoundaryReviews;
   onFinish: (report: AccuracyReport) => void;
 }) {
   const test = useMemo(() => new GuidedTest(installedModels), []);
@@ -66,11 +69,12 @@ function TestSession({
     compareInitially: true,
     timing: test,
     observer: test.observer,
+    createInferenceClient: reviews.inference.createInferenceClient,
   });
   const { camera, snapshot, stop } = demo;
   const cue = plan[index];
   const running = cue !== undefined;
-  const diagnostics = reviewEnabled || (!running && !automatic);
+  const diagnostics = reviews.blinded || reviewEnabled || (!running && !automatic);
   const setupHint = automatic ? "About 6 minutes" : "Self-paced review";
   const reviewStatus = diagnostics ? "Gesture review on" : "Scores only";
   const paused = phase === "paused";
@@ -82,9 +86,11 @@ function TestSession({
   const ready = active && !!snapshot?.diagnostics?.processedFrames;
   const result = snapshot?.stableResult;
   const finish = useCallback(() => {
+    const report = test.finish();
+    if (capture.attempts.length) reviews.inference.retain();
     stop();
-    onFinish(test.finish());
-  }, [test, stop, onFinish]);
+    onFinish(report);
+  }, [test, stop, onFinish, capture, reviews.inference]);
 
   useLayoutEffect(() => {
     if (result) test.commit(result);
@@ -323,14 +329,32 @@ function TestSession({
                     type="checkbox"
                     aria-describedby="diagnostics-help"
                     checked={diagnostics}
-                    disabled={!automatic}
+                    disabled={!automatic || reviews.blinded}
                     onChange={(event) => setReviewEnabled(event.currentTarget.checked)}
                   />
                   Review gestures after the test
                 </label>
                 <p id="diagnostics-help">
-                  {automatic ? "Optional." : "Included with manual review."} Hand coordinates stay
-                  in this tab unless you download them. Leaving clears the review.
+                  {reviews.blinded
+                    ? "Included with blind review."
+                    : automatic
+                      ? "Optional."
+                      : "Included with manual review."}{" "}
+                  Hand coordinates stay in this tab unless you download them. Leaving clears the
+                  review.
+                </p>
+                <label className="compare-toggle">
+                  <input
+                    type="checkbox"
+                    aria-describedby="blind-help"
+                    checked={reviews.blinded}
+                    onChange={(event) => reviews.setBlinded(event.currentTarget.checked)}
+                  />
+                  Hide predictions until review
+                </label>
+                <p id="blind-help">
+                  Mark the start and end of each sign before seeing the models’ guesses. This
+                  enables gesture review.
                 </p>
               </div>
               <button
@@ -349,14 +373,23 @@ function TestSession({
               </p>
             </section>
           )}
-          <ModelPredictions
-            result={running ? result : null}
-            cue={cue}
-            phase={running ? phase : "setup"}
-            first={first?.index === index ? first.labels : {}}
-          />
+          {running && reviews.blinded ? (
+            <section className="panel">
+              <h2>Blind review</h2>
+              <p className="tip">
+                Predictions stay hidden until you save a range or reveal an attempt.
+              </p>
+            </section>
+          ) : (
+            <ModelPredictions
+              result={running ? result : null}
+              cue={cue}
+              phase={running ? phase : "setup"}
+              first={first?.index === index ? first.labels : {}}
+            />
+          )}
         </aside>
-        {reviewing && <AttemptReview attempts={capture.attempts} />}
+        {reviewing && <AttemptReview attempts={capture.attempts} reviews={reviews} />}
       </div>
     </main>
   );
@@ -364,6 +397,8 @@ function TestSession({
 
 export function Accuracy() {
   const capture = useMemo(() => new DiagnosticCapture(installedModels), []);
+  const reviews = useBoundaryReviews();
+  const { clear, inference } = reviews;
   const [report, setReport] = useState<AccuracyReport | null>(null);
   const [reviewing, setReviewing] = useState(false);
   const finish = useCallback(
@@ -374,27 +409,41 @@ export function Accuracy() {
     [capture],
   );
   const discard = useCallback(() => {
+    clear();
     capture.clear();
     setReviewing(false);
-  }, [capture]);
+  }, [capture, clear]);
   useLayoutEffect(() => {
     window.addEventListener("pagehide", discard);
     return () => {
       window.removeEventListener("pagehide", discard);
+      inference.dispose();
       capture.clear();
     };
-  }, [capture, discard]);
+  }, [capture, discard, inference]);
   return report ? (
     <AccuracySummary
       report={report}
+      reveal={
+        reviewing && capture.attempts.some((item) => reviews.hidden(item.number))
+          ? () => reviews.setBlinded(false)
+          : undefined
+      }
       restart={() => {
         discard();
         setReport(null);
       }}
     >
-      {reviewing && <AttemptReview attempts={capture.attempts} report={report} discard={discard} />}
+      {reviewing && (
+        <AttemptReview
+          attempts={capture.attempts}
+          report={report}
+          discard={discard}
+          reviews={reviews}
+        />
+      )}
     </AccuracySummary>
   ) : (
-    <TestSession onFinish={finish} capture={capture} />
+    <TestSession onFinish={finish} capture={capture} reviews={reviews} />
   );
 }
