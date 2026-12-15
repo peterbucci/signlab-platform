@@ -8,6 +8,7 @@ import {
   planTest,
   prepareMs,
   type AccuracyReport,
+  type CompletedPrompt,
   type Cue,
   type FirstPredictions,
 } from "../accuracy/guidedTest";
@@ -16,6 +17,7 @@ import { AccuracySummary } from "./AccuracySummary";
 import { AttemptReview } from "./AttemptReview";
 import { HandMark, Icon } from "./Icons";
 import { ModelPredictions } from "./ModelPredictions";
+import { RecognitionAnalysis } from "./RecognitionAnalysis";
 import { prompts } from "./prompts";
 import { useBoundaryReviews, type BoundaryReviews } from "./useBoundaryReviews";
 import { useLiveDemo } from "./useLiveDemo";
@@ -57,7 +59,7 @@ function TestSession({
 }: {
   capture: DiagnosticCapture;
   reviews: BoundaryReviews;
-  onFinish: (report: AccuracyReport) => void;
+  onFinish: (report: AccuracyReport, completed: CompletedPrompt[]) => void;
 }) {
   const test = useMemo(() => new GuidedTest(installedModels), []);
   const [automatic, setAutomatic] = useState(true);
@@ -89,7 +91,7 @@ function TestSession({
     const report = test.finish();
     if (capture.attempts.length) reviews.inference.retain();
     stop();
-    onFinish(report);
+    onFinish(report, capture.attempts.length ? test.completedPrompts() : []);
   }, [test, stop, onFinish, capture, reviews.inference]);
 
   useLayoutEffect(() => {
@@ -400,18 +402,17 @@ export function Accuracy() {
   const reviews = useBoundaryReviews();
   const { clear, inference } = reviews;
   const [report, setReport] = useState<AccuracyReport | null>(null);
-  const [reviewing, setReviewing] = useState(false);
-  const finish = useCallback(
-    (result: AccuracyReport) => {
-      setReviewing(capture.attempts.length > 0);
-      setReport(result);
-    },
-    [capture],
-  );
+  const [completed, setCompleted] = useState<CompletedPrompt[]>([]);
+  const reviewing = completed.length > 0;
+  const concealed = reviewing && capture.attempts.some((item) => reviews.hidden(item.number));
+  const finish = useCallback((result: AccuracyReport, prompts: CompletedPrompt[]) => {
+    setCompleted(prompts);
+    setReport(result);
+  }, []);
   const discard = useCallback(() => {
     clear();
     capture.clear();
-    setReviewing(false);
+    setCompleted([]);
   }, [capture, clear]);
   useLayoutEffect(() => {
     window.addEventListener("pagehide", discard);
@@ -424,16 +425,20 @@ export function Accuracy() {
   return report ? (
     <AccuracySummary
       report={report}
-      reveal={
-        reviewing && capture.attempts.some((item) => reviews.hidden(item.number))
-          ? () => reviews.setBlinded(false)
-          : undefined
-      }
+      reveal={concealed ? () => reviews.setBlinded(false) : undefined}
       restart={() => {
         discard();
         setReport(null);
       }}
     >
+      {reviewing && !concealed && (
+        <RecognitionAnalysis
+          report={report}
+          prompts={completed}
+          attempts={capture.attempts}
+          entries={reviews.entries}
+        />
+      )}
       {reviewing && (
         <AttemptReview
           attempts={capture.attempts}

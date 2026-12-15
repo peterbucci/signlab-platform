@@ -3,18 +3,8 @@ import { Link } from "react-router-dom";
 
 import { gestures, type AccuracyReport } from "../accuracy/guidedTest";
 import { modelNames } from "../modelBundle/comparisonModels";
+import { downloadSummary } from "./downloadSummary";
 import { prompts } from "./prompts";
-
-function download(report: AccuracyReport) {
-  const url = URL.createObjectURL(
-    new Blob([JSON.stringify(report, null, 2)], { type: "application/json" }),
-  );
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = "signlab-accuracy.json";
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
 
 export function AccuracySummary({
   report,
@@ -40,7 +30,7 @@ export function AccuracySummary({
         {reveal ? (
           <button onClick={reveal}>Reveal all results</button>
         ) : (
-          <button className="primary" onClick={() => download(report)}>
+          <button className="primary" onClick={() => downloadSummary(report)}>
             Download summary
           </button>
         )}

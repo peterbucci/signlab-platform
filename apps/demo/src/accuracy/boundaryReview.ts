@@ -1,7 +1,9 @@
 import type { ReplayPrediction } from "../inference/replayInference";
 import type { Bounds } from "./boundarySelection";
+import type { ReviewIdentity } from "./reviewIdentity";
 
 export interface ScoredReview {
+  readonly identity: ReviewIdentity;
   readonly bounds: Bounds;
   readonly predictions: readonly ReplayPrediction[];
   readonly count: number;

@@ -15,6 +15,7 @@ const { values } = parseArgs({
     "full-accuracy": { type: "boolean" },
     diagnostics: { type: "boolean" },
     manual: { type: "boolean" },
+    paired: { type: "boolean" },
   },
 });
 
@@ -327,9 +328,10 @@ async function exercise({ page, server, traffic, step }) {
     full: !!values["full-accuracy"],
     diagnostics: !!values.diagnostics,
     manual: !!values.manual,
+    paired: !!values.paired,
   });
 }
 
 await run("on-device recognition", prepare, exercise, values.canvas, {
-  pacedCanvas: values.diagnostics || values.manual,
+  pacedCanvas: values.diagnostics || values.manual || values.paired,
 });

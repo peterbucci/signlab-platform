@@ -2,6 +2,7 @@ import { expected, sweep } from "../benchmark/synthetic.mjs";
 import { distribution } from "../src/performance/measurements.ts";
 import { check, downloadJson, start } from "./checks.mjs";
 import { manualPrompts, verifyDiagnostics } from "./manual.mjs";
+import { finishBlindReview, pairedPrompts, verifyAnalysis } from "./paired.mjs";
 import { verifyReplay } from "./replay.mjs";
 
 // Always replay the same landmark motion, regardless of the requested sign. The
@@ -143,7 +144,7 @@ async function verifyReview(review, ids, count) {
 }
 
 async function guidedPass(options, enabled, previousCalls) {
-  const { page, traffic, step, ids, full, diagnostics, manual } = options;
+  const { page, traffic, step, ids, full, diagnostics, manual, paired } = options;
   const review = page.getByRole("region", { name: "Attempt review" });
   const optIn = page.getByRole("checkbox", { name: "Review gestures after the test" });
   const advance = page.getByRole("checkbox", { name: "Advance automatically" });
@@ -154,7 +155,7 @@ async function guidedPass(options, enabled, previousCalls) {
   await begin.waitFor({ timeout: 60000 });
   const requests = traffic.requests;
   await page.context().setOffline(true);
-  if (diagnostics)
+  if (diagnostics || paired)
     check(
       await page.evaluate(() => {
         const { frameRate, width, height } = window.__camera.tracks.at(-1).getSettings();
@@ -162,11 +163,10 @@ async function guidedPass(options, enabled, previousCalls) {
       }),
       "demo.review.source",
     );
-  if (manual) {
+  if (manual || paired) {
     await advance.uncheck();
     check(await optIn.isChecked(), "demo.manual.review");
-  } else if (enabled) await optIn.check();
-  if (manual) {
+    if (paired) await page.getByRole("checkbox", { name: "Hide predictions until review" }).check();
     // Pin the first synthetic cue to No, a correct match for Dense and TCN.
     // Only the prompt shuffle during this click uses the deterministic sequence.
     await begin.evaluate((button) => {
@@ -178,17 +178,20 @@ async function guidedPass(options, enabled, previousCalls) {
         Math.random = random;
       }
     });
-  } else await begin.click();
+  } else {
+    if (enabled) await optIn.check();
+    await begin.click();
+  }
   check(!(await review.count()), "demo.review.duringCapture");
-  const { prompts, extras, attempts, selected } = manual
-    ? await manualPrompts(options, review)
-    : await automaticPrompts(options);
+  const runPrompts = paired ? pairedPrompts : manual ? manualPrompts : automaticPrompts;
+  const { prompts, extras, attempts, selected } = await runPrompts(options, review);
   step("guided test summary and camera release");
   if (full) {
     for (const sign of ["Hello", "No", "Please", "Thank you", "Yes"]) {
       check(prompts.filter((p) => p === sign).length === 10, "demo.accuracy.prompts");
     }
   } else await page.getByRole("button", { name: "End test" }).click();
+  if (paired) await finishBlindReview(options, review);
   const report = await verifySummary(page, ids, prompts, full, extras);
   await page.waitForFunction((reviewing) => {
     const { active, inference } = window.__probe;
@@ -202,8 +205,14 @@ async function guidedPass(options, enabled, previousCalls) {
   if (enabled) {
     step("offline gesture review and discard");
     if (manual) session = await verifyDiagnostics(options, review, attempts, report);
+    if (paired) await verifyAnalysis(options, review, report);
     await verifyReview(review, ids, report.attempts + report.controls);
     await page.waitForFunction(() => !window.__probe.active.size);
+    if (paired)
+      check(
+        !(await page.getByRole("button", { name: "Download analysis" }).count()),
+        "demo.paired.discard",
+      );
   } else {
     check(
       !(await review.count()) &&
@@ -237,17 +246,19 @@ function summarize(reports) {
 }
 
 export async function exerciseAccuracy(options) {
-  const { page, step, diagnostics, full, manual } = options;
-  check(!(manual && full), "demo.accuracy.incompatibleModes");
+  const { page, step, diagnostics, full, manual, paired } = options;
+  check([manual, full, paired].filter(Boolean).length <= 1, "demo.accuracy.incompatibleModes");
   step("guided test with synthetic input");
   await page
     .getByRole("navigation", { name: "Main" })
     .getByRole("link", { name: "Accuracy", exact: true })
     .click();
   await page.waitForURL("**/#/accuracy");
-  if (!diagnostics || full || manual) {
-    const report = await guidedPass(options, diagnostics || manual, 1);
-    if (manual)
+  if (!diagnostics || full || manual || paired) {
+    const report = await guidedPass(options, diagnostics || manual || paired, 1);
+    if (paired)
+      console.log("PASS offline paired analysis, blind scoring, miss and aggregate privacy.");
+    else if (manual)
       console.log(
         "PASS manual review, offline rescoring, first prediction, extra, miss and downloads.",
       );
