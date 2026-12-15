@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { actionMs, finishMs, GuidedTest, prepareMs } from "../accuracy/guidedTest";
 import { DiagnosticCapture } from "../accuracy/diagnosticCapture";
+import { ReviewInference } from "../accuracy/reviewInference";
 import { App } from "./App";
 
 const demo = vi.hoisted(() => ({
@@ -74,6 +75,63 @@ describe("guided accuracy screen", () => {
         ).not.toBeChecked();
     },
   );
+
+  it("keeps manual attempts and the summary blind until the user reveals results", () => {
+    vi.useFakeTimers();
+    demo.camera.status = "active";
+    demo.snapshot.diagnostics.processedFrames = 1;
+    const finished = vi.spyOn(DiagnosticCapture.prototype, "finish");
+    render(screenUnderTest());
+    const blind = screen.getByRole("checkbox", { name: "Hide predictions until review" });
+    expect(blind).not.toBeChecked();
+    fireEvent.click(blind);
+    const review = screen.getByRole("checkbox", { name: "Review gestures after the test" });
+    expect(review).toBeChecked();
+    expect(review).toBeDisabled();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Advance automatically" }));
+    fireEvent.click(screen.getByRole("button", { name: "Begin test" }));
+
+    function expectBlindReview() {
+      expect(screen.getByRole("heading", { name: "Blind review" })).toBeVisible();
+      expect(screen.queryAllByRole("tab", { name: /Current sign|Last prediction/ })).toHaveLength(
+        0,
+      );
+      expect(screen.queryAllByRole("button", { name: /^Download/ })).toHaveLength(0);
+      expect(screen.queryAllByText(/Missed|No finalized clip/)).toHaveLength(0);
+    }
+
+    for (let i = 0; i < 2; i++) {
+      if (i) fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+      for (const ms of [prepareMs, actionMs, finishMs]) {
+        act(() => {
+          vi.advanceTimersByTime(ms);
+        });
+        expectBlindReview();
+      }
+      expect(screen.getByRole("combobox", { name: "Attempt" })).toHaveDisplayValue(/Hidden/);
+    }
+    fireEvent.click(screen.getByRole("button", { name: "End test" }));
+    expectBlindReview();
+    expect(screen.queryByRole("table", { name: "Model accuracy" })).toBeNull();
+    expect(screen.queryByRole("table", { name: "Correct by sign" })).toBeNull();
+    const capture = finished.mock.instances[0];
+    if (!(capture instanceof DiagnosticCapture)) throw new Error("Missing review session");
+    expect(capture.attempts).toHaveLength(2);
+    fireEvent.click(screen.getByRole("button", { name: "Reveal all results" }));
+    expect(screen.getByRole("table", { name: "Model accuracy" })).toBeVisible();
+    expect(screen.getByRole("table", { name: "Correct by sign" })).toBeVisible();
+    expect(screen.getAllByRole("option", { name: /Missed/ })).toHaveLength(2);
+    for (const name of ["Download summary", "Download diagnostics", "Download attempt"]) {
+      expect(screen.getByRole("button", { name })).toBeVisible();
+    }
+
+    const dispose = vi.spyOn(ReviewInference.prototype, "dispose");
+    fireEvent.click(screen.getByRole("button", { name: "Discard diagnostics" }));
+    expect(dispose).toHaveBeenCalledOnce();
+    expect(capture.attempts).toHaveLength(0);
+    expect(screen.queryByRole("region", { name: "Attempt review" })).toBeNull();
+    expect(screen.getByRole("table", { name: "Model accuracy" })).toBeVisible();
+  });
 
   it("waits for Continue, keeps all attempts and resumes at the next unseen prompt", () => {
     vi.useFakeTimers();

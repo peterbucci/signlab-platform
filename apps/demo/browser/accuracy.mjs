@@ -129,7 +129,7 @@ async function verifyReview(review, ids, count) {
   const last = jump.getByRole("option", { name: /Last retained/ }).first();
   await jump.selectOption(await last.getAttribute("value"));
   check(Number(await slider.inputValue()) === first + 9, "demo.review.clipBounds");
-  const text = await review.innerText();
+  const text = await review.locator(".review-clip").first().innerText();
   check(
     ids.every(
       (id) =>
@@ -166,7 +166,19 @@ async function guidedPass(options, enabled, previousCalls) {
     await advance.uncheck();
     check(await optIn.isChecked(), "demo.manual.review");
   } else if (enabled) await optIn.check();
-  await begin.click();
+  if (manual) {
+    // Pin the first synthetic cue to No, a correct match for Dense and TCN.
+    // Only the prompt shuffle during this click uses the deterministic sequence.
+    await begin.evaluate((button) => {
+      const random = Math.random;
+      try {
+        Math.random = () => 0;
+        button.click();
+      } finally {
+        Math.random = random;
+      }
+    });
+  } else await begin.click();
   check(!(await review.count()), "demo.review.duringCapture");
   const { prompts, extras, attempts, selected } = manual
     ? await manualPrompts(options, review)
@@ -178,16 +190,20 @@ async function guidedPass(options, enabled, previousCalls) {
     }
   } else await page.getByRole("button", { name: "End test" }).click();
   const report = await verifySummary(page, ids, prompts, full, extras);
-  await page.waitForFunction(
-    () =>
-      !window.__probe.active.size && window.__camera.tracks.every((t) => t.readyState === "ended"),
-  );
+  await page.waitForFunction((reviewing) => {
+    const { active, inference } = window.__probe;
+    return (
+      window.__camera.tracks.every((t) => t.readyState === "ended") &&
+      (reviewing ? active.size === 1 && active.has(inference) : active.size === 0)
+    );
+  }, enabled);
   check(await page.evaluate(() => !window.__probe.failures), "demo.accuracy.worker");
   let session;
   if (enabled) {
     step("offline gesture review and discard");
-    if (manual) session = await verifyDiagnostics(page, attempts);
+    if (manual) session = await verifyDiagnostics(options, review, attempts, report);
     await verifyReview(review, ids, report.attempts + report.controls);
+    await page.waitForFunction(() => !window.__probe.active.size);
   } else {
     check(
       !(await review.count()) &&
@@ -231,7 +247,10 @@ export async function exerciseAccuracy(options) {
   await page.waitForURL("**/#/accuracy");
   if (!diagnostics || full || manual) {
     const report = await guidedPass(options, diagnostics || manual, 1);
-    if (manual) console.log("PASS manual review, first prediction, extra, miss and downloads.");
+    if (manual)
+      console.log(
+        "PASS manual review, offline rescoring, first prediction, extra, miss and downloads.",
+      );
     else
       console.log("PASS guided scoring with " + report.attempts + " repeated synthetic sweep(s).");
     return;

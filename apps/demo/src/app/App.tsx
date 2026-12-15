@@ -51,8 +51,14 @@ function Guide() {
               <strong>Advance automatically</strong> to pause after the current prompt. When paused,
               choose <strong>Continue</strong> for one more prompt or check the box to resume
               automatic pacing. Use <strong>Current sign</strong> to see the first prediction each
-              model scored for this prompt. Open <Link to="/replay">Replay</Link> to compare models
-              using a saved diagnostic file.
+              model scored for this prompt.
+            </p>
+            <p>
+              To test a different start or end, enable gesture review. Choose{" "}
+              <strong>Hide predictions until review</strong> before starting to mark the range
+              without seeing the guesses. Use the frame slider, set both markers, then compare the
+              clips. Open <Link to="/replay">Replay</Link> to compare models using a saved
+              diagnostic file.
             </p>
           </li>
         )}

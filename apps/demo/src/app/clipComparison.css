@@ -1,0 +1,95 @@
+.clip-comparison {
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.clip-comparison h3 {
+  font-size: 17px;
+  margin: 0;
+}
+
+.clip-comparison .row {
+  color: #191e34;
+  gap: 6px 12px;
+  margin-bottom: 6px;
+}
+
+.clip-comparison p {
+  line-height: 1.5;
+}
+
+.clip-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 16px auto 12px;
+}
+
+.clip-pair figure {
+  margin: 0;
+  display: grid;
+  grid-template-rows: subgrid;
+  grid-row: span 3;
+  gap: 6px;
+  text-align: center;
+  font-size: 13px;
+}
+
+.clip-pair figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: baseline;
+  gap: 2px 10px;
+}
+
+.clip-pair strong {
+  color: #191e34;
+  font-size: 15px;
+}
+
+.clip-pair .review-hand {
+  max-width: 264px;
+  justify-self: center;
+  border-radius: 10px;
+}
+
+.clip-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  justify-content: center;
+}
+
+.clip-controls button {
+  justify-content: center;
+  min-width: 72px;
+}
+
+.clip-controls input[type="range"] {
+  flex: 1 1 112px;
+  min-width: 0;
+}
+
+.clip-comparison td span {
+  display: block;
+  font-size: 13px;
+  margin-top: 2px;
+}
+
+.clip-comparison td strong {
+  color: #191e34;
+}
+
+.clip-comparison .clip-match {
+  color: #08765d;
+}
+
+.clip-comparison .clip-wrong {
+  color: #a32842;
+}

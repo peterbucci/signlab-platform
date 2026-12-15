@@ -168,10 +168,41 @@ Each tracked frame contains 21 unmirrored XYZ triples in landmark order. A missi
 The app never uploads this information. Clearing the review leaves downloaded files on disk. Keep
 them out of Git, issue attachments and public reports.
 
-Run `npm run test:local -- --manual` to check two gestures in one prompt, a miss in the next, pause
-and resume, navigation and both private downloads. Use `npm run test:local -- --diagnostics` for the
-paired 30 FPS check or `npm run test:local -- --full-accuracy --diagnostics` for a full automatic
-review session. These use generated input and require the local assets described above.
+### Test different start and end frames
+
+1. For a blind review, check **Hide predictions until review** before **Begin test**. This enables
+   gesture review, hides the live guesses and starts with the tracked part of each prompt. For a
+   regular review, the markers start at the first presented clip when all its inputs are available.
+   A missed sign can still have enough tracked frames to rescore.
+2. Pause between prompts or finish the test. In **Attempt review**, move the frame slider with the
+   arrow keys. Choose **Set start** and **Set end** or press **I** and **O** with the slider
+   focused. Both endpoints count. **Reset range** restores the initial markers without changing a
+   saved score.
+3. Choose **Save and compare** for a blind review or **Rescore selection** for a regular review.
+   Play or scrub both clips on the original timeline. The predictions table keeps the first blind
+   selection separate from later edits. **Reveal original without saving** skips the blind review
+   for one attempt. **Reveal all results** unlocks the summary and downloads for the entire test.
+   Once you see a result, further changes to that attempt count as exploratory.
+4. **Discard review** removes the edited scores and boundaries for one attempt. **Discard
+   diagnostics** on the results screen clears the underlying samples and all reviews. Downloads
+   contain the original results only. Edited ranges and predictions stay in this tab.
+
+Choose visible hands at both ends, at least ten tracked frames, and at least one tracked frame
+inside the prompt. A tracking reset or a gap over 100 ms between frames or observations blocks
+scoring. Brief interior hand losses are skipped. Missing observations are never filled in. The
+comparison reuses the verified inference worker and the original desktop v1 preprocessing,
+resampling, labels, decision rules and installed weights (Dense #459, TCN #439 and LSTM #417). Only
+the interval changes. Finishing stops the camera and tracker immediately. A session with recorded
+attempts keeps its inference worker until discard, exit or a new test. No model is downloaded again,
+trained or updated during review.
+
+Run `npm test -- boundary reviewInference ClipComparison Accuracy` for synthetic marker, failure,
+privacy and cleanup cases. Run `npm run test:local -- --manual` to check two gestures in one prompt,
+a miss in the next, pause and resume, navigation and both private downloads. This offline browser
+check requires identical labels and confidence values for the original ten-frame sweep before and
+after camera shutdown. Use `npm run test:local -- --diagnostics` for the paired 30 FPS check or
+`npm run test:local -- --full-accuracy --diagnostics` for a full automatic review session. These use
+generated input and require the local assets described above.
 
 ### Replay saved gestures
 
