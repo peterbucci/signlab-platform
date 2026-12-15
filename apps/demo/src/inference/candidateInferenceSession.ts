@@ -19,7 +19,12 @@ import {
   type InitializeCandidateInference,
 } from "./candidateInferenceProtocol";
 import { preprocessCandidate } from "./candidatePreprocessing";
-import { desktopRejection, preprocessDesktop } from "./desktopPreprocessing";
+import {
+  desktopRejection,
+  LIVE_DESKTOP_VERSION,
+  liveDesktopPlan,
+  preprocessDesktop,
+} from "./desktopPreprocessing";
 
 // Only the independent reference fixture uses a 64-step, six-class tensor.
 type EngineId = ModelId | "reference";
@@ -32,7 +37,7 @@ function features(
 ) {
   if (!desktop) return preprocessCandidate(frames, sourceMirrorState, quality, featurePlan).values;
   if (sourceMirrorState !== "not_mirrored") throw new Error("desktop.mirror.invalid");
-  return desktopRejection(frames) ?? preprocessDesktop(frames);
+  return desktopRejection(frames) ?? preprocessDesktop(frames, LIVE_DESKTOP_VERSION);
 }
 
 export interface CandidateInferenceEngine {
@@ -172,7 +177,7 @@ export class CandidateInferenceSession {
         if (this.engines.has(modelId) || (index > 0 && primary === undefined)) throw new Error();
         if (modelId !== "reference" || index > 0) {
           if (!isDesktopModel(modelId)) throw new Error();
-          await verifyDesktopModel(modelId, modelBuffer);
+          await verifyDesktopModel(modelId, modelBuffer, liveDesktopPlan.format);
         }
         if (this.stopped) return;
         const engine = await this.createEngine(modelBuffer, modelId);

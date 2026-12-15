@@ -44,8 +44,15 @@ function invalid(): never {
   throw new Error("comparison.asset.invalid");
 }
 
-export async function verifyDesktopModel(id: ModelId, buffer: ArrayBuffer): Promise<void> {
-  if (!isDesktopModel(id) || buffer.byteLength !== catalog[id].bytes) invalid();
+export async function verifyDesktopModel(
+  id: ModelId,
+  buffer: ArrayBuffer,
+  preprocessing: string,
+): Promise<void> {
+  if (!isDesktopModel(id)) invalid();
+  if (catalog[id].preprocessing !== preprocessing)
+    throw new Error("comparison.preprocessing.invalid");
+  if (buffer.byteLength !== catalog[id].bytes) invalid();
   const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", buffer));
   const digest = Array.from(hash, (byte) => byte.toString(16).padStart(2, "0")).join("");
   if ("sha256:" + digest !== catalog[id].sha256) invalid();

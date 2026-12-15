@@ -6,6 +6,8 @@ on:
       - "tests/**"
       - "tools/*.py"
       - "apps/demo/**"
+      - "packages/contracts/desktop/**"
+      - "services/worker/**"
       - ".github/workflows/demo.yml"
   push:
     branches: [main]
@@ -13,6 +15,8 @@ on:
       - "tests/**"
       - "tools/*.py"
       - "apps/demo/**"
+      - "packages/contracts/desktop/**"
+      - "services/worker/**"
       - ".github/workflows/demo.yml"
 
 permissions:
@@ -36,6 +40,17 @@ jobs:
       - name: Verify archive and synthetic session checks
         working-directory: .
         run: python3 -B -m unittest discover -s tests
+      - name: Check offline training features against shared desktop fixtures
+        working-directory: services/worker
+        run: |
+          python3 -m venv "$RUNNER_TEMP/uv"
+          "$RUNNER_TEMP/uv/bin/pip" install uv==0.12.6
+          export PATH="$RUNNER_TEMP/uv/bin:$PATH"
+          uv sync --locked
+          uv run --locked ruff check src tests
+          uv run --locked ruff format --check src tests
+          uv run --locked mypy src tests
+          uv run --locked pytest -q
       - run: npm ci
       - run: npm run format:check
       - run: npm run lint

@@ -54,6 +54,17 @@ enters a five-frame cooldown. Each model ranks five labels and returns the highe
 motion is ambiguous. Browser MediaPipe Tasks and the original Python Hands tracker can produce
 different landmarks. The actual frame rate depends on the device.
 
+### Preprocessing compatibility
+
+The three installed models use the original v1 transform. The worker checks the required plan for
+every model before loading it, including peers in comparison mode. Each diagnostics download
+identifies the plan used for its clips. The corrected v2 transform is available for offline tests
+and future training. It has the same input shape but requires new weights.
+
+See the [shared desktop plans](../../packages/contracts/desktop/README.md) for the transform order
+and Python checks. Run `npm test -- desktopPreprocessing` in this directory to check both versions
+against the same synthetic fixtures.
+
 ### Prepare the private exports
 
 From the repository root, run the command for each available original `sign_model_best.keras`
