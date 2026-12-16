@@ -1,7 +1,7 @@
 :root {
-  font-family: Inter, "Segoe UI", system-ui, sans-serif;
-  color: #191e34;
-  background: #f7f8fc;
+  font-family: var(--ui-font);
+  color: var(--ui-ink);
+  background: var(--ui-bg);
   --muted: #606980;
   --line: #e1e4ee;
   --purple: #5141d5;
@@ -47,7 +47,7 @@ button:disabled {
   opacity: 0.65;
 }
 :focus-visible {
-  outline: 3px solid #8d81ff;
+  outline: 3px solid var(--ui-focus);
   outline-offset: 4px;
 }
 svg {
@@ -58,7 +58,9 @@ svg {
   margin-inline: auto;
 }
 header {
-  background: white;
+  --purple: var(--ui-accent);
+  --line: var(--ui-border);
+  background: var(--ui-surface);
   border-bottom: 1px solid var(--line);
 }
 .bar,
@@ -116,7 +118,7 @@ nav button {
   min-height: 44px;
   font-weight: 600;
   font-size: 15px;
-  color: #515c74;
+  color: var(--ui-muted);
   padding: 10px 14px;
   border-radius: 10px;
   background: transparent;
@@ -129,8 +131,8 @@ nav .active,
 nav a:hover,
 nav button:hover,
 nav button[aria-expanded="true"] {
-  background: #f0efff;
-  color: var(--purple);
+  background: var(--ui-tint);
+  color: var(--ui-accent);
 }
 .evaluation {
   position: relative;
@@ -304,7 +306,6 @@ video {
   top: 18px;
 }
 .indicator,
-.toolbar button,
 .controls button {
   font-size: 13px;
   line-height: 18px;
@@ -325,15 +326,9 @@ video {
 .live i {
   background: #59e8b6;
 }
-.toolbar button[aria-pressed="true"] {
-  background: #393954de;
-  border-color: #726c99;
-}
-.toolbar button:hover,
 .controls button:hover {
   background: #48466d;
 }
-.toolbar svg,
 .controls svg {
   width: 17px;
   height: 17px;
@@ -393,28 +388,23 @@ video {
   margin-bottom: 18px;
 }
 .model-settings {
-  background: white;
+  background: var(--ui-surface);
   border: 1px solid var(--line);
   font-size: 14px;
-  margin-bottom: 18px;
-  border-radius: 14px;
+  margin-top: 8px;
+  border-radius: var(--ui-radius);
 }
-.model-settings summary,
-.tracking-details summary,
 .guide summary {
   cursor: pointer;
   color: var(--purple);
   font-weight: 600;
   padding: 13px 16px;
 }
-.model-settings summary span {
-  color: var(--muted);
-  margin-inline-start: 10px;
-  font-weight: 400;
+.model-settings summary {
+  padding-inline: var(--ui-gap);
 }
 .tracking-details summary {
-  font-size: 14px;
-  padding-inline: 0;
+  font-size: 0.9rem;
 }
 .guide details {
   background: white;
@@ -441,7 +431,7 @@ video {
   min-width: 0;
   font-weight: 600;
 }
-.model-picker select {
+.model-picker:not(.ui-field) select {
   flex: 1;
   background: #f7f8fc;
   border: 1px solid #c7ccdc;
@@ -528,18 +518,19 @@ h2 {
   border-radius: 15px;
 }
 .prediction {
-  padding: 28px 0;
-  min-height: 137px;
+  padding-top: 1.25rem;
+  min-height: 9.5rem;
 }
 .prediction strong {
   display: block;
-  font-size: 30px;
+  font-size: 1.875rem;
+  line-height: 1.2;
   letter-spacing: -0.04em;
-  color: var(--purple);
+  color: var(--ui-accent);
 }
 .prediction .empty {
-  color: #47516a;
-  font-size: 25px;
+  color: var(--ui-ink);
+  font-size: 1.45rem;
 }
 .prediction p,
 .tip {
@@ -571,17 +562,8 @@ dd {
   font-variant-numeric: tabular-nums;
 }
 .speech {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 18px;
-  color: var(--muted);
-  font-size: 14px;
-}
-.speech input {
-  width: 16px;
-  height: 16px;
-  accent-color: var(--purple);
+  color: var(--ui-muted);
+  font-size: 0.875rem;
 }
 .choices {
   display: grid;
@@ -596,24 +578,9 @@ dd {
 .choices button:nth-child(n + 4) {
   grid-column: span 3;
 }
-.choices button,
-.warning button {
-  border-radius: 10px;
-  padding: 8px 14px;
-  font-size: 14px;
-  background: white;
-  border: 1px solid #d7dce8;
-  color: #444d67;
-  font-weight: 500;
-}
-.choices button:hover,
-.warning button:hover {
-  border-color: var(--purple);
-}
-.choices button[aria-pressed="true"] {
-  background: #eeedff;
-  border-color: #aca5fa;
-  color: #4435c4;
+.choices .ui-choice {
+  padding-inline: 4px;
+  font-size: 0.9rem;
 }
 .tip {
   min-height: 3.1em;
@@ -727,10 +694,6 @@ dd {
     top: 12px;
     left: 12px;
     right: 12px;
-  }
-  .prediction {
-    padding: 20px 0;
-    min-height: 0;
   }
   .tip {
     min-height: auto;

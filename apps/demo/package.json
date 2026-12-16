@@ -21,6 +21,7 @@
     "test:staging": "node --test scripts/*.test.mjs benchmark/*.test.mjs",
     "test:browser": "node browser/smoke.mjs",
     "test:local": "node browser/local.mjs",
+    "test:presentation": "node browser/presentation.mjs",
     "test:sessions": "node browser/sessions.mjs",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.node.json"

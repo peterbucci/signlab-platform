@@ -1,0 +1,236 @@
+import { mkdir, mkdtemp, rmdir } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
+import axe from "axe-core";
+
+import { serve, startLocal } from "../scripts/local.mjs";
+import { check, run, start, stop, waitMode } from "./checks.mjs";
+
+const {
+  values: { evidence },
+} = parseArgs({ options: { evidence: { type: "string" } } });
+if (evidence) await mkdir(evidence);
+
+// Never use installed assets or a physical camera for presentation evidence.
+async function preview() {
+  const empty = await mkdtemp(join(tmpdir(), "signlab-layout-"));
+  try {
+    return await startLocal({ comparisonRoot: empty, taskRoot: empty });
+  } finally {
+    await rmdir(empty);
+  }
+}
+
+async function audit(page, state) {
+  const issues = await page.evaluate(async () => {
+    const results = await window.axe.run(document, {
+      runOnly: {
+        type: "tag",
+        values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"],
+      },
+    });
+    return results.violations.map(({ id }) => id);
+  });
+  if (issues.length) console.error("Accessibility violations in", state, issues);
+  check(issues.length === 0, "demo.layout.axe");
+
+  const layout = await page.evaluate(() => {
+    const controls = [...document.querySelectorAll("a, button, summary")];
+    return {
+      fits: document.documentElement.scrollWidth <= innerWidth,
+      labels: controls.every(
+        (el) =>
+          !el.clientWidth ||
+          (el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1),
+      ),
+      reduced: document
+        .getAnimations()
+        .every((animation) => animation.effect.getTiming().duration <= 1),
+      width: innerWidth,
+    };
+  });
+  check(layout.fits, "demo.layout.overflow");
+  check(layout.labels, "demo.layout.clipping");
+  check(layout.reduced, "demo.layout.motion");
+  if (evidence && [320, 1280].includes(layout.width)) {
+    await page.screenshot({
+      path: join(evidence, state + "-" + layout.width + ".png"),
+      fullPage: true,
+    });
+  }
+}
+
+async function tabTo(page, target, limit = 1) {
+  for (let count = 0; count < limit; count++) {
+    await page.keyboard.press("Tab");
+    check(
+      await page.evaluate(() => {
+        const el = document.activeElement;
+        const style = getComputedStyle(el);
+        return (
+          el.matches(":focus-visible") &&
+          style.outlineStyle !== "none" &&
+          parseFloat(style.outlineWidth) >= 2 &&
+          style.outlineColor !== "rgba(0, 0, 0, 0)"
+        );
+      }),
+      "demo.layout.focus",
+    );
+    if (await target.evaluate((el) => el === document.activeElement)) return;
+  }
+  throw new Error("demo.layout.tabOrder");
+}
+
+function atSizes(exercise) {
+  return async ({ page, step, server }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.addInitScript({ content: axe.source });
+    const cdp = await page.context().newCDPSession(page);
+    // Halve the CSS viewport and double pixel density for the layout equivalent
+    // of 200% desktop zoom. Pinch zoom would leave the layout viewport unchanged.
+    for (const [width, height, deviceScaleFactor] of [
+      [320, 800, 1],
+      [768, 1024, 1],
+      [1280, 960, 1],
+      [640, 480, 2],
+    ]) {
+      const stage = (name) => step(width + "px " + name);
+      stage("load");
+      await page.goto("about:blank");
+      await page.setViewportSize({ width, height });
+      if (deviceScaleFactor === 2) {
+        await cdp.send("Emulation.setDeviceMetricsOverride", {
+          width,
+          height,
+          deviceScaleFactor,
+          mobile: false,
+        });
+      }
+      await page.goto(server.origin);
+      check(
+        await page.evaluate(
+          ([w, dpr]) =>
+            innerWidth === w &&
+            devicePixelRatio === dpr &&
+            matchMedia("(prefers-reduced-motion: reduce)").matches,
+          [width, deviceScaleFactor],
+        ),
+        "demo.layout.emulation",
+      );
+      await exercise(page, stage);
+    }
+  };
+}
+
+async function visit(page, stage) {
+  stage("keyboard navigation");
+  const example = page.getByRole("link", { name: "Try an example", exact: true });
+  await example.waitFor();
+  await tabTo(page, example, 8);
+  await page.keyboard.press("Enter");
+  await page.locator("main h1:focus").waitFor();
+  await tabTo(page, page.getByRole("link", { name: /Overview/ }));
+  const instructions = page.getByRole("status");
+  const steps = page.getByRole("group", { name: "Gesture step" });
+  const top = () => steps.evaluate((el) => el.getBoundingClientRect().top + scrollY);
+  const initial = await top();
+  for (const name of ["Start", "Move", "Finish"]) {
+    stage(name);
+    const button = steps.getByRole("button", { name });
+    await tabTo(page, button);
+    await page.keyboard.press("Space");
+    await steps.getByRole("button", { name, pressed: true }).waitFor();
+    check(Math.abs((await top()) - initial) < 1, "demo.layout.stepShift");
+    if (name === "Move") {
+      check(/outward/i.test(await instructions.innerText()), "demo.layout.instructions");
+      await audit(page, "example");
+    }
+  }
+  check(await page.evaluate(() => window.__camera.calls === 0), "demo.layout.camera");
+}
+
+async function camera(page, stage) {
+  await waitMode(page, "Preview only");
+  const button = page.getByRole("button", { name: "Start camera", exact: true });
+  const actions = page.locator(".camera-actions");
+  const actionTop = async () =>
+    actions.evaluate((el) => {
+      const rect = el.getBoundingClientRect();
+      const preview = document.querySelector(".live-demo .view").getBoundingClientRect();
+      return rect.top >= preview.bottom - 1 ? rect.top + scrollY : -1;
+    });
+
+  stage("idle");
+  await tabTo(page, page.getByRole("button", { name: "Mirror", exact: true }), 8);
+  await tabTo(page, button);
+  const initial = await actionTop();
+  check(initial >= 0, "demo.layout.cameraOverlap");
+  check(
+    await page
+      .locator(".prediction")
+      .evaluate(
+        (el) => el.getAttribute("role") === "status" && el.getAttribute("aria-atomic") === "true",
+      ),
+    "demo.layout.decisionStatus",
+  );
+  check(
+    await page
+      .getByTestId("processed-frames")
+      .evaluate(
+        (el) =>
+          !el.closest("[role=status], [role=alert], [aria-live]") &&
+          el.closest("details")?.open === false,
+      ),
+    "demo.layout.frameAnnouncements",
+  );
+  await audit(page, "idle");
+
+  stage("waiting for permission");
+  await page.evaluate(() => {
+    window.__camera.deny = true;
+    const media = navigator.mediaDevices;
+    const capture = media.getUserMedia;
+    media.getUserMedia = async (constraints) => {
+      media.getUserMedia = capture;
+      await new Promise((resume) => {
+        window.__camera.resume = resume;
+      });
+      return capture(constraints);
+    };
+  });
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => !!window.__camera.resume);
+  await page.getByRole("heading", { name: /Connecting camera/ }).waitFor();
+  check(Math.abs((await actionTop()) - initial) < 1, "demo.layout.loadingShift");
+  await audit(page, "loading");
+
+  stage("permission denied");
+  await page.evaluate(() => window.__camera.resume());
+  await page
+    .getByRole("alert")
+    .filter({ hasText: /camera permission was denied/i })
+    .waitFor();
+  check(Math.abs((await actionTop()) - initial) < 1, "demo.layout.errorShift");
+  await audit(page, "denied");
+
+  stage("synthetic retry");
+  await page.evaluate(() => {
+    window.__camera.deny = false;
+  });
+  await start(page, 1);
+  await page.getByRole("button", { name: "Stop camera", exact: true }).waitFor();
+  check(Math.abs((await actionTop()) - initial) < 1, "demo.layout.cameraShift");
+  await audit(page, "running");
+  await stop(page);
+  stage("camera help and tracking disclosure");
+  await tabTo(page, page.getByRole("link", { name: "Camera Help" }));
+  await tabTo(page, page.locator(".tracking-details summary"));
+  await page.keyboard.press("Space");
+  await page.getByTestId("processed-frames").waitFor();
+}
+
+const release = fileURLToPath(new URL("../dist/", import.meta.url));
+await run("visitor layout and accessibility", () => serve(release), atSizes(visit), "chromium");
+await run("camera layout and accessibility", preview, atSizes(camera), "chromium");

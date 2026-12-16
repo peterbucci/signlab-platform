@@ -44,6 +44,77 @@ function speech() {
 }
 
 describe("recognition feedback", () => {
+  it("keeps a live region for setup, empty, unavailable and recovery states", () => {
+    const { rerender } = render(<Results snapshot={null} previewOnly={false} />);
+    const status = screen.getByRole("status");
+    expect(status).toHaveAttribute("aria-atomic", "true");
+    expect(status).toHaveTextContent("No gesture yet");
+    rerender(
+      <Results
+        snapshot={{ phase: "loading", stableResult: null, failureCode: null }}
+        previewOnly={false}
+      />,
+    );
+    expect(status).toHaveTextContent("Preparing recognition");
+    rerender(<Results snapshot={null} previewOnly />);
+    expect(status).toHaveTextContent("Preview only");
+    rerender(
+      <Results
+        snapshot={{
+          phase: "failed",
+          stableResult: null,
+          failureCode: "live.recognition.inference.stalled",
+        }}
+        previewOnly
+      />,
+    );
+    expect(status).toHaveTextContent(/Retry setup/);
+  });
+
+  it("announces repeated signs once per request and keeps tracker updates silent", () => {
+    const current = snapshot(7);
+    const { rerender } = render(<Results snapshot={current} previewOnly={false} />);
+    const status = screen.getByRole("status");
+    const sign = screen.getByText("Thank you", { selector: "strong" });
+    const reader = new MutationObserver(() => {});
+    reader.observe(status, { childList: true, subtree: true, characterData: true });
+    rerender(
+      <Results
+        snapshot={{
+          ...current,
+          phase: "watching",
+          diagnostics: {
+            detectorState: "not_ready",
+            landmarkState: "waiting",
+            detectedHands: 0,
+            processedFrames: 45,
+            droppedFrames: 3,
+            backend: "wasm",
+            bundle: null,
+          },
+        }}
+        previewOnly={false}
+      />,
+    );
+    expect(screen.getByTestId("processed-frames")).toHaveTextContent("45");
+    expect(reader.takeRecords()).toHaveLength(0);
+    rerender(<Results snapshot={snapshot(8)} previewOnly={false} />);
+    expect(screen.getByRole("status")).toBe(status);
+    expect(sign).not.toBeInTheDocument();
+    expect(status).toHaveTextContent("Thank you");
+    expect(reader.takeRecords().length).toBeGreaterThan(0);
+    reader.disconnect();
+  });
+
+  it("reserves comparison rows while waiting without exposing checkpoint numbers", () => {
+    render(
+      <Results snapshot={null} previewOnly={false} comparing={["desktop-lstm", "desktop-tcn"]} />,
+    );
+    const group = screen.getByRole("group", { name: "Same gesture comparison" });
+    expect(group).toHaveTextContent("LSTMWaitingTCNWaiting");
+    expect(group).not.toHaveTextContent("#");
+  });
+
   it("explains incomplete desktop input and shows every comparison without changing the primary", () => {
     const current = snapshot(1);
     const mixed: LiveRecognitionSnapshot = {
@@ -71,9 +142,9 @@ describe("recognition feedback", () => {
     expect(screen.getByText("Uncertain")).toBeVisible();
     expect(screen.getByText(/only one hand/)).toBeVisible();
     const comparison = screen.getByRole("group", { name: "Same gesture comparison" });
-    expect(comparison).toHaveTextContent("Dense + Attention #459Use one hand");
-    expect(comparison).toHaveTextContent("LSTM #417Hello");
-    expect(comparison).toHaveTextContent("TCN #439No");
+    expect(comparison).toHaveTextContent("Dense + AttentionUse one hand");
+    expect(comparison).toHaveTextContent("LSTMHello");
+    expect(comparison).toHaveTextContent("TCNNo");
     rerender(<Results snapshot={null} previewOnly={false} />);
     expect(screen.queryByRole("group", { name: "Same gesture comparison" })).toBeNull();
   });

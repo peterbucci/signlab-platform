@@ -62,4 +62,14 @@ jobs:
         run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run test:browser
+      - name: Test responsive layouts with a synthetic camera
+        run: npm run test:presentation -- --evidence="$RUNNER_TEMP/signlab-examples"
+      - name: Attach synthetic layout examples for review
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signlab-synthetic-layouts
+          path: ${{ runner.temp }}/signlab-examples/*.png
+          if-no-files-found: error
+          retention-days: 14
       - run: npm run test:sessions

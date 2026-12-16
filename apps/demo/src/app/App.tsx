@@ -53,6 +53,7 @@ function LocalNavigation() {
         </Link>
 
         <nav
+          className="ui-nav"
           aria-label="Main"
           ref={nav}
           onKeyDown={(event) => {

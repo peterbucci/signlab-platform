@@ -33,9 +33,11 @@ npm run demo
 Open the printed loopback URL (normally `http://127.0.0.1:4176/`). In **Live Recognition**, choose
 **Start camera** and allow video access. Keep one hand in view. With recognition enabled, start at
 rest, make one gesture and pause at rest again. Choosing a prompt changes the instructions only.
-**Camera Help** covers framing, permission errors and missed signs. **Stop camera** releases the
-camera. Press Ctrl+C in the terminal to stop the server. Use `npm run demo -- --port=4177` if the
-default port is busy.
+**Camera Help** covers framing, permission errors and missed signs. The camera controls stay below
+the preview. Open **Model settings** below the camera to select a model or compare several on one
+movement. Expand **Tracking details** under the prediction to see frame counts. **Stop camera**
+releases the camera. Press Ctrl+C in the terminal to stop the server. Use
+`npm run demo -- --port=4177` if the default port is busy.
 
 On a clean checkout, **Preview only** lets you check camera access without making predictions.
 **Record & Annotate** works without recognition assets. **Evaluation** requires the
@@ -436,8 +438,15 @@ npm run test:staging
 npm run build
 npx playwright install chromium
 npm run test:browser
+npm run test:presentation
 npm run test:sessions
 ```
+
+The presentation check uses a generated camera and an empty model directory. It exercises keyboard
+order, focus, reduced motion, contrast and layout at 320, 768 and 1,280 CSS pixels. It also checks
+desktop reflow at the equivalent of 200% zoom. To save synthetic screenshots at the smallest and
+largest widths, run `node browser/presentation.mjs --evidence=<new-folder>` with a new directory
+outside the checkout. This command never selects a physical camera.
 
 Run these checks with Studio, the API, job workers and database stopped.
 

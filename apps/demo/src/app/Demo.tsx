@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import { installedModels, isDesktopModel, modelNames } from "../modelBundle/comparisonModels";
+import { Button, Disclosure, Notice } from "../ui/Controls";
 import { benchmarkTiming } from "../performance/benchmark";
 import { HandMark, Icon } from "./Icons";
 import { Results } from "./Results";
@@ -26,14 +27,16 @@ export function Demo() {
         ? "Camera is off"
         : "Camera unavailable";
 
+  const explainStop =
+    !busy && (camera.status !== "idle" || camera.message.startsWith("Camera stopped"));
   return (
-    <main className={showModels ? "wrap with-models" : "wrap"}>
+    <main className="wrap live-demo">
       <div className="heading">
         <div>
           <h1>Live Recognition</h1>
           <p className="intro">
             {previewOnly
-              ? "Start the camera to check your framing. Predictions are unavailable in preview mode."
+              ? "Start the camera to check your framing. This preview won’t predict signs."
               : "Start the camera, make one gesture and pause to see the model’s guess."}
           </p>
         </div>
@@ -42,55 +45,6 @@ export function Demo() {
           {mode}
         </span>
       </div>
-      {showModels && (
-        <details className="model-settings">
-          <summary>
-            Model settings{" "}
-            <span>
-              {demo.selection.compare ? "Comparing models" : modelNames[demo.selection.primary]}
-            </span>
-          </summary>
-          <div className="model-controls">
-            <label className="model-picker">
-              Model
-              <select
-                disabled={busy}
-                value={demo.selection.primary}
-                aria-describedby="model-hint"
-                onChange={(event) => {
-                  const primary = event.target.value;
-                  if (isDesktopModel(primary)) demo.selectModels({ ...demo.selection, primary });
-                }}
-              >
-                {installedModels.map((id) => (
-                  <option key={id} value={id}>
-                    {modelNames[id]}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="compare-toggle">
-              <input
-                type="checkbox"
-                checked={demo.selection.compare}
-                disabled={busy || installedModels.length < 2}
-                aria-describedby="model-hint"
-                onChange={(event) =>
-                  demo.selectModels({ ...demo.selection, compare: event.target.checked })
-                }
-              />
-              Compare on the same gesture
-            </label>
-            <p id="model-hint">
-              {busy
-                ? "Stop the camera to change models."
-                : demo.selection.compare
-                  ? "All installed models share one hand tracker and the same gesture."
-                  : "Original desktop model. One hand, 30 FPS target."}
-            </p>
-          </div>
-        </details>
-      )}
       <div className="workspace">
         <section aria-label="Camera" className="camera">
           <div className="view">
@@ -103,52 +57,39 @@ export function Demo() {
               hidden={!active}
               className={mirror ? "mirrored" : ""}
             />
-            <div className="toolbar">
-              <span className={active ? "live indicator" : "indicator"}>
-                <i />
-                {active ? "Live" : pending ? "Connecting" : paused ? "Paused" : "Offline"}
-              </span>
-              <button type="button" aria-pressed={mirror} onClick={() => setMirror(!mirror)}>
-                <Icon name="flip" />
-                Mirror
-              </button>
-            </div>
             {!active && (
               <div className="placeholder">
-                <HandMark />
+                {!explainStop && <HandMark />}
                 <h2>{message}</h2>
-                {!busy &&
-                  (camera.status !== "idle" || camera.message.startsWith("Camera stopped")) && (
-                    <p role="alert">{camera.message}</p>
-                  )}
-                {!busy && (
-                  <button
-                    className="primary"
-                    disabled={!demo.canStart}
-                    onClick={() => void demo.start()}
-                  >
-                    <Icon name="camera" />
-                    Start camera
-                  </button>
-                )}
-              </div>
-            )}
-            {busy && (
-              <div className="controls">
-                {!pending && (
-                  <button onClick={paused ? demo.resume : demo.pause}>
-                    {paused ? "Resume" : "Pause"}
-                  </button>
-                )}
-                <button onClick={demo.stop}>
-                  <Icon name="stop" />
-                  Stop camera
-                </button>
+                {explainStop && <Notice tone="error">{camera.message}</Notice>}
               </div>
             )}
           </div>
+          <div className="camera-actions">
+            <span className={active ? "live indicator" : "indicator"} role="status">
+              <i />
+              {active ? "Live" : pending ? "Connecting" : paused ? "Paused" : "Offline"}
+            </span>
+            <Button variant="choice" aria-pressed={mirror} onClick={() => setMirror(!mirror)}>
+              <Icon name="flip" />
+              Mirror
+            </Button>
+            {(active || paused) && (
+              <Button onClick={paused ? demo.resume : demo.pause}>
+                {paused ? "Resume" : "Pause"}
+              </Button>
+            )}
+            <Button
+              variant={busy ? "danger" : "primary"}
+              disabled={!busy && !demo.canStart}
+              onClick={busy ? demo.stop : () => void demo.start()}
+            >
+              <Icon name={busy ? "stop" : "camera"} />
+              {busy ? "Stop camera" : "Start camera"}
+            </Button>
+          </div>
           {active && camera.devices.length > 1 && (
-            <label className="devices">
+            <label className="devices ui-field">
               Camera{" "}
               <select
                 value={camera.selectedDeviceId ?? ""}
@@ -175,7 +116,7 @@ export function Demo() {
             demo.rollbackAvailable ||
             bundleStatus.source === "fallback" ||
             bundleStatus.cacheWarning) && (
-            <div className="warning" role="status">
+            <Notice tone={demo.retryAvailable ? "error" : "info"} className="warning">
               {snapshot?.failureCode === "live.recognition.inference.stalled"
                 ? "Recognition took too long. Retry setup and start the camera again."
                 : snapshot?.phase === "failed"
@@ -183,14 +124,69 @@ export function Demo() {
                   : bundleStatus.failureReason}
               {bundleStatus.source === "fallback" && " Using a previously verified model."}
               {bundleStatus.cacheWarning}
-              {demo.retryAvailable && <button onClick={demo.retrySetup}>Retry setup</button>}
+              {demo.retryAvailable && <Button onClick={demo.retrySetup}>Retry setup</Button>}
               {demo.rollbackAvailable && (
-                <button onClick={() => void demo.restorePrevious()}>Restore previous model</button>
+                <Button onClick={() => void demo.restorePrevious()}>Restore previous model</Button>
               )}
-            </div>
+            </Notice>
+          )}
+          {showModels && (
+            <Disclosure label="Model settings" className="model-settings">
+              <div className="model-controls">
+                <label className="ui-field model-picker">
+                  Model
+                  <select
+                    disabled={busy}
+                    value={demo.selection.primary}
+                    aria-describedby="model-hint"
+                    onChange={(event) => {
+                      const primary = event.target.value;
+                      if (isDesktopModel(primary))
+                        demo.selectModels({ ...demo.selection, primary });
+                    }}
+                  >
+                    {installedModels.map((id) => (
+                      <option key={id} value={id}>
+                        {modelNames[id]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="ui-field compare-toggle">
+                  <input
+                    type="checkbox"
+                    checked={demo.selection.compare}
+                    disabled={busy || installedModels.length < 2}
+                    aria-describedby="model-hint"
+                    onChange={(event) =>
+                      demo.selectModels({ ...demo.selection, compare: event.target.checked })
+                    }
+                  />
+                  Compare on the same gesture
+                </label>
+                <p id="model-hint">
+                  {busy
+                    ? "Stop the camera to change models."
+                    : demo.selection.compare
+                      ? "All installed models share one hand tracker and the same gesture."
+                      : "Original desktop model. One hand, 30 FPS target."}
+                </p>
+              </div>
+            </Disclosure>
           )}
         </section>
-        <Results snapshot={snapshot} previewOnly={previewOnly} />
+        <Results
+          snapshot={snapshot}
+          previewOnly={previewOnly}
+          comparing={
+            demo.selection.compare
+              ? [
+                  demo.selection.primary,
+                  ...installedModels.filter((id) => id !== demo.selection.primary),
+                ]
+              : undefined
+          }
+        />
       </div>
     </main>
   );

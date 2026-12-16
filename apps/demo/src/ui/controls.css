@@ -1,0 +1,137 @@
+:root {
+  --ui-ink: #12312e;
+  --ui-muted: #49635f;
+  --ui-accent: #006b5e;
+  --ui-tint: #def1eb;
+  --ui-border: #cedfd9;
+  --ui-bg: #f6f9f7;
+  --ui-surface: white;
+  --ui-focus: #095da8;
+  --ui-font: "Segoe UI", system-ui, sans-serif;
+  --ui-gap: 16px;
+  --ui-radius: 16px;
+  --ui-heading: clamp(1.625rem, 3vw, 2.5rem);
+}
+
+.ui-action {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 10px 16px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  font: 600 1rem/1.35 var(--ui-font);
+  cursor: pointer;
+  touch-action: manipulation;
+  text-align: center;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.ui-action:disabled {
+  cursor: not-allowed;
+  opacity: 1;
+  color: #51605f;
+  background: #e7edeb;
+  border-color: transparent;
+}
+.ui-action:hover {
+  text-decoration: none;
+}
+.ui-primary {
+  background: var(--ui-accent);
+  color: var(--ui-surface);
+}
+.ui-primary:hover:not(:disabled) {
+  background: #005448;
+}
+.ui-danger {
+  background: #a02c3b;
+  color: var(--ui-surface);
+}
+.ui-danger:hover:not(:disabled) {
+  background: #801c2b;
+}
+.ui-secondary,
+.ui-choice {
+  color: var(--ui-ink);
+  background: var(--ui-surface);
+  border-color: #748c86;
+}
+.ui-secondary:hover:not(:disabled),
+.ui-choice:hover:not(:disabled),
+.ui-nav :is(a, button):hover,
+.ui-nav [aria-current="page"] {
+  color: var(--ui-accent);
+  background: var(--ui-tint);
+}
+.ui-nav [aria-current="page"] {
+  font-weight: 700;
+}
+.ui-action[aria-pressed="true"] {
+  color: var(--ui-accent);
+  background: var(--ui-tint);
+  border-color: currentColor;
+  box-shadow: inset 0 0 0 1px;
+}
+.ui-details > summary {
+  color: var(--ui-accent);
+  cursor: pointer;
+  font-weight: 600;
+  line-height: 1.4;
+  min-height: 44px;
+  padding-block: 12px;
+}
+.ui-field {
+  min-width: 0;
+  max-width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.925rem;
+  color: var(--ui-ink);
+  min-height: 44px;
+  overflow-wrap: anywhere;
+}
+.ui-field select {
+  font: inherit;
+  flex: 1;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+  border-radius: 8px;
+  padding: 8px;
+  color: inherit;
+  background: var(--ui-surface);
+  border: 1px solid #748c86;
+}
+.ui-field input[type="checkbox"] {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--ui-accent);
+}
+:where(a, button, summary, input, select, [tabindex]):focus-visible {
+  outline: 3px solid var(--ui-focus);
+  outline-offset: 3px;
+}
+@media (forced-colors: active) {
+  .ui-action[aria-pressed="true"],
+  .ui-nav [aria-current="page"] {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-action,
+  .ui-details,
+  .ui-nav,
+  .ui-field {
+    animation: none;
+    transition: none;
+  }
+}

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, Navigate, NavLink, Route, Routes, useLocation } from "react-router-dom";
+import { Button, Notice } from "../ui/Controls";
 import { HandDiagram } from "./HandDiagram";
 
 const repository = "https://github.com/peterbucci/signlab-platform";
@@ -14,9 +15,15 @@ function Navigation() {
     function closeOutside(event: Event) {
       if (event.target instanceof Node && !nav.current?.contains(event.target)) setOpen(false);
     }
+    const compact = window.matchMedia?.("(max-width: 47.5rem)");
+    function close() {
+      setOpen(false);
+    }
+    compact?.addEventListener("change", close);
     document.addEventListener("pointerdown", closeOutside);
     document.addEventListener("focusin", closeOutside);
     return () => {
+      compact?.removeEventListener("change", close);
       document.removeEventListener("pointerdown", closeOutside);
       document.removeEventListener("focusin", closeOutside);
     };
@@ -25,6 +32,7 @@ function Navigation() {
   return (
     <nav
       aria-label="Main"
+      className="ui-nav"
       ref={nav}
       onKeyDown={(event) => {
         if (event.key === "Escape" && open) {
@@ -57,8 +65,8 @@ function Navigation() {
 
 const steps = [
   ["Start", "Bring your open hand up to your forehead."],
-  ["Move", "Move your hand outward. Watch the path of your fingertips as your palm turns."],
-  ["Finish", "Lower your hand to rest. The pause helps separate this gesture from the next one."],
+  ["Move", "Move your hand outward and watch the path of your fingertips."],
+  ["Finish", "Lower your hand to rest. Pause before the next gesture."],
 ] as const;
 
 function Home() {
@@ -71,11 +79,8 @@ function Home() {
           <br />
           <em>One hand.</em>
         </h1>
-        <p className="intro">
-          SignLab follows 21 points on your hand to study how movement distinguishes one gesture
-          from another.
-        </p>
-        <Link className="action" to="/example">
+        <p className="intro">See how 21 points trace the movement of a hand signing Hello.</p>
+        <Link className="ui-action ui-primary action" to="/example">
           Try an example <span aria-hidden="true">→</span>
         </Link>
         <p className="note">Illustrated example · No camera or live predictions</p>
@@ -88,27 +93,34 @@ function Home() {
 function Example() {
   const [step, setStep] = useState(0);
   return (
-    <main>
-      <section>
-        <Link className="back" to="/">
-          ← Overview
-        </Link>
-        <h1 tabIndex={-1}>Hello</h1>
-        <p className="intro">
-          Follow the movement in three steps. The dots show where a hand tracker would look.
-        </p>
-        <div className="steps" role="group" aria-label="Gesture step">
-          {steps.map(([name], index) => (
-            <button key={name} aria-pressed={step === index} onClick={() => setStep(index)}>
-              {name}
-            </button>
-          ))}
+    <main className="example">
+      <section className="example-intro">
+        <div className="example-title">
+          <h1 tabIndex={-1}>Hello</h1>
+          <Link className="back" to="/">
+            <span aria-hidden="true">←</span> Overview
+          </Link>
         </div>
-        <p className="explanation" role="status">
-          {steps[step]?.[1]}
-        </p>
+        <p className="intro">Choose a step to see how the 21 points move.</p>
       </section>
       <HandDiagram step={step} />
+      <section className="instructions">
+        <div className="steps" role="group" aria-label="Gesture step">
+          {steps.map(([name], index) => (
+            <Button
+              key={name}
+              variant="choice"
+              aria-pressed={step === index}
+              onClick={() => setStep(index)}
+            >
+              {name}
+            </Button>
+          ))}
+        </div>
+        <Notice tone="info" className="explanation">
+          {steps[step]?.[1]}
+        </Notice>
+      </section>
     </main>
   );
 }
@@ -123,7 +135,10 @@ function Research() {
           Imagine signing Hello and then Yes. If the system is still processing Hello, it can miss
           the start of Yes. How can we tell where things went wrong?
         </p>
-        <a className="action" href={repository + "/blob/main/docs/PERFORMANCE.md"}>
+        <a
+          className="ui-action ui-primary action"
+          href={repository + "/blob/main/docs/PERFORMANCE.md"}
+        >
           Read the test protocol <span aria-hidden="true">↗</span>
         </a>
       </section>
@@ -155,12 +170,14 @@ function About() {
           SignLab studies five individual gestures made with one hand. It cannot translate a signed
           conversation.
         </p>
-        <Link className="action" to="/">
-          Back to demo <span aria-hidden="true">→</span>
-        </Link>
-        <a className="source" href={repository}>
-          View source <span aria-hidden="true">↗</span>
-        </a>
+        <div className="actions">
+          <Link className="ui-action ui-primary" to="/">
+            Back to demo <span aria-hidden="true">→</span>
+          </Link>
+          <a className="ui-action ui-secondary" href={repository}>
+            View source <span aria-hidden="true">↗</span>
+          </a>
+        </div>
       </section>
       <section className="details">
         <h2>How it works</h2>

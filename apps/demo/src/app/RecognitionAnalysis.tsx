@@ -130,9 +130,9 @@ function SessionNotes({ data }: { data: RecognitionReport }) {
           <table aria-label="False activations">
             <thead>
               <tr>
-                <th>Model</th>
-                <th>At rest ({data.idleMs / 1000} s)</th>
-                <th>Moving ({data.movementMs / 1000} s)</th>
+                <th scope="col">Model</th>
+                <th scope="col">At rest ({data.idleMs / 1000} s)</th>
+                <th scope="col">Moving ({data.movementMs / 1000} s)</th>
               </tr>
             </thead>
             <tbody>
@@ -226,12 +226,12 @@ function Results({ data }: { data: RecognitionReport }) {
           <table aria-label="Automatic outcomes">
             <thead>
               <tr>
-                <th>Model</th>
-                <th>Prompts</th>
-                <th>Correct</th>
-                <th>Wrong</th>
-                <th>Missed</th>
-                <th>Extra</th>
+                <th scope="col">Model</th>
+                <th scope="col">Prompts</th>
+                <th scope="col">Correct</th>
+                <th scope="col">Wrong</th>
+                <th scope="col">Missed</th>
+                <th scope="col">Extra</th>
               </tr>
             </thead>
             <tbody>
@@ -279,10 +279,10 @@ function Results({ data }: { data: RecognitionReport }) {
               <table aria-label="Error patterns">
                 <thead>
                   <tr>
-                    <th>Model</th>
-                    <th>Boundary sensitive</th>
-                    <th>Same wrong label</th>
-                    <th>Ambiguous</th>
+                    <th scope="col">Model</th>
+                    <th scope="col">Boundary sensitive</th>
+                    <th scope="col">Same wrong label</th>
+                    <th scope="col">Ambiguous</th>
                   </tr>
                 </thead>
                 <tbody>

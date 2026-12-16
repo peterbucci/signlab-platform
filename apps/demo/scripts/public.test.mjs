@@ -13,21 +13,27 @@ const root = fileURLToPath(new URL("../", import.meta.url));
 test("private modules and inline assets cannot enter the visitor build", async () => {
   for (const [file, injection, reason] of [
     [
-      "main.tsx",
+      "public/main.tsx",
       'void import("../app/Sessions").then(console.log);',
       /outside the visitor application/,
     ],
     [
-      "main.tsx",
+      "ui/Controls.tsx",
+      'void import("../app/Sessions").then(console.log);',
+      /outside the visitor application/,
+    ],
+    [
+      "public/main.tsx",
       'void import("../sessions/files.ts?raw").then(console.log);',
       /outside the visitor application/,
     ],
     [
-      "main.tsx",
+      "public/main.tsx",
       'console.log(new URL("../sessions/session.ts?inline", import.meta.url));',
       /Unreviewed visitor asset/,
     ],
-    ["visitor.css", '@import "../app/sessionEditor.css";', /Unreviewed visitor asset/],
+    ["ui/controls.css", '@import "../app/sessionEditor.css";', /Unreviewed visitor asset/],
+    ["public/visitor.css", '@import "../app/sessionEditor.css";', /Unreviewed visitor asset/],
   ]) {
     await assert.rejects(
       build({
@@ -39,7 +45,7 @@ test("private modules and inline assets cannot enter the visitor build", async (
             name: "test-inject-private-import",
             enforce: "pre",
             async load(id) {
-              if (normalizePath(id).endsWith("/src/public/" + file)) {
+              if (normalizePath(id).endsWith("/src/" + file)) {
                 return injection + "\n" + (await readFile(id, "utf8"));
               }
             },
