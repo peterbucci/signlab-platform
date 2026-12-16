@@ -97,8 +97,8 @@ function Comparison({ results }: { results: BoundaryReport["results"] }) {
       </div>
       <p className="tip">
         Each row compares the original and test setting on the same sign prompts. Gains count newly
-        correct answers. Losses count previously correct answers that changed. Simulated settings
-        assume the browser would show every prediction.
+        correct answers. Losses count previously correct answers that changed. Read each arrow from
+        original to test on matched prompts. Different settings can exclude different prompts.
       </p>
       <div className="table-scroll" tabIndex={0} role="region" aria-label="Detector comparisons">
         <table aria-label="Gesture boundary comparisons">
@@ -116,7 +116,7 @@ function Comparison({ results }: { results: BoundaryReport["results"] }) {
                 "Extras",
                 "Rest/min",
                 "Motion/min",
-                "Wait p95",
+                "Wait p95 (ms)",
               ].map((column) => (
                 <th key={column} scope="col">
                   {column}
@@ -129,6 +129,12 @@ function Comparison({ results }: { results: BoundaryReport["results"] }) {
               const { idle, movement } = metrics.models[index]!;
               const { matched, total, excluded, baseline, candidate, gains, regressions } =
                 scores(metrics);
+              function pair(before: number | null, after: number | null, digits = 0) {
+                const original = before?.toFixed(digits) ?? "—";
+                const test = after?.toFixed(digits) ?? "—";
+                if (recipe.id === "live" || (before === null && after === null)) return original;
+                return original + " → " + test;
+              }
               return (
                 <tr key={recipe.id}>
                   <th scope="row" className={shortlisted ? "correct" : undefined}>
@@ -145,15 +151,11 @@ function Comparison({ results }: { results: BoundaryReport["results"] }) {
                   </td>
                   <td>{matched ? gains : "—"}</td>
                   <td>{matched ? regressions : "—"}</td>
-                  <td>{matched ? candidate.missed : "—"}</td>
-                  <td>{matched ? candidate.extra : "—"}</td>
-                  <td>{idle.candidate.perMinute?.toFixed(1) ?? "—"}</td>
-                  <td>{movement.candidate.perMinute?.toFixed(1) ?? "—"}</td>
-                  <td>
-                    {metrics.simulatedWaitMs.p95 === null
-                      ? "—"
-                      : Math.round(metrics.simulatedWaitMs.p95) + " ms"}
-                  </td>
+                  <td>{matched ? pair(baseline.missed, candidate.missed) : "—"}</td>
+                  <td>{matched ? pair(baseline.extra, candidate.extra) : "—"}</td>
+                  <td>{pair(idle.baseline.perMinute, idle.candidate.perMinute, 1)}</td>
+                  <td>{pair(movement.baseline.perMinute, movement.candidate.perMinute, 1)}</td>
+                  <td>{pair(metrics.baselineWaitMs.p95, metrics.simulatedWaitMs.p95)}</td>
                 </tr>
               );
             })}
@@ -161,10 +163,11 @@ function Comparison({ results }: { results: BoundaryReport["results"] }) {
         </table>
       </div>
       <p className="tip">
-        The final three columns cover all signs and controls. Rest and motion show false activations
-        per minute during no-sign checks. Wait p95 is the 95th percentile of simulated delays from
-        last movement to clip completion. Browser display latency is unavailable. A dash means there
-        is insufficient data.
+        The sign filter leaves the final three columns unchanged. Rest and motion show false
+        activations per minute of matched no-sign checks. Wait p95 is the 95th percentile of
+        simulated delays from last movement to clip completion. The simulation assumes every
+        prediction is shown. Browser display latency is unavailable. A dash means there is
+        insufficient data.
       </p>
       <details>
         <summary>Recording quality and exclusions</summary>

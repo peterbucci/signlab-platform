@@ -47,6 +47,16 @@ async function verifyBenchmark(page) {
   await page.getByRole("button", { name: "Download benchmark" }).waitFor();
   const report = await downloadJson(page, "Download benchmark", "signlab-boundaries.json");
   const { parity, results, captureHashesVerified, decision } = report;
+  const table = page.getByRole("table", { name: "Gesture boundary comparisons" });
+  const pauseRow = table.getByRole("row").filter({ hasText: "Allow 3 more pause frames" });
+  const { baselineWaitMs, simulatedWaitMs } = results.find(
+    ({ recipe }) => recipe.id === "bridge-pause",
+  ).metrics;
+  check(
+    (await pauseRow.getByRole("cell").last().innerText()) ===
+      baselineWaitMs.p95.toFixed(0) + " → " + simulatedWaitMs.p95.toFixed(0),
+    "demo.replay.matchedDelay",
+  );
   check(
     captureHashesVerified &&
       parity.passed &&
