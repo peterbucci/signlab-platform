@@ -1,6 +1,7 @@
 import { Link, NavLink, Navigate, Route, Routes } from "react-router-dom";
 
 import { Replay } from "./Replay";
+import { Sessions } from "./Sessions";
 import { Demo } from "./Demo";
 import { Accuracy } from "./Accuracy";
 import { installedModels } from "../modelBundle/comparisonModels";
@@ -69,8 +70,9 @@ function Guide() {
         )}
       </ol>
       <p>
-        The app saves no video. Diagnostic downloads include private hand coordinates. Leaving the
-        demo or hiding the tab stops the camera.
+        Demo and Accuracy save no video. Diagnostic downloads include private hand coordinates. Use{" "}
+        <Link to="/sessions">Sessions</Link> to record and annotate approved local footage. Leaving
+        the demo or hiding the tab stops the camera.
       </p>
       <Link className="primary" to="/">
         <Icon name="camera" /> Back to demo
@@ -113,6 +115,10 @@ export function App() {
                 Replay
               </NavLink>
             )}
+            <NavLink to="/sessions">
+              <Icon name="sessions" />
+              Sessions
+            </NavLink>
             <NavLink to="/guide">
               <Icon name="guide" />
               Guide
@@ -128,6 +134,7 @@ export function App() {
         <Route path="/" element={<Demo />} />
         {installedModels.length > 0 && <Route path="/accuracy" element={<Accuracy />} />}
         {installedModels.length > 0 && <Route path="/replay" element={<Replay />} />}
+        <Route path="/sessions" element={<Sessions />} />
         <Route path="/guide" element={<Guide />} />
         <Route path="*" element={<Navigate replace to="/" />} />
       </Routes>

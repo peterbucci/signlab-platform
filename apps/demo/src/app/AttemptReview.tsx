@@ -134,8 +134,8 @@ export function AttemptReview({
           ) : (
             <p className="tip">
               {discard && "Download diagnostics for all recorded attempts or save just one below. "}
-              The private JSON includes hand coordinates and predictions. The app saves no video and
-              uploads nothing.
+              The private JSON includes hand coordinates and predictions. Accuracy saves no video
+              and uploads nothing.
             </p>
           )}
           <div className="review-attempts row">

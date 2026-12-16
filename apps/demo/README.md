@@ -16,6 +16,28 @@ On a clean checkout, **Preview only** lets you check camera access without makin
 UI development with Vite hot reload, use `npm run dev`. Neither mode requires Python or a research
 API.
 
+## Record and annotate a signing session
+
+Open **Sessions** on the local demo in desktop Chrome or Edge. No recognition models are required.
+Check the [permission and collection protocol](../../docs/EVALUATION.md) first. Only use approved
+recordings. Keep all files in private storage outside the repository.
+
+1. Enter the signer and approval IDs, retention deadline and permitted use. Confirm current
+   permission. **Start camera** shows a silent, unmirrored preview.
+2. Try **Guided practice** for one minute (about 830 MB) or choose a longer plan. Select **Record
+   session**, choose a private folder and keep the tab visible. **Stop recording** finishes early.
+   Wait for the video and its timing file to be checked.
+3. Scrub or step to the first frame and choose **Set start**. On the last included frame, choose
+   **Set end**. Choose a label, any observed scenarios and the review status, then **Add interval**.
+   With the timeline focused, Space plays or pauses and I and O mark frames.
+4. **Download review** saves a new copy of the edits. Keep it beside the Y4M video. To resume,
+   choose **Open recording**, enter the same permission details and select the video and latest
+   review JSON together. **Export manifest** prepares reviewed intervals for offline checks.
+
+The recorder never labels a sign from a prompt. Camera timing problems can restrict a take to draft
+review. See the [session guide](../../docs/EVALUATION.md#record-and-review-in-the-browser) for the
+timing rules, approved external files and combining several takes.
+
 ## Enable local recognition
 
 Use the original private desktop checkpoints for local evaluation. The launcher verifies the exports
@@ -44,7 +66,7 @@ but its saved graph uses dense layers and attention.
 Select a model while the camera is stopped. **Compare on the same gesture** runs all installed
 classifiers on one shared tensor. The primary controls the headline and optional speech. Leave
 comparison off for the least work per prediction. Only the selected models load on camera start. The
-demo saves no video or gesture history.
+Demo tab saves no video or gesture history.
 
 All three request 30 FPS and track one hand without pose estimation. Motion uses x, y and z for all
 21 hand landmarks. A clip starts on the third consecutive moving frame and ends after six quiet
@@ -370,10 +392,13 @@ npm run test:staging
 npm run build
 npx playwright install chromium
 npm run test:browser
+npm run test:sessions
 ```
 
 The build checks the model-free `dist/` output. The browser smoke test exercises permission denial,
-retry, stop and navigation. With the private assets available, also run the following check.
+retry, stop and navigation. The Sessions test uses synthetic video and a simulated folder picker. It
+also runs the Python 3.10+ audit on a short, deliberately incomplete sample. With the private assets
+available, also run the following check.
 
 ```sh
 npm run test:local -- --comparison-root="<export-directory>" --task-root="<task-directory>"
@@ -459,4 +484,5 @@ Run `npm run --silent benchmark:reference -- --pairs=1 --seconds=3` for a quick 
 model. Add `--model=desktop-tcn` or `--model=desktop-lstm` to test another export. Use
 `npm run --silent benchmark:compare -- --pairs=1 --seconds=3` to run each model separately. The
 [benchmark guide](../../docs/PERFORMANCE.md) covers the generated 30 FPS camera, optional approved
-video and separate synthetic classifier timings. Ordinary demo builds leave recording disabled.
+video and separate synthetic classifier timings. Ordinary demo builds leave performance tracing
+disabled.

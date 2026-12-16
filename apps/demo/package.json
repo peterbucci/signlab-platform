@@ -21,11 +21,13 @@
     "test:staging": "node --test scripts/*.test.mjs benchmark/*.test.mjs",
     "test:browser": "node browser/smoke.mjs",
     "test:local": "node browser/local.mjs",
+    "test:sessions": "node browser/sessions.mjs",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.node.json"
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "1.0.1",
+    "@noble/hashes": "2.4.0",
     "ajv": "8.20.0",
     "onnxruntime-web": "1.29.0",
     "react": "19.2.8",

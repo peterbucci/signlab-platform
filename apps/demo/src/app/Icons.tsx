@@ -1,4 +1,6 @@
 const paths = {
+  sessions:
+    "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM3 8h18M3 16h18M9 3v5m6-5v5M9 16v5m6-5v5",
   camera: "M5 5h9q2 0 2 2v10q0 2-2 2H5q-2 0-2-2V7q0-2 2-2Zm11 5 5-3v10l-5-3",
   lock: "M7 10V7a5 5 0 0 1 10 0v3m-10 0h10q2 0 2 2v7q0 2-2 2H7q-2 0-2-2v-7q0-2 2-2Zm5 4v3",
   flip: "M12 3v2m0 3v2m0 4v2m0 3v2M8 5 3 9v6l5 4Zm8 0 5 4v6l-5 4Z",
