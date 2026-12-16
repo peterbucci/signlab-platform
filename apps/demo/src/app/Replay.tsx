@@ -14,7 +14,7 @@ import "./replay.css";
 type State =
   | { phase: "preparing" | "discarded" }
   | { phase: "running"; progress?: { completed: number; total: number } }
-  | { phase: "ready" | "failed"; error?: string }
+  | { phase: "ready" | "failed"; error?: string; next?: "test" | "recording" }
   | { phase: "benchmark"; report: BoundaryReport }
   | { phase: "complete"; report: ReplayReport };
 
@@ -74,11 +74,46 @@ function useReplay() {
     // display native parse errors, which can contain private data from the file.
     let data;
     try {
+      if (/\.(y4m|mp4|webm|mov)$/i.test(file.name) || file.type.startsWith("video/")) {
+        setState({
+          phase: "ready",
+          error:
+            "A video cannot be scored here. For a SignLab video, open the Y4M and its review JSON together.",
+          next: "recording",
+        });
+        return;
+      }
       if (file.size > maxBytes)
         throw new DiagnosticImportError("Choose a diagnostic file up to 64 MiB.");
       const text = await file.text();
       if (signal.aborted) return;
-      data = parseDiagnostics(JSON.parse(text));
+      const parsed: unknown = JSON.parse(text);
+      // Use known format tags only to explain a wrong file. Always validate
+      // diagnostic content independently before passing it to a model.
+      if (parsed && typeof parsed === "object" && "format" in parsed) {
+        switch (parsed.format) {
+          case "signlab-session-review/1":
+          case "signlab-sessions/1":
+            setState({
+              phase: "ready",
+              error:
+                "This file describes a video. To continue labeling, select the original Y4M and its latest review JSON together.",
+              next: "recording",
+            });
+            return;
+          case "signlab-guided-accuracy/1":
+          case "signlab-paired-analysis/1":
+          case "signlab-boundary-benchmark/1":
+            setState({
+              phase: "ready",
+              error:
+                "This report has no hand coordinates. Choose Download attempt or Download diagnostics from a test with gesture review enabled.",
+              next: "test",
+            });
+            return;
+        }
+      }
+      data = parseDiagnostics(parsed);
       if (benchmark && data.models.length !== 3)
         throw new DiagnosticImportError(
           "Choose development diagnostics recorded with all three models, or uncheck the benchmark to replay saved clips.",
@@ -90,7 +125,7 @@ function useReplay() {
           error:
             error instanceof DiagnosticImportError
               ? error.message
-              : "Could not read this file. Choose a diagnostic JSON download from Accuracy.",
+              : "Could not read this file. Choose a diagnostic JSON from Guided Recognition Test.",
         });
       return;
     }
@@ -136,9 +171,10 @@ export function Replay() {
     <main className="wrap accuracy replay">
       <div className="heading">
         <div>
-          <h1>Gesture replay</h1>
+          <h1>Re-evaluate Saved Attempts</h1>
           <p className="intro">
-            Compare classifiers on the same saved hand movement, with the camera off.
+            Compare how the installed models recognize the same saved movement. The camera stays
+            off.
           </p>
         </div>
         {state.phase === "complete" || state.phase === "benchmark" || state.phase === "running" ? (
@@ -157,15 +193,16 @@ export function Replay() {
       ) : (
         <section className="panel replay-import">
           <div>
-            <h2>Open a saved attempt or session</h2>
-            <p className="tip">
-              In <Link to="/accuracy">Accuracy</Link>, enable gesture review and choose{" "}
-              <strong>Download attempt</strong> or <strong>Download diagnostics</strong>. The
-              summary alone has no hand coordinates.
+            <h2>Open a guided test download</h2>
+            <p className="tip" id="diagnostic-input-help">
+              Choose a JSON file with hand coordinates from <strong>Download attempt</strong> or{" "}
+              <strong>Download diagnostics</strong>. Score summaries and video recordings won’t
+              work. Your file stays in this tab.
             </p>
             <p className="tip">
-              Choose a private JSON file to start. Your file stays in this tab. Leaving clears the
-              replay.
+              Need a file? In <Link to="/accuracy">Guided Recognition Test</Link>, turn on{" "}
+              <strong>Review gestures after the test</strong> before you begin. Save the diagnostics
+              from the results.
             </p>
             {(state.phase === "ready" || state.phase === "preparing") && (
               <div className="boundary-option">
@@ -193,6 +230,7 @@ export function Replay() {
                   <input
                     type="file"
                     accept=".json,application/json"
+                    aria-describedby="diagnostic-input-help"
                     disabled={state.phase !== "ready"}
                     onChange={(event) => {
                       const file = event.target.files?.[0];
@@ -227,7 +265,9 @@ export function Replay() {
             </p>
             {"error" in state && state.error && (
               <p role="alert" className="warning">
-                {state.error}
+                {state.error}{" "}
+                {state.next === "recording" && <Link to="/sessions">Record &amp; Annotate</Link>}
+                {state.next === "test" && <Link to="/accuracy">Guided Recognition Test</Link>}
               </p>
             )}
           </div>

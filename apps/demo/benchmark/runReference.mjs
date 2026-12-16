@@ -95,6 +95,7 @@ async function measurePass({ context, traffic }, server, { seconds, profile, mod
   try {
     await page.goto(server.origin);
     await waitMode(page, "Recognition");
+    await page.locator(".model-settings summary").click();
     const selector = page.getByRole("combobox", { name: "Model", exact: true });
     await selector.selectOption(modelId);
     check((await selector.inputValue()) === modelId, "benchmark.desktop.selection");

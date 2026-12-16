@@ -178,20 +178,23 @@ export function Results({
             </p>
           </div>
         )}
-        <dl>
-          <div>
-            <dt>Hands</dt>
-            <dd>{diagnostics?.detectedHands ?? 0}</dd>
-          </div>
-          <div>
-            <dt>Processed</dt>
-            <dd data-testid="processed-frames">{diagnostics?.processedFrames ?? 0}</dd>
-          </div>
-          <div>
-            <dt>Dropped</dt>
-            <dd data-testid="dropped-frames">{diagnostics?.droppedFrames ?? 0}</dd>
-          </div>
-        </dl>
+        <details className="tracking-details">
+          <summary>Tracking details</summary>
+          <dl>
+            <div>
+              <dt>Hands</dt>
+              <dd>{diagnostics?.detectedHands ?? 0}</dd>
+            </div>
+            <div>
+              <dt>Processed</dt>
+              <dd data-testid="processed-frames">{diagnostics?.processedFrames ?? 0}</dd>
+            </div>
+            <div>
+              <dt>Dropped</dt>
+              <dd data-testid="dropped-frames">{diagnostics?.droppedFrames ?? 0}</dd>
+            </div>
+          </dl>
+        </details>
         {snapshot?.failureCode === "live.recognition.slow" && (
           <p className="warning" role="status">
             Tracking slowed. Pause briefly, then repeat your sign.
@@ -203,6 +206,9 @@ export function Results({
       </section>
       <section className="panel">
         <h2>Try a gesture</h2>
+        <p className="tip prompt-note">
+          Choose a sign for instructions. Your choice doesn’t influence the prediction.
+        </p>
         <div className="choices">
           {(Object.keys(prompts) as Gesture[]).map((key) => (
             <button

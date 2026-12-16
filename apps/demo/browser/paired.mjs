@@ -2,7 +2,7 @@ import { sweep } from "../benchmark/synthetic.mjs";
 import { check, downloadJson } from "./checks.mjs";
 
 const button = (page, name) => page.getByRole("button", { name, exact: true });
-const analysis = (page) => page.getByRole("region", { name: "Recognition analysis" });
+const analysis = (page) => page.getByRole("region", { name: "Error Analysis" });
 const download = (page) => downloadJson(page, "Download analysis", "signlab-analysis.json");
 
 export async function pairedPrompts({ page, step }, review) {

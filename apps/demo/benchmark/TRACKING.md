@@ -21,9 +21,9 @@ an approved 640 x 480, 30 FPS file. Score annotated development recordings at th
 [the replay runner](../README.md#measure-a-reviewed-development-session). Use 30 FPS for desktop
 qualification. Keep older 20 FPS sessions separate. Keep recordings and annotations private.
 
-For a live comparison, choose [Accuracy](../README.md#guided-accuracy-test). This uses the same
-detected clip for every installed model. Benchmark each model separately to measure the cost of
-running it alone.
+For a live comparison, open **Evaluation** and choose
+[Guided Recognition Test](../README.md#guided-accuracy-test). This uses the same detected clip for
+every installed model. Benchmark each model separately to measure the cost of running it alone.
 
 The [historical tracking trials](../../../docs/PERFORMANCE.md#hand-only-trial-43) used a different
 classifier, input contract and camera rate. Their pose and delegate flags are retired.

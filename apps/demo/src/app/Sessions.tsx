@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import { installedModels } from "../modelBundle/comparisonModels";
 import { downloadPrivate, openSession } from "../sessions/files";
 import { MediaError } from "../sessions/media";
 import {
@@ -112,10 +114,16 @@ function OpenRecording({
   return (
     <div className="session-open">
       <h2>Continue a review</h2>
-      <p className="tip">
-        Select the Y4M video and its latest review JSON together. Use the same permission details as
-        before. The video stays on this device.
+      <p className="tip" id="recording-input-help">
+        Select the original Y4M video and its latest review JSON together. Use the same permission
+        details as before. The video stays on this device.
       </p>
+      {installedModels.length > 0 && (
+        <p className="tip">
+          For hand coordinates saved from a guided test, use{" "}
+          <Link to="/replay">Re-evaluate Saved Attempts</Link>.
+        </p>
+      )}
       <details>
         <summary>Opening an external Y4M without a review file?</summary>
         <p className="tip">
@@ -143,6 +151,7 @@ function OpenRecording({
         <input
           type="file"
           accept=".y4m,.json"
+          aria-describedby="recording-input-help"
           multiple
           disabled={!ready || progress !== null}
           onChange={(e) => {
@@ -189,9 +198,11 @@ function Setup({ onOpen }: { onOpen: Open }) {
     <>
       <div className="heading">
         <div>
-          <h1>Signing sessions</h1>
+          <h1>Record &amp; Annotate</h1>
           <p className="intro">
-            Record a continuous take, then mark exactly when each sign starts and ends.
+            {mode === "record"
+              ? "Confirm permission, record a video, then mark where each sign starts and ends."
+              : "Confirm permission, then open your video and review file to continue labeling."}
           </p>
         </div>
         <div className="session-mode" role="group" aria-label="Session source">
@@ -385,10 +396,10 @@ function Review({
         }}
       />
       <section className="panel session-final">
-        <h2>Prepare for replay</h2>
+        <h2>Prepare for offline evaluation</h2>
         <p className="tip">
-          Only reviewed intervals count. Unmarked time stays unknown. Save a review JSON to keep
-          unfinished work. The manifest contains private labels and timing.
+          Only reviewed intervals count. Unmarked time stays unknown. Choose Download review to
+          resume later. Export manifest saves the labels and timing for offline video evaluation.
         </p>
         {problem ? (
           <p className="session-caution">{problem}</p>

@@ -124,6 +124,27 @@ describe("reviewing the original camera clock", () => {
 });
 
 describe("resuming an approved review", () => {
+  it("explains which files to reopen before reading private video", async () => {
+    const {
+      media: { file: video },
+      permission,
+    } = example();
+    const read = vi.spyOn(video, "slice");
+    const open = (files: File[]) =>
+      openSession(files, permission, "", "", new AbortController().signal, vi.fn());
+    const diagnostics = new File([], "private.json");
+    const load = vi
+      .fn()
+      .mockResolvedValue(JSON.stringify({ format: "signlab-guided-diagnostics/2" }));
+    diagnostics.text = load;
+    await expect(open([diagnostics])).rejects.toThrow(/Y4M.*review JSON/);
+    expect(load).not.toHaveBeenCalled();
+    await expect(open([video, diagnostics])).rejects.toThrow(/Re-evaluate Saved Attempts/);
+    load.mockResolvedValue(JSON.stringify({ format: "signlab-guided-accuracy/1" }));
+    await expect(open([video, diagnostics])).rejects.toThrow(/Download review/);
+    expect(read).not.toHaveBeenCalled();
+  });
+
   it("checks retention, capture dates and private IDs", () => {
     const { permission: p } = example();
     expect(permissionIssue(p, date(-721))).toMatch(/730/);

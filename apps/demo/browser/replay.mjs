@@ -83,13 +83,29 @@ export async function verifyReplay({ page, ids, traffic, step }, selected, sessi
   for (const { file, benchmark } of cases) {
     step("prepare local classifiers for replay");
     if (file === selected) {
-      await page
-        .getByRole("navigation", { name: "Main" })
-        .getByRole("link", { name: "Replay" })
-        .click();
+      const nav = page.getByRole("navigation", { name: "Main" });
+      await nav.getByRole("button", { name: "Evaluation" }).click();
+      await nav.getByRole("link", { name: "Re-evaluate Saved Attempts" }).click();
       await page.waitForURL("**/#/replay");
     } else await page.getByRole("button", { name: "Prepare models" }).click();
     await input.waitFor({ state: "attached", timeout: 60000 });
+    if (file === selected) {
+      step("wrong-file recovery without losing the prepared models");
+      for (const [format, path] of [
+        ["signlab-guided-accuracy/1", "accuracy"],
+        ["signlab-session-review/1", "sessions"],
+      ]) {
+        await input.setInputFiles({
+          name: "synthetic.json",
+          mimeType: "application/json",
+          buffer: Buffer.from(JSON.stringify({ format })),
+        });
+        await page
+          .getByRole("alert")
+          .locator('a[href="#/' + path + '"]')
+          .waitFor();
+      }
+    }
     await page.evaluate(() => {
       const probe = window.__probe;
       probe.replayed = [];

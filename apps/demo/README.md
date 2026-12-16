@@ -9,8 +9,14 @@ npm ci
 
 ## Visitor site
 
-Run `npm run dev` and open the printed URL. Choose **Try an example** to explore an illustrated
-**Hello** at `/#/example`. The example uses no camera, video, model or live prediction.
+Run `npm run dev` and open the printed URL. Use **Menu** on a narrow screen.
+
+1. Start at **Live Demo**. This version uses illustrations. It makes no predictions and never asks
+   for camera access.
+2. Choose **Try an example** or **Explore**. Step through **Start**, **Move** and **Finish** to see
+   how the tracked points move during **Hello**.
+3. Open **Research** for the study question and evaluation method. **About** explains how the system
+   works, covers its limits and links to the source. Choose **Live Demo** to return home.
 
 Run `npm run build` to generate and check the visitor site in `dist/`. Only the contents of this
 directory belong in a static preview. Keep the development server, local tools and private assets
@@ -24,20 +30,37 @@ From `apps/demo`, run the local launcher with the same dependencies.
 npm run demo
 ```
 
-Open the printed loopback URL (normally `http://127.0.0.1:4176/`). Choose **Start camera** and allow
-video access. **Stop camera** releases the camera. Press Ctrl+C in the terminal to stop the server.
-Use `npm run demo -- --port=4177` if the default port is busy.
+Open the printed loopback URL (normally `http://127.0.0.1:4176/`). In **Live Recognition**, choose
+**Start camera** and allow video access. Keep one hand in view. With recognition enabled, start at
+rest, make one gesture and pause at rest again. Choosing a prompt changes the instructions only.
+**Camera Help** covers framing, permission errors and missed signs. **Stop camera** releases the
+camera. Press Ctrl+C in the terminal to stop the server. Use `npm run demo -- --port=4177` if the
+default port is busy.
 
 On a clean checkout, **Preview only** lets you check camera access without making predictions.
-**Sessions** works without recognition assets. **Accuracy** and **Replay** require the
-[local models and tracker](#enable-local-recognition). Neither the visitor site nor the local tools
-require Python or a research API to run. See the
-[route and feature matrix](../../docs/ARCHITECTURE.md#browser-routes-and-data-flow) for the data
-each mode uses.
+**Record & Annotate** works without recognition assets. **Evaluation** requires the
+[local models and tracker](#enable-local-recognition). The visitor site and local tools both run
+without Python or a research API. Use **Menu** on narrow screens. See the
+[navigation map](../../docs/ARCHITECTURE.md#local-navigation-and-existing-bookmarks) for earlier
+names and bookmarks.
+
+### Open saved work
+
+- **Compare a saved attempt.** In **Evaluation**, open **Guided Recognition Test** and enable
+  **Review gestures after the test** before starting. Use **Download attempt** for one prompt or
+  **Download diagnostics** for all recorded attempts. Save the file before leaving the test. Open
+  **Evaluation** → **Re-evaluate Saved Attempts**, then choose the file under **Diagnostic JSON**.
+  The models compare the saved hand coordinates with the camera off.
+- **Resume video annotation.** Choose **Record & Annotate** → **Open recording**. Confirm the
+  original permission details and select the `.y4m` video and latest `.review.private.json` file
+  together. Check each interval and choose **Download review** to save changes.
+- **Only have a score summary?** It contains no hand coordinates. Find the diagnostic file or repeat
+  the guided test with review enabled. A video and its review file cannot replace a diagnostic
+  export.
 
 ## Record and annotate a signing session
 
-Open **Sessions** on the local demo in desktop Chrome or Edge. No recognition models are required.
+Open **Record & Annotate** locally in desktop Chrome or Edge. No recognition models are required.
 Check the [permission and collection protocol](../../docs/EVALUATION.md) first. Only use approved
 recordings. Keep all files in private storage outside the repository.
 
@@ -82,10 +105,10 @@ Only four original runs had scored desktop attempts. GRU #354 scored 45/100 live
 53/62 on clips. The shortlist prioritizes live results. The historical registry called #459 `mamba`,
 but its saved graph uses dense layers and attention.
 
-Select a model while the camera is stopped. **Compare on the same gesture** runs all installed
-classifiers on one shared tensor. The primary controls the headline and optional speech. Leave
-comparison off for the least work per prediction. Only the selected models load on camera start. The
-Demo tab saves no video or gesture history.
+Open **Model settings** while the camera is stopped. **Compare on the same gesture** runs all
+installed classifiers on one shared tensor. The primary controls the headline and optional speech.
+Leave comparison off for the least work per prediction. Only the selected models load on camera
+start. **Live Recognition** saves no video or gesture history.
 
 All three request 30 FPS and track one hand without pose estimation. Motion uses x, y and z for all
 21 hand landmarks. A clip starts on the third consecutive moving frame and ends after six quiet
@@ -132,9 +155,10 @@ npm run demo -- --comparison-root="<export-directory>" --task-root="<task-direct
 
 ## Guided accuracy test
 
-With the local models installed, choose **Accuracy** and **Start camera**. Frame one signing hand in
-the mirrored preview. Choose **Begin test** and keep the tab visible. Every installed desktop
-classifier sees the same detected clip, regardless of the selection in Demo.
+With the local models installed, choose **Evaluation** → **Guided Recognition Test** and **Start
+camera**. Frame one signing hand in the mirrored preview. Choose **Begin test** and keep the tab
+visible. Every installed desktop classifier sees the same detected clip, regardless of the selection
+in **Live Recognition**.
 
 - Leave **Advance automatically** checked for a hands-free test of about six minutes. Landmark
   review is off by default. Check **Review gestures after the test** to inspect attempts afterward.
@@ -196,8 +220,8 @@ Review keeps coordinates in tab memory starting at **Begin test**. At 30 FPS eac
 normally includes two seconds of preparation and up to one second of settling, extended when a
 scored clip finishes later. Capture is bounded to 60 prompts with at most 240 processed samples per
 action and 120 per preparation or final pause. The panel flags truncated windows. **Discard
-diagnostics** clears the review while leaving your scorecard available. **New test**, leaving
-Accuracy or leaving the page also clears diagnostics. No camera images are retained.
+diagnostics** clears the review while leaving your scorecard available. Starting a **New test** or
+leaving the test page also clears diagnostics. No camera images are retained.
 
 **Download attempt** saves just the selected prompt and its surrounding context. After the test,
 **Download diagnostics** saves all recorded attempts. Both write private local JSON files in
@@ -248,16 +272,16 @@ generated input and require the local assets described above.
 
 ### Compare automatic and reviewed recognition
 
-For a private guided run, start the local demo with the three verified desktop models. In
-**Accuracy**, turn on **Hide predictions until review** and turn off **Advance automatically**. Sign
-once per prompt. Mark where the movement actually started and ended, then choose **Save and
-compare** before seeing the prediction. Include the rest and movement checks. If you cannot select a
-valid interval, reveal the original and continue. Record difficult attempts too.
+For a private guided run, start the local demo with the three verified desktop models. In **Guided
+Recognition Test**, turn on **Hide predictions until review** and turn off **Advance
+automatically**. Sign once per prompt. Mark where the movement actually started and ended, then
+choose **Save and compare** before seeing the prediction. Include the rest and movement checks. If
+you cannot select a valid interval, reveal the original and continue. Record difficult attempts too.
 
-After the test, finish reviewing or explicitly reveal the remaining results. **Recognition
-analysis** compares the original and reviewed scores by model. Select a sign to narrow the
-comparison. A partial test is useful for checking the workflow. For development evidence, complete
-all rounds, inspect exclusions and control durations, and repeat the run before drawing conclusions.
+After the test, finish reviewing or explicitly reveal the remaining results. **Error Analysis**
+compares the original and reviewed scores by model. Select a sign to narrow the comparison. A
+partial test is useful for checking the workflow. For development evidence, complete all rounds,
+inspect exclusions and control durations, and repeat the run before drawing conclusions.
 
 - The original scorecard counts every completed prompt, including early prompts when recording
   started late. Extra visible guesses are counted separately. Rest and ordinary movement each have
@@ -286,8 +310,8 @@ all rounds, inspect exclusions and control durations, and repeat the run before 
 regardless of the current filter. It contains aggregate counts, timing, model and preprocessing
 versions, and the suggested experiment. No attempt IDs, hand samples, clip boundaries or individual
 predictions are included. Keep development results local and separate from the annotated recordings
-in #42 and qualification evidence in #17. Prior diagnostic files lack first blind reviews, so Replay
-cannot reconstruct a paired score from them.
+in #42 and qualification evidence in #17. Prior diagnostic files lack first blind reviews, so
+re-evaluating them cannot reconstruct a paired score.
 
 Run `npm test -- pairedAnalysis RecognitionAnalysis reviewIdentity observationQuality` for known
 counts, exclusion, privacy and accessibility checks. With local assets installed,
@@ -297,15 +321,15 @@ Synthetic results verify the calculation only.
 
 ### Replay saved gestures
 
-After setup, open **Replay**. The page loads all installed desktop classifiers from the local
-launcher and verifies the model files before enabling **Diagnostic JSON**. Choose a single attempt
-or session download (up to 64 MiB). The camera stays off. Import, comparison and discard work
-offline. The worker closes after scoring. **Discard replay** or leaving Replay clears the results.
-The original download stays on disk.
+After setup, open **Evaluation** → **Re-evaluate Saved Attempts**. The page loads all installed
+desktop classifiers from the local launcher and verifies the model files before enabling
+**Diagnostic JSON**. Choose a single attempt or full guided diagnostic download (up to 64 MiB). The
+camera stays off. Import, comparison and discard work offline. The worker closes after scoring.
+**Discard replay** or leaving the page clears the results. The original download stays on disk.
 
-- Replay checks the diagnostic format, XYZ layout, detector settings, feature plan, timestamps,
+- The app checks the diagnostic format, XYZ layout, detector settings, feature plan, timestamps,
   frame IDs, prompt boundaries and original scores. Each clip must declare the same ordered IDs as
-  its retained observations. Dropped callbacks and missing hands can leave gaps. By default, Replay
+  its retained observations. Dropped callbacks and missing hands can leave gaps. By default, the app
   preserves the saved boundaries. It never fills missing samples. Older version 1 files are still
   accepted, but the original model hashes cannot be verified from those recordings.
 - Every installed model uses its pinned label order and first-maximum decision rule. **Reproduced**
@@ -332,10 +356,10 @@ labels and scores, checks the extra prediction and miss, and requires zero reque
 
 ### Benchmark gesture boundaries offline
 
-In **Replay**, check **Benchmark gesture boundaries** before choosing **Diagnostic JSON**. Use a
-complete guided development session with all three original models, including the rest and ordinary
-movement prompts. Leave #42 sealed sessions and #17 qualification data out of tuning. Isolated sign
-recordings cannot measure false activations between signs.
+In **Re-evaluate Saved Attempts**, check **Benchmark gesture boundaries** before choosing
+**Diagnostic JSON**. Use a complete guided development session with all three original models,
+including the rest and ordinary movement prompts. Leave #42 sealed sessions and #17 qualification
+data out of tuning. Isolated sign recordings cannot measure false activations between signs.
 
 To run the same benchmark from `apps/demo`, install the local assets as above and run
 `npx playwright install chromium` once. Supply the path to your private download.
@@ -351,9 +375,10 @@ error. Exit code 2 means baseline verification failed and the report contains no
 
 - The benchmark merges overlapping context, preserves gaps and resets, and recomputes motion from
   XYZ in source order. It checks original boundaries, retained inputs and every visible prediction,
-  including extras, to the same tolerance as Replay. A mismatch or no verifiable prediction stops
-  the sweep. A truncated window, insufficient history, unfinished movement or unknown visibility can
-  exclude a prompt. Inspect **Recording quality and exclusions** before comparing results.
+  including extras, to the same tolerance as saved-attempt comparison. A mismatch or no verifiable
+  prediction stops the sweep. A truncated window, insufficient history, unfinished movement or
+  unknown visibility can exclude a prompt. Inspect **Recording quality and exclusions** before
+  comparing results.
 - [Sweep v1](resources/boundary-sweep-v1.json) varies one rule at a time. It tests three earlier
   frames, separate start and end thresholds, start and settling counts, cooldown and three extra
   frames for a potential pause. All rules use only observations available at the time. The trigger
@@ -421,8 +446,8 @@ Run these checks with Studio, the API, job workers and database stopped.
 - **Browser** visits the built example and attempts direct links to local tools. Expect no camera
   requests, workers or unexpected network calls. A separate local preview checks permission denial,
   retry, stop and navigation.
-- **Sessions** uses synthetic video and a simulated folder picker. It also runs the Python 3.10+
-  audit on a short, deliberately incomplete sample.
+- **Record & Annotate** uses synthetic video and a simulated folder picker. It also runs the Python
+  3.10+ audit on a short, deliberately incomplete sample.
 
 With the private assets available, also run the following check.
 

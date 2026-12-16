@@ -30,8 +30,12 @@ export function Demo() {
     <main className={showModels ? "wrap with-models" : "wrap"}>
       <div className="heading">
         <div>
-          <h1>Gesture recognition</h1>
-          {!showModels && <p className="intro">Try one of five gestures using your webcam.</p>}
+          <h1>Live Recognition</h1>
+          <p className="intro">
+            {previewOnly
+              ? "Start the camera to check your framing. Predictions are unavailable in preview mode."
+              : "Start the camera, make one gesture and pause to see the model’s guess."}
+          </p>
         </div>
         <span data-testid="mode" className={ready ? "mode ready" : "mode"} role="status">
           {ready && <Icon name="check" />}
@@ -39,45 +43,53 @@ export function Demo() {
         </span>
       </div>
       {showModels && (
-        <div className="model-controls">
-          <label className="model-picker">
-            Model
-            <select
-              disabled={busy}
-              value={demo.selection.primary}
-              aria-describedby="model-hint"
-              onChange={(event) => {
-                const primary = event.target.value;
-                if (isDesktopModel(primary)) demo.selectModels({ ...demo.selection, primary });
-              }}
-            >
-              {installedModels.map((id) => (
-                <option key={id} value={id}>
-                  {modelNames[id]}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="compare-toggle">
-            <input
-              type="checkbox"
-              checked={demo.selection.compare}
-              disabled={busy || installedModels.length < 2}
-              aria-describedby="model-hint"
-              onChange={(event) =>
-                demo.selectModels({ ...demo.selection, compare: event.target.checked })
-              }
-            />
-            Compare on the same gesture
-          </label>
-          <p id="model-hint">
-            {busy
-              ? "Stop the camera to change models."
-              : demo.selection.compare
-                ? "All installed models share one hand tracker and the same gesture."
-                : "Original desktop model. One hand, 30 FPS target."}
-          </p>
-        </div>
+        <details className="model-settings">
+          <summary>
+            Model settings{" "}
+            <span>
+              {demo.selection.compare ? "Comparing models" : modelNames[demo.selection.primary]}
+            </span>
+          </summary>
+          <div className="model-controls">
+            <label className="model-picker">
+              Model
+              <select
+                disabled={busy}
+                value={demo.selection.primary}
+                aria-describedby="model-hint"
+                onChange={(event) => {
+                  const primary = event.target.value;
+                  if (isDesktopModel(primary)) demo.selectModels({ ...demo.selection, primary });
+                }}
+              >
+                {installedModels.map((id) => (
+                  <option key={id} value={id}>
+                    {modelNames[id]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="compare-toggle">
+              <input
+                type="checkbox"
+                checked={demo.selection.compare}
+                disabled={busy || installedModels.length < 2}
+                aria-describedby="model-hint"
+                onChange={(event) =>
+                  demo.selectModels({ ...demo.selection, compare: event.target.checked })
+                }
+              />
+              Compare on the same gesture
+            </label>
+            <p id="model-hint">
+              {busy
+                ? "Stop the camera to change models."
+                : demo.selection.compare
+                  ? "All installed models share one hand tracker and the same gesture."
+                  : "Original desktop model. One hand, 30 FPS target."}
+            </p>
+          </div>
+        </details>
       )}
       <div className="workspace">
         <section aria-label="Camera" className="camera">
@@ -156,7 +168,7 @@ export function Demo() {
               Your video stays in this tab.
             </span>
             <Link to="/guide">
-              Camera guide <Icon name="next" />
+              Camera Help <Icon name="next" />
             </Link>
           </div>
           {(demo.retryAvailable ||

@@ -8,15 +8,31 @@ Run these commands from `apps/demo` after [installing the dependencies](../apps/
 
 | Mode | Routes and actions | Inputs and outputs |
 | --- | --- | --- |
-| Public site · `npm run dev` or `npm run build` | `/` opens the visitor page. **Try an example** opens `/#/example`. | Static assets supply the illustration. No camera permission, model, file picker, uploads or research requests. |
-| Local tools · `npm run demo` without models | `/` offers camera preview. `/#/guide` explains framing. `/#/sessions` records and annotates approved video. | Preview stays in the tab. Sessions can read selected video and review files and write private video, timing, labels and manifests to local storage. |
-| Local tools · `npm run demo` with verified models and hand tracker | Same local routes, plus recognition at `/`, guided testing at `/#/accuracy` and saved-attempt comparison at `/#/replay`. | On-device workers turn frames into hand coordinates and predictions. Guided tests can export scores and optional diagnostics. Replay reads diagnostic JSON locally with the camera off. |
+| Public site · `npm run dev` or `npm run build` | **Live Demo** at `/`, **Explore** at `/#/example`, **Research** at `/#/research` and **About** at `/#/about`. | Static assets supply the illustration. No camera permission, model, file picker, uploads or research requests. |
+| Local tools · `npm run demo` without models | **Live Recognition** opens in preview mode. **Camera Help** and **Record & Annotate** remain available. | Preview stays in the tab. Recording and annotation can read selected video and review files and write private video, timing, labels and manifests to local storage. |
+| Local tools · `npm run demo` with verified models and hand tracker | The same local tools with recognition enabled, plus **Evaluation** for guided tests and saved attempts. | On-device workers turn frames into hand coordinates and predictions. Guided tests can export scores and optional diagnostics. Saved-attempt comparison reads diagnostic JSON locally with the camera off. |
 | Future approved public live release | Keep the example available. Offer an explicit camera start on the visitor page only after release approval. Keep local research routes excluded. | Distribute only reviewed models and matching tracker assets. Process frames on device. Fall back to the example when recognition is unavailable. |
 | Planned local Studio | A separate workspace for datasets, training, experiments and error analysis. Link to the local camera tools through [#87](https://github.com/peterbucci/signlab-platform/issues/87). | Studio will use the research API for job and artifact metadata. Keep private files and inference out of its web client. |
 
-The local launcher serves a temporary build on loopback. Adding desktop exports there cannot enable recognition in the public `dist/` output. Public release checks cover direct links, deferred code and static assets. Keep recordings, annotation files and landmark diagnostics outside the repository and deployment tree. Replay consumes guided-test diagnostics, while Sessions reopens a video with its review file.
+The local launcher serves a temporary build on loopback. Adding desktop exports there cannot enable recognition in the public `dist/` output. Public release checks cover direct links, deferred code and static assets. Keep recordings, annotation files and landmark diagnostics outside the repository and deployment tree.
 
 The public site and model distribution have separate release decisions. An approved live build requires [device qualification](https://github.com/peterbucci/signlab-platform/issues/17) and [review of the exact bundle and its distribution rights](https://github.com/peterbucci/signlab-platform/issues/33). See the [verification commands](../apps/demo/README.md#verify-from-appsdemo) and [release rehearsal](https://github.com/peterbucci/signlab-platform/issues/90).
+
+### Local navigation and existing bookmarks
+
+Open existing local bookmarks at the local launcher's address. The public site sends unknown hash routes back to **Live Demo**. It never forwards visitors to a private workspace.
+
+| Previous name | Current destination | Local route or location |
+| --- | --- | --- |
+| Demo | Live Recognition | `/` |
+| Guide | Camera Help | `/#/guide` beside the camera |
+| Accuracy | Evaluation → Guided Recognition Test | `/#/accuracy` with verified assets |
+| Replay | Evaluation → Re-evaluate Saved Attempts | `/#/replay` with verified assets |
+| Sessions | Record & Annotate | `/#/sessions` |
+| Recognition Analysis | Error Analysis | Within guided test results when gesture review is enabled and scores are visible |
+| Experiments | Experiment Explorer (planned in Studio) | Open the [offline archive](../README.md#open-an-old-experiment) today |
+
+See the [visitor walkthrough](../apps/demo/README.md#visitor-site) and [file guide](../apps/demo/README.md#open-saved-work) for the steps to inspect a saved attempt or resume video annotation.
 
 ## Camera to result
 

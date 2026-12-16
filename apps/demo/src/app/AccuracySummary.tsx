@@ -134,14 +134,14 @@ export function AccuracySummary({
             </table>
           </div>
           <p className="tip">
-            Scores assume you followed each prompt. Only finished windows count. Download the local
-            JSON summary to see which signs were confused. Leaving this page clears the results.
+            Scores assume you followed each prompt. Only completed prompts count. The summary shows
+            which signs were confused. It has no hand coordinates. Leaving clears the results.
           </p>
         </section>
       )}
       <div className="actions">
         <button onClick={restart}>New test</button>
-        <Link to="/">Back to demo</Link>
+        <Link to="/">Back to Live Recognition</Link>
       </div>
     </main>
   );

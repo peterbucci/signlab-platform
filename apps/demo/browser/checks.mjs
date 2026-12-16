@@ -78,10 +78,11 @@ export async function downloadJson(page, name, filename) {
   return json(await download.createReadStream());
 }
 
-export async function createCheckedContext(browser, server, canvasOnly = false) {
+export async function createCheckedContext(browser, server, canvasOnly = false, hasTouch = false) {
   const context = await browser.newContext({
     permissions: canvasOnly ? [] : ["camera"],
     serviceWorkers: "block",
+    hasTouch,
   });
   const allowed = new Set(server.paths);
   const traffic = { forbidden: 0, requests: 0, errors: 0, interceptOnce: new Map() };
@@ -115,7 +116,13 @@ export async function createCheckedContext(browser, server, canvasOnly = false) 
 }
 
 // Keep failures actionable without copying local paths, URLs or candidate inputs to CI logs.
-export async function run(name, prepare, exercise, canvasEngine, { pacedCanvas = false } = {}) {
+export async function run(
+  name,
+  prepare,
+  exercise,
+  canvasEngine,
+  { pacedCanvas = false, hasTouch = false } = {},
+) {
   let server;
   let browser;
   let stage = "setup";
@@ -133,7 +140,7 @@ export async function run(name, prepare, exercise, canvasEngine, { pacedCanvas =
         ? []
         : ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"],
     });
-    const { context, traffic } = await createCheckedContext(browser, server, canvasOnly);
+    const { context, traffic } = await createCheckedContext(browser, server, canvasOnly, hasTouch);
     const page = await context.newPage();
     page.on("pageerror", () => traffic.errors++);
     page.setDefaultTimeout(12000);
@@ -192,7 +199,7 @@ export async function start(page, previousCalls = 0) {
 
 export async function stop(page, viaNavigation = false) {
   if (viaNavigation) {
-    await page.getByRole("link", { name: "Guide", exact: true }).click();
+    await page.getByRole("link", { name: "Camera Help", exact: true }).click();
     await page.waitForURL("**/#/guide");
   } else {
     await page.getByRole("button", { name: "Stop camera", exact: true }).click();
