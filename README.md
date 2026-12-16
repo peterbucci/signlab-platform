@@ -2,17 +2,21 @@
 
 A research workspace for five-gesture recognition, with a browser demo that processes video on the user's device. The conversion separates research jobs from the live camera loop so a slow training run cannot queue webcam requests.
 
-**Available now** · A [standalone browser demo](apps/demo/README.md) and a searchable offline archive of 464 historical runs. React Studio, FastAPI and background training jobs are planned.
+**Available now** · [A camera-free example and local recognition tools](apps/demo/README.md) alongside a searchable offline archive of 464 historical runs. React Studio, FastAPI and background training jobs are planned.
+
+## Try an example without a camera
+
+With Node.js 24.20.0 and npm 11.19.0, run `cd apps/demo`, `npm ci` and `npm run dev`. Open the printed URL and choose **Try an example** to explore the illustrated **Hello** gesture. The visitor site makes no predictions and never requests camera access. Run `npm run build` to prepare its checked static files in `apps/demo/dist/`.
 
 ## Try the camera demo
 
-The [issue #12 implementation](https://github.com/peterbucci/signlab-platform/issues/12) adapts the [original SignLab web app](https://github.com/peterbucci/signlab/tree/c923c4ae82e87f558ca1196b4861b581de29fa13/apps/web). A clean checkout opens in **Preview only** mode. Recognition requires a verified original desktop export and the MediaPipe hand tracker. Trained weights and participant footage stay private.
+After installing the same dependencies, run `npm run demo` from `apps/demo` for the [local camera tools](https://github.com/peterbucci/signlab-platform/issues/12) adapted from the [original SignLab web app](https://github.com/peterbucci/signlab/tree/c923c4ae82e87f558ca1196b4861b581de29fa13/apps/web). On a clean checkout, **Preview only** lets you check your framing and **Sessions** lets you record and annotate approved video. Recognition requires a verified original desktop export and the MediaPipe hand tracker. Trained weights and participant footage stay private.
 
 The demo offers **Dense + Attention #459**, **TCN #439** and **LSTM #417**, in order of their [historical desktop results](docs/MIGRATION.md#what-is-available-immediately). It selects the first installed model. All three use the same single-hand detector and target 30 FPS. Enable **Compare on the same gesture** before starting the camera to compare their predictions on identical input.
 
 Choose [**Accuracy**](apps/demo/README.md#guided-accuracy-test) in the local demo for 50 guided signs and ten no-sign checks. It compares all installed models on the same gestures. Uncheck **Advance automatically** at any time to pause after each prompt. Scores and optional hand coordinates stay in the tab unless you download them. Keep diagnostics private.
 
-Follow the [setup and verification guide](apps/demo/README.md) to run either mode without a research API.
+Follow the [setup and verification guide](apps/demo/README.md) to run either mode without a research API. See the [route and feature matrix](docs/ARCHITECTURE.md#browser-routes-and-data-flow) for how the public and local builds differ.
 
 ## Open an old experiment
 

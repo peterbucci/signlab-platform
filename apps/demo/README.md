@@ -5,6 +5,22 @@ Use Node.js 24.20.0 and npm 11.19.0. From the repository root, run the following
 ```sh
 cd apps/demo
 npm ci
+```
+
+## Visitor site
+
+Run `npm run dev` and open the printed URL. Choose **Try an example** to explore an illustrated
+**Hello** at `/#/example`. The example uses no camera, video, model or live prediction.
+
+Run `npm run build` to generate and check the visitor site in `dist/`. Only the contents of this
+directory belong in a static preview. Keep the development server, local tools and private assets
+off public hosts. Installing models locally leaves this output unchanged.
+
+## Local camera tools
+
+From `apps/demo`, run the local launcher with the same dependencies.
+
+```sh
 npm run demo
 ```
 
@@ -12,9 +28,12 @@ Open the printed loopback URL (normally `http://127.0.0.1:4176/`). Choose **Star
 video access. **Stop camera** releases the camera. Press Ctrl+C in the terminal to stop the server.
 Use `npm run demo -- --port=4177` if the default port is busy.
 
-On a clean checkout, **Preview only** lets you check camera access without making predictions. For
-UI development with Vite hot reload, use `npm run dev`. Neither mode requires Python or a research
-API.
+On a clean checkout, **Preview only** lets you check camera access without making predictions.
+**Sessions** works without recognition assets. **Accuracy** and **Replay** require the
+[local models and tracker](#enable-local-recognition). Neither the visitor site nor the local tools
+require Python or a research API to run. See the
+[route and feature matrix](../../docs/ARCHITECTURE.md#browser-routes-and-data-flow) for the data
+each mode uses.
 
 ## Record and annotate a signing session
 
@@ -395,10 +414,17 @@ npm run test:browser
 npm run test:sessions
 ```
 
-The build checks the model-free `dist/` output. The browser smoke test exercises permission denial,
-retry, stop and navigation. The Sessions test uses synthetic video and a simulated folder picker. It
-also runs the Python 3.10+ audit on a short, deliberately incomplete sample. With the private assets
-available, also run the following check.
+Run these checks with Studio, the API, job workers and database stopped.
+
+- **Staging and build** check that the visitor output excludes private code and assets. The negative
+  tests include a synthetic forbidden file.
+- **Browser** visits the built example and attempts direct links to local tools. Expect no camera
+  requests, workers or unexpected network calls. A separate local preview checks permission denial,
+  retry, stop and navigation.
+- **Sessions** uses synthetic video and a simulated folder picker. It also runs the Python 3.10+
+  audit on a short, deliberately incomplete sample.
+
+With the private assets available, also run the following check.
 
 ```sh
 npm run test:local -- --comparison-root="<export-directory>" --task-root="<task-directory>"

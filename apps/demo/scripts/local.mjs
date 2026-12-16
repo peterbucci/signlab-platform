@@ -84,8 +84,8 @@ async function listen(files, port) {
   };
 }
 
-export async function serve(root, port = 0) {
-  return listen(await staticFiles(root), port);
+export async function serve(root, port = 0, options) {
+  return listen(await staticFiles(root, options), port);
 }
 
 export async function buildSnapshot(
@@ -95,9 +95,30 @@ export async function buildSnapshot(
   profile = false,
   comparisons = [],
 ) {
+  if (Object.keys(process.env).some((key) => key.toUpperCase().startsWith("VITE_SIGNLAB_"))) {
+    throw new Error("demo.environment.invalid");
+  }
+  const { default: react } = await import("@vitejs/plugin-react");
   const root = await mkdtemp(join(tmpdir(), "signlab-demo-"));
   try {
     await build({
+      // The local app is a separate entry in a disposable directory, never a
+      // mode, URL or environment switch in the public application.
+      configFile: false,
+      envDir: false,
+      plugins: [
+        react(),
+        {
+          name: "signlab-local-entry",
+          transformIndexHtml: {
+            order: "pre",
+            handler(html) {
+              if (!html.includes("/src/public/main.tsx")) throw new Error("demo.entry.invalid");
+              return html.replace("/src/public/main.tsx", "/src/main.tsx");
+            },
+          },
+        },
+      ],
       root: appRoot,
       logLevel: "silent",
       publicDir: false,
@@ -109,7 +130,7 @@ export async function buildSnapshot(
         "import.meta.env.SIGNLAB_BENCHMARK": JSON.stringify(benchmark),
       },
     });
-    return await staticFiles(root, { local: recognition });
+    return await staticFiles(root, { local: true });
   } finally {
     // The staged build is disposable. Model bytes never enter the temporary directory,
     // normal dist or browser scripts. Nothing on disk needs cleanup after startup.
