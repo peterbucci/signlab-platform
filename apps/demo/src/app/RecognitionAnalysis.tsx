@@ -173,12 +173,12 @@ function Results({ data }: { data: RecognitionReport }) {
   return (
     <>
       <div className="row">
-        <h2>Recognition analysis</h2>
+        <h2>Error Analysis</h2>
         <button onClick={() => downloadSummary(data)}>Download analysis</button>
       </div>
       <p>
-        Private development results. The download includes aggregate counts and timing for all
-        signs. It contains no hand coordinates or individual attempts.
+        See which guesses changed when you adjusted the start and end of a sign. The download
+        includes totals and timing for all signs, without hand coordinates or individual attempts.
       </p>
       <div className="row analysis-filter">
         <label>
@@ -330,7 +330,7 @@ export function RecognitionAnalysis({
     }
   }, [report, completed, attempts, entries]);
   return (
-    <section className="panel analysis" aria-label="Recognition analysis">
+    <section className="panel analysis" aria-label="Error Analysis">
       {data ? (
         <Results data={data} />
       ) : (

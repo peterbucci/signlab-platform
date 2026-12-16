@@ -112,14 +112,14 @@ describe("guided accuracy screen", () => {
     }
     fireEvent.click(screen.getByRole("button", { name: "End test" }));
     expectBlindReview();
-    expect(screen.queryByRole("region", { name: "Recognition analysis" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Error Analysis" })).toBeNull();
     expect(screen.queryByRole("table", { name: "Model accuracy" })).toBeNull();
     expect(screen.queryByRole("table", { name: "Correct by sign" })).toBeNull();
     const capture = finished.mock.instances[0];
     if (!(capture instanceof DiagnosticCapture)) throw new Error("Missing review session");
     expect(capture.attempts).toHaveLength(2);
     fireEvent.click(screen.getByRole("button", { name: "Reveal all results" }));
-    expect(screen.getByRole("region", { name: "Recognition analysis" })).toBeVisible();
+    expect(screen.getByRole("region", { name: "Error Analysis" })).toBeVisible();
     expect(screen.getByRole("table", { name: "Model accuracy" })).toBeVisible();
     expect(screen.getByRole("table", { name: "Correct by sign" })).toBeVisible();
     expect(screen.getAllByRole("option", { name: /Missed/ })).toHaveLength(2);
@@ -130,7 +130,7 @@ describe("guided accuracy screen", () => {
     const dispose = vi.spyOn(ReviewInference.prototype, "dispose");
     fireEvent.click(screen.getByRole("button", { name: "Discard diagnostics" }));
     expect(dispose).toHaveBeenCalledOnce();
-    expect(screen.queryByRole("region", { name: "Recognition analysis" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Error Analysis" })).toBeNull();
     expect(capture.attempts).toHaveLength(0);
     expect(screen.queryByRole("region", { name: "Attempt review" })).toBeNull();
     expect(screen.getByRole("table", { name: "Model accuracy" })).toBeVisible();
@@ -265,6 +265,7 @@ describe("guided accuracy screen", () => {
   it("requires camera readiness and drops an interrupted prompt on stream loss", () => {
     vi.useFakeTimers();
     const { rerender } = render(screenUnderTest());
+    expect(screen.getByRole("heading", { name: "Guided Recognition Test" })).toBeVisible();
     const begin = screen.getByRole("button", { name: "Begin test" });
     expect(begin).toBeDisabled();
     expect(demo.start).not.toHaveBeenCalled();

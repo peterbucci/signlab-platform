@@ -67,6 +67,10 @@ export async function openSession(
 ): Promise<Session> {
   const video = files.find((f) => f.name.endsWith(".y4m"));
   const review = files.find((f) => f.name.endsWith(".json"));
+  if (review && !video)
+    throw new ReviewError(
+      "Select the Y4M video together with its review JSON. For guided test diagnostics, use Re-evaluate Saved Attempts with local models.",
+    );
   if (!video || files.length !== (review ? 2 : 1))
     throw new ReviewError("Choose one Y4M and, optionally, its matching review JSON together.");
   sourceId(video);

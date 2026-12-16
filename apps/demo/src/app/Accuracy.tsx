@@ -150,7 +150,7 @@ function TestSession({
     <main className="wrap with-models accuracy">
       <div className="heading">
         <div>
-          <h1>Accuracy test</h1>
+          <h1>Guided Recognition Test</h1>
           <p className="intro">
             50 signs · 10 no-sign checks · {running ? reviewStatus : setupHint}
           </p>
@@ -303,13 +303,18 @@ function TestSession({
             </section>
           ) : (
             <section className="panel">
-              <h2>How it works</h2>
+              <h2>Test the models with your camera</h2>
               <ol>
-                <li>Frame one hand and your upper body. Start from rest.</li>
+                <li>
+                  Select <b>Start camera</b>. Keep one hand and your upper body in view, then choose{" "}
+                  <b>Begin test</b>.
+                </li>
                 <li>
                   Wait for <b>Sign now</b>. Sign once within four seconds, then return to rest.
                 </li>
-                <li>Follow the no-sign prompt after each round to check for false activations.</li>
+                <li>
+                  Follow the no-sign prompts to see if the models guess when you aren’t signing.
+                </li>
               </ol>
               <div className="diagnostic-opt-in">
                 <label className="compare-toggle">
@@ -342,8 +347,8 @@ function TestSession({
                     : automatic
                       ? "Optional."
                       : "Included with manual review."}{" "}
-                  Hand coordinates stay in this tab unless you download them. Leaving clears the
-                  review.
+                  Keep hand coordinates in this tab for review. To test saved movements again later,
+                  download the diagnostics before you leave.
                 </p>
                 <label className="compare-toggle">
                   <input

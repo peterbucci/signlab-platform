@@ -249,11 +249,28 @@ export async function exerciseAccuracy(options) {
   const { page, step, diagnostics, full, manual, paired } = options;
   check([manual, full, paired].filter(Boolean).length <= 1, "demo.accuracy.incompatibleModes");
   step("guided test with synthetic input");
-  await page
-    .getByRole("navigation", { name: "Main" })
-    .getByRole("link", { name: "Accuracy", exact: true })
-    .click();
+  const nav = page.getByRole("navigation", { name: "Main" });
+  const desktop = page.viewportSize();
+  await page.setViewportSize({ width: 320, height: 640 });
+  await nav.getByRole("button", { name: "Menu" }).click();
+  await nav.getByRole("link", { name: "Re-evaluate Saved Attempts" }).waitFor();
+  await nav.getByRole("link", { name: "Guided Recognition Test" }).click();
   await page.waitForURL("**/#/accuracy");
+  check(
+    await page.getByRole("button", { name: "Start camera" }).evaluate((button) => {
+      const rect = button.getBoundingClientRect();
+      const view = button.closest(".view").getBoundingClientRect();
+      return (
+        rect.top >= view.top &&
+        rect.bottom <= view.bottom &&
+        rect.left >= view.left &&
+        rect.right <= view.right &&
+        document.documentElement.scrollWidth <= window.innerWidth
+      );
+    }),
+    "demo.accuracy.compactCamera",
+  );
+  await page.setViewportSize(desktop);
   if (!diagnostics || full || manual || paired) {
     const report = await guidedPass(options, diagnostics || manual || paired, 1);
     if (paired)

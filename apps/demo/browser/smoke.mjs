@@ -7,6 +7,41 @@ import { serve, startLocal } from "../scripts/local.mjs";
 import { check, run, start, stop, waitMode } from "./checks.mjs";
 
 const release = fileURLToPath(new URL("../dist/", import.meta.url));
+// The menu opens over the content and must never move the page or wrap its header.
+async function compactNavigation(page, link, destination, touch) {
+  const menu = page.getByRole("button", { name: "Menu", exact: true });
+  const nav = page.getByRole("navigation", { name: "Main" });
+  const header = page.locator("header");
+  const height = await header.evaluate((el) => el.offsetHeight);
+  await menu.focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Escape");
+  check(
+    await menu.evaluate(
+      (el) => el === document.activeElement && el.getAttribute("aria-expanded") === "false",
+    ),
+    "demo.menu.escape",
+  );
+  if (touch) await menu.tap();
+  else await page.keyboard.press("Space");
+  const target = nav.getByRole("link", { name: link, exact: true });
+  await target.waitFor();
+  check(
+    height === (await header.evaluate((el) => el.offsetHeight)) &&
+      (await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)),
+    "demo.menu.layout",
+  );
+  if (touch) await target.tap();
+  else {
+    await target.focus();
+    await page.keyboard.press("Enter");
+  }
+  await page.waitForURL("**/#/" + destination);
+  await page.locator("main h1:focus").waitFor();
+  check((await menu.getAttribute("aria-expanded")) === "false", "demo.menu.close");
+}
+
 const localRoutes = ["/sessions", "/accuracy", "/replay", "/guide"];
 
 async function checkPublicPage(page) {
@@ -59,6 +94,22 @@ await run(
     await hello.waitFor();
     await checkPublicPage(page);
 
+    step("compact public navigation, history and help");
+    await compactNavigation(page, "Research", "research", true);
+    await checkPublicPage(page);
+    await compactNavigation(page, "About", "about", false);
+    await checkPublicPage(page);
+    await page.goBack();
+    await page
+      .locator("main h1:focus")
+      .filter({ hasText: /gesture/i })
+      .waitFor();
+    await page.setViewportSize({ width: 1024, height: 800 });
+    const nav = page.getByRole("navigation", { name: "Main" });
+    await nav.getByRole("link", { name: "About" }).click();
+    await page.getByRole("link", { name: "Back to demo" }).click();
+    await example.waitFor();
+
     step("private bookmarks and direct requests");
     for (const route of localRoutes) {
       // Cold-load the hash so the previous page cannot satisfy the assertions.
@@ -73,6 +124,7 @@ await run(
     check(unexpectedRequests === 0, "demo.public.network");
   },
   "chromium",
+  { hasTouch: true },
 );
 
 async function startPreview() {
@@ -102,7 +154,7 @@ await run(
     });
     await page.goto(server.origin);
     await waitMode(page, "Preview only");
-    await page.getByRole("link", { name: "Sessions", exact: true }).waitFor();
+    await page.getByRole("link", { name: "Record & Annotate", exact: true }).waitFor();
     check(
       (await page.locator('a[href="#/accuracy"], a[href="#/replay"]').count()) === 0,
       "demo.preview.modelTools",
@@ -117,6 +169,13 @@ await run(
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
       "demo.preview.overflow",
     );
+    step("compact local navigation and history");
+    await page.setViewportSize({ width: 320, height: 800 });
+    await compactNavigation(page, "Record & Annotate", "sessions", true);
+    await page.getByRole("button", { name: "Open recording" }).waitFor();
+    await page.goBack();
+    await page.locator("main h1:focus").filter({ hasText: "Live Recognition" }).waitFor();
+    await waitMode(page, "Preview only");
     step("permission denied");
     check(await page.evaluate(() => window.__camera.calls === 0), "demo.camera.automatic");
     await page.evaluate(() => {
@@ -138,4 +197,6 @@ await run(
     await stop(page, true);
     check(workers === 0, "demo.preview.unexpectedWorker");
   },
+  undefined,
+  { hasTouch: true },
 );

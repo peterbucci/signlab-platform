@@ -57,13 +57,50 @@ function mount() {
   return { ...view, engine, prepare };
 }
 
-async function select(text: () => Promise<string>, size = 1000) {
+async function select(text: () => Promise<string>, size = 1000, name = "private.json") {
   const input = await screen.findByLabelText("Diagnostic JSON");
   await waitFor(() => expect(input).toBeEnabled());
-  fireEvent.change(input, { target: { files: [{ size, text }] } });
+  fireEvent.change(input, { target: { files: [{ name, size, text, type: "" }] } });
 }
 
 describe("private replay", () => {
+  it.each([
+    ["signlab-guided-accuracy/1", "/accuracy", "Guided Recognition Test"],
+    ["signlab-paired-analysis/1", "/accuracy", "Guided Recognition Test"],
+    ["signlab-session-review/1", "/sessions", "Record & Annotate"],
+    ["signlab-sessions/1", "/sessions", "Record & Annotate"],
+  ])(
+    "routes a %s file to the right tool without scoring or disclosing it",
+    async (format, route, name) => {
+      const { engine, container } = mount();
+      expect(screen.getByRole("heading", { name: "Re-evaluate Saved Attempts" })).toBeVisible();
+      expect(screen.getByLabelText("Diagnostic JSON")).toHaveAccessibleDescription(
+        /hand coordinates/,
+      );
+      await select(() => Promise.resolve(JSON.stringify({ format, source: "sensitive content" })));
+      const alert = await screen.findByRole("alert");
+      expect(within(alert).getByRole("link", { name })).toHaveAttribute("href", route);
+      expect(alert).toHaveTextContent(route === "/accuracy" ? /Download diagnostics/ : /Y4M/);
+      expect(container).not.toHaveTextContent(/sensitive content|private\.json/);
+      expect(engine.predict).not.toHaveBeenCalled();
+      expect(screen.getByLabelText("Diagnostic JSON")).toBeEnabled();
+    },
+  );
+
+  it("redirects video users before reading a large private recording", async () => {
+    mount();
+    const read = vi.fn();
+    await select(read, 1024 ** 3, "sensitive-video.y4m");
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(/Y4M.*review JSON/);
+    expect(within(alert).getByRole("link", { name: "Record & Annotate" })).toHaveAttribute(
+      "href",
+      "/sessions",
+    );
+    expect(alert).not.toHaveTextContent("sensitive-video");
+    expect(read).not.toHaveBeenCalled();
+  });
+
   it("requires opt-in and three recorded models, then reports missing baseline evidence", async () => {
     vi.spyOn(comparison, "installedModels", "get").mockReturnValue(allModels);
     const { engine, container } = mount();

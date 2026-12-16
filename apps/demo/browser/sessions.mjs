@@ -145,7 +145,7 @@ async function reviewExternal(page, step, directory) {
 
   step("protect unsaved edits when leaving Sessions");
   const dismissed = page.waitForEvent("dialog").then((dialog) => dialog.dismiss());
-  await page.getByRole("link", { name: "Guide" }).click();
+  await page.getByRole("link", { name: "Live Recognition", exact: true }).click();
   await dismissed;
   check(page.url().endsWith("/#/sessions"), "demo.sessions.unsaved");
 

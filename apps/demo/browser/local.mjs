@@ -243,6 +243,7 @@ async function exercise({ page, server, traffic, step }) {
       return capture(constraints);
     };
   });
+  await page.locator(".model-settings summary").click();
   const selector = page.getByRole("combobox", { name: "Model", exact: true });
   const compare = page.getByRole("checkbox", { name: "Compare on the same gesture" });
   check(

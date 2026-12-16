@@ -84,6 +84,7 @@ button,
   gap: 9px;
 }
 .bar {
+  position: relative;
   height: 76px;
 }
 .brand {
@@ -103,34 +104,99 @@ nav a:hover,
   text-decoration: none;
 }
 nav {
-  margin-left: 46px;
-  height: 100%;
-  gap: 28px;
+  margin-left: clamp(14px, 4vw, 54px);
 }
-nav a {
-  height: 100%;
-  position: relative;
-  color: var(--muted);
-  font-size: 15px;
+.local-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+nav a,
+nav button {
+  min-height: 44px;
   font-weight: 600;
-  padding: 0 5px;
+  font-size: 15px;
+  color: #515c74;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: transparent;
+  white-space: nowrap;
 }
 nav svg {
   width: 18px;
 }
 nav .active,
-nav a:hover {
+nav a:hover,
+nav button:hover,
+nav button[aria-expanded="true"] {
+  background: #f0efff;
   color: var(--purple);
 }
-nav .active::after {
+.evaluation {
+  position: relative;
+}
+#evaluation-tools,
+.tool-toggle,
+.tool-category {
+  display: none;
+}
+#evaluation-tools[data-open="true"],
+.local-tools[data-open="true"] {
+  display: grid;
+  gap: 4px;
   position: absolute;
-  content: "";
-  bottom: -1px;
-  left: 0;
   right: 0;
-  background: currentColor;
-  height: 3px;
-  border-radius: 3px 3px 0 0;
+  top: calc(100% + 8px);
+  z-index: 10;
+  min-width: max-content;
+  background: white;
+  box-shadow: 0 12px 28px #191e341a;
+  border: 1px solid var(--line);
+  padding: 10px;
+  border-radius: 16px;
+}
+@media (max-width: 900px) {
+  .bar nav {
+    margin-left: auto;
+  }
+  .bar .privacy,
+  .local-tools,
+  .evaluation button {
+    display: none;
+  }
+  .tool-toggle {
+    display: flex;
+    border: 1px solid var(--line);
+    color: var(--purple);
+  }
+  .local-tools[data-open="true"] {
+    min-width: 0;
+    width: min(100%, 340px);
+    top: calc(100% - 6px);
+    max-height: calc(100dvh - 80px);
+    overflow-y: auto;
+  }
+  .local-tools a {
+    padding-inline: 10px;
+    white-space: normal;
+  }
+  #evaluation-tools {
+    display: grid;
+    gap: 4px;
+  }
+  .tool-category {
+    display: block;
+    color: var(--muted);
+    text-transform: uppercase;
+    font-weight: 650;
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    padding: 8px 10px 3px;
+  }
+  .evaluation {
+    border-top: 1px solid var(--line);
+    padding-top: 4px;
+  }
 }
 .privacy {
   margin-left: auto;
@@ -169,6 +235,7 @@ h1 {
   font-size: 16px;
 }
 .mode {
+  flex-shrink: 0;
   padding: 7px 13px;
   font-size: 14px;
   font-weight: 600;
@@ -305,7 +372,7 @@ video {
   justify-content: center;
 }
 .primary:hover:enabled,
-.guide a:hover {
+.guide .primary:hover {
   background: #5342dc;
 }
 .controls {
@@ -325,12 +392,41 @@ video {
 .with-models .heading {
   margin-bottom: 18px;
 }
-.model-controls {
-  margin-bottom: 18px;
+.model-settings {
   background: white;
   border: 1px solid var(--line);
-  border-radius: 16px;
-  padding: 12px 18px;
+  font-size: 14px;
+  margin-bottom: 18px;
+  border-radius: 14px;
+}
+.model-settings summary,
+.tracking-details summary,
+.guide summary {
+  cursor: pointer;
+  color: var(--purple);
+  font-weight: 600;
+  padding: 13px 16px;
+}
+.model-settings summary span {
+  color: var(--muted);
+  margin-inline-start: 10px;
+  font-weight: 400;
+}
+.tracking-details summary {
+  font-size: 14px;
+  padding-inline: 0;
+}
+.guide details {
+  background: white;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  margin-top: 10px;
+}
+.guide details p {
+  padding: 0 16px 14px;
+}
+.model-controls {
+  padding: 0 16px 14px;
   font-size: 14px;
   display: flex;
   align-items: center;
@@ -346,6 +442,7 @@ video {
   font-weight: 600;
 }
 .model-picker select {
+  flex: 1;
   background: #f7f8fc;
   border: 1px solid #c7ccdc;
   border-radius: 8px;
@@ -401,6 +498,7 @@ select {
   color: var(--muted);
 }
 .under a {
+  min-height: 44px;
   gap: 4px;
   font-weight: 600;
 }
@@ -520,6 +618,10 @@ dd {
 .tip {
   min-height: 3.1em;
 }
+.tip.prompt-note {
+  min-height: 0;
+  font-size: 14px;
+}
 .warning {
   line-height: 1.6;
   color: #714012;
@@ -583,18 +685,6 @@ dd {
   .brand svg {
     width: 31px;
   }
-  nav {
-    margin-left: auto;
-    gap: 14px;
-  }
-  nav a {
-    font-size: 14px;
-    gap: 6px;
-    padding: 0 2px;
-  }
-  .privacy {
-    display: none;
-  }
   aside {
     grid-template-columns: 1fr;
     gap: 16px;
@@ -644,11 +734,6 @@ dd {
   }
   .tip {
     min-height: auto;
-  }
-}
-@media (max-width: 370px) {
-  nav svg {
-    display: none;
   }
 }
 .accuracy > .panel + .panel {
@@ -891,6 +976,19 @@ dd {
     aspect-ratio: auto;
     height: 66vw;
   }
+  /* Only the live feed should be height-limited. Leave room for permission
+     errors and retry controls before the camera is running. */
+  .view:has(.placeholder) {
+    height: auto;
+    max-height: none;
+  }
+  .accuracy .placeholder {
+    padding-block: 18px;
+    gap: 10px;
+  }
+  .accuracy .hand {
+    width: 80px;
+  }
   .accuracy .workspace {
     gap: 14px;
   }
@@ -899,12 +997,6 @@ dd {
   }
 }
 @media (max-width: 550px) {
-  nav svg {
-    display: none;
-  }
-  nav {
-    gap: 10px;
-  }
   .brand {
     font-size: 17px;
   }
@@ -942,10 +1034,5 @@ dd {
   }
   .cue p {
     min-height: 0;
-  }
-}
-@media (max-width: 380px) {
-  .bar .brand svg {
-    display: none;
   }
 }

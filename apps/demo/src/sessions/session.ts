@@ -215,7 +215,15 @@ function object(value: unknown): Record<string, unknown> {
 // Reject a different use, expired permission or wrong source before reading any video.
 export function checkReview(value: unknown, file: File, permission: Permission) {
   const d = object(value);
-  if (d.format !== "signlab-session-review/1" || d.source !== sourceId(file))
+  if (d.format === "signlab-guided-diagnostics/1" || d.format === "signlab-guided-diagnostics/2")
+    throw new ReviewError(
+      "Use Re-evaluate Saved Attempts with local models for guided test diagnostics. Choose the video’s review JSON here.",
+    );
+  if (d.format !== "signlab-session-review/1")
+    throw new ReviewError(
+      "Choose the JSON from Download review. Score summaries and evaluation manifests cannot reopen a video.",
+    );
+  if (d.source !== sourceId(file))
     throw new ReviewError(
       "This review does not match the selected video. Choose the original pair.",
     );

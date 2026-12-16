@@ -1,4 +1,6 @@
 const paths = {
+  menu: "M4 6h16M4 12h16M4 18h16",
+  down: "m6 9 6 6 6-6",
   sessions:
     "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM3 8h18M3 16h18M9 3v5m6-5v5M9 16v5m6-5v5",
   camera: "M5 5h9q2 0 2 2v10q0 2-2 2H5q-2 0-2-2V7q0-2 2-2Zm11 5 5-3v10l-5-3",

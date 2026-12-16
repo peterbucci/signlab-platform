@@ -26,7 +26,7 @@ Quarantine uncertain inputs. Never set review flags to bypass a failed check.
 ## Record and review in the browser
 
 Launch the [local demo](../apps/demo/README.md#record-and-annotate-a-signing-session) and open
-**Sessions**. Audit existing material first. Use a separate restricted folder for each purpose.
+**Record & Annotate**. Audit existing material first. Use a separate restricted folder for each purpose.
 Enter stable signer and approval tokens, the permitted use and the retention deadline. The date
 means 00:00 UTC at the start of that day. Choose a cutoff within the actual grant. Verify
 permission again when reopening a session. The app cannot verify a consent document or remove
