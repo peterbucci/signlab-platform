@@ -1,0 +1,123 @@
+.analysis {
+  font-size: 14px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+.analysis .row {
+  flex-wrap: wrap;
+}
+.analysis p {
+  color: var(--muted);
+  margin-top: 8px;
+}
+.analysis h3 {
+  font-size: 16px;
+  margin: 0;
+}
+.analysis button {
+  color: var(--purple);
+  background: #f1efff;
+}
+.analysis button:hover {
+  background: #e6e3ff;
+}
+.analysis-filter {
+  margin: 18px 0 12px;
+  font-weight: 600;
+}
+.analysis-filter select {
+  color: #191e34;
+  border: 1px solid #c7ccdc;
+  border-radius: 8px;
+  padding: 8px;
+  background: white;
+  margin-left: 8px;
+}
+.analysis-models {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr));
+  gap: 14px;
+}
+.analysis-model,
+.analysis-advice,
+.analysis-empty {
+  border-radius: 14px;
+  padding: 16px;
+}
+.analysis-model {
+  border: 1px solid var(--line);
+}
+.analysis-rate {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 6px 12px;
+  margin-top: 12px;
+}
+.analysis-rate > div {
+  grid-column: 1 / -1;
+  background: #eceef6;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.analysis-rate i {
+  display: block;
+  height: 6px;
+  background: #64718b;
+}
+.analysis-rate + .analysis-rate i {
+  background: var(--purple);
+}
+.analysis-delta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+  margin-top: 16px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.analysis-delta span:first-child {
+  color: #08765d;
+}
+.analysis-delta span:nth-child(2) {
+  color: #a32842;
+}
+.analysis details {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.analysis summary {
+  color: var(--purple);
+  cursor: pointer;
+  font-weight: 600;
+}
+.analysis-advice,
+.analysis-empty {
+  background: #f6f5ff;
+  margin-top: 16px;
+}
+.analysis-advice p:first-of-type {
+  color: inherit;
+}
+.analysis-signals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin: 14px 0;
+}
+.analysis-signals b {
+  color: var(--purple);
+  font-size: 16px;
+  margin-right: 4px;
+}
+@media (max-width: 640px) {
+  .analysis table th,
+  .analysis table td {
+    padding: 10px 8px;
+    font-size: 13px;
+  }
+  .analysis table th:first-child {
+    white-space: normal;
+    min-width: 95px;
+  }
+}

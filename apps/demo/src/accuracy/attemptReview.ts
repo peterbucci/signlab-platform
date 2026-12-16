@@ -1,4 +1,5 @@
 import type { CandidateEventState } from "../inference/candidateEvents";
+import type { DesktopTrace } from "../inference/desktopEvents";
 import type { ModelId } from "../modelBundle/comparisonModels";
 import type { Cue, Gesture } from "./guidedTest";
 
@@ -13,6 +14,8 @@ export interface ReviewFrame {
   readonly cooldown: boolean;
   readonly reset?: boolean;
   readonly discarded?: boolean;
+  // Held only in the review window, on the first retained sample of a rejected segment.
+  readonly discardReason?: DesktopTrace["reason"] | "unfinished";
   readonly markers: readonly string[];
 }
 

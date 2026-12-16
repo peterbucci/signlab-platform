@@ -184,8 +184,9 @@ them out of Git, issue attachments and public reports.
    for one attempt. **Reveal all results** unlocks the summary and downloads for the entire test.
    Once you see a result, further changes to that attempt count as exploratory.
 4. **Discard review** removes the edited scores and boundaries for one attempt. **Discard
-   diagnostics** on the results screen clears the underlying samples and all reviews. Downloads
-   contain the original results only. Edited ranges and predictions stay in this tab.
+   diagnostics** on the results screen clears the underlying samples and all reviews. The original
+   summary and diagnostic files keep the live scores. Edited ranges and individual reviewed
+   predictions stay in this tab.
 
 Choose visible hands at both ends, at least ten tracked frames, and at least one tracked frame
 inside the prompt. A tracking reset or a gap over 100 ms between frames or observations blocks
@@ -203,6 +204,55 @@ check requires identical labels and confidence values for the original ten-frame
 after camera shutdown. Use `npm run test:local -- --diagnostics` for the paired 30 FPS check or
 `npm run test:local -- --full-accuracy --diagnostics` for a full automatic review session. These use
 generated input and require the local assets described above.
+
+### Compare automatic and reviewed recognition
+
+For a private guided run, start the local demo with the three verified desktop models. In
+**Accuracy**, turn on **Hide predictions until review** and turn off **Advance automatically**. Sign
+once per prompt. Mark where the movement actually started and ended, then choose **Save and
+compare** before seeing the prediction. Include the rest and movement checks. If you cannot select a
+valid interval, reveal the original and continue. Record difficult attempts too.
+
+After the test, finish reviewing or explicitly reveal the remaining results. **Recognition
+analysis** compares the original and reviewed scores by model. Select a sign to narrow the
+comparison. A partial test is useful for checking the workflow. For development evidence, complete
+all rounds, inspect exclusions and control durations, and repeat the run before drawing conclusions.
+
+- The original scorecard counts every completed prompt, including early prompts when recording
+  started late. Extra visible guesses are counted separately. Rest and ordinary movement each have
+  their own live false activation count and exposure time. Scoring a control manually cannot create
+  a false activation.
+- Both accuracy percentages divide correct predictions by the **same eligible sign prompts**. A live
+  miss counts as incorrect and can become a recovered miss. Improved and worsened count changes in
+  correctness. Unchanged includes two incorrect guesses. Zero pairs has no rate.
+- The app joins the completed prompt, its recorded window and its first blind score by prompt number
+  within the test. It checks the source window and observations, model order and hashes, labels,
+  decision rule, preprocessing and input range. Conflicting records, duplicate windows, invalid
+  intervals and truncated inputs are excluded. A different label or a score change over 0.00001 on
+  identical input also excludes the prompt. A problem for one model excludes the pair for all
+  models. Later exploratory edits never replace the first blind score.
+- Exclusions count prompts once. Invalid automatic clips count each affected clip, including extras.
+  Tracking flags can overlap. Loss means that a tracked hand disappeared and returned within the
+  prompt. The report also checks for missing frames, no tracked hand, resets and gaps over 100 ms.
+  It retains the original frame loss and display delay estimates.
+- The next experiment follows the most frequent pattern across distinct prompts. Check tracking
+  where errors coincide with tracking flags. Test alternate boundaries after clean recoveries or
+  changes in correctness. Check classifier inputs for the same wrong label on clean, changed
+  intervals. Ties or no signals suggest collecting more blind reviews. These observations cannot
+  establish causation or select a model for deployment.
+
+**Download analysis** saves `signlab-analysis.json` (`signlab-paired-analysis/1`) for all signs,
+regardless of the current filter. It contains aggregate counts, timing, model and preprocessing
+versions, and the suggested experiment. No attempt IDs, hand samples, clip boundaries or individual
+predictions are included. Keep development results local and separate from the annotated recordings
+in #42 and qualification evidence in #17. Prior diagnostic files lack first blind reviews, so Replay
+cannot reconstruct a paired score from them.
+
+Run `npm test -- pairedAnalysis RecognitionAnalysis reviewIdentity observationQuality` for known
+counts, exclusion, privacy and accessibility checks. With local assets installed,
+`npm run test:local -- --paired` runs a synthetic guided session offline, including a missed
+gesture, a first blind save after camera shutdown, an exploratory edit, download and discard.
+Synthetic results verify the calculation only.
 
 ### Replay saved gestures
 

@@ -12,6 +12,7 @@ import {
 } from "../landmarks/protocol";
 import { DiagnosticCapture } from "./diagnosticCapture";
 import { GuidedTest } from "./guidedTest";
+import { discardedSegments } from "./observationQuality";
 
 const models = ["desktop-dense", "desktop-tcn"] as const;
 
@@ -181,6 +182,9 @@ describe("private attempt review", () => {
     expect(test.finish().attempts).toBe(4);
     expect(capture.attempts).toHaveLength(4);
     const [short, absent, still, partial] = capture.attempts;
+    expect(discardedSegments(short!)).toEqual(["short", "gap"]);
+    expect(discardedSegments(absent!)).toEqual([]);
+    expect(discardedSegments(partial!)).toEqual(["unfinished"]);
     const marks = short!.frames.flatMap((f) => f.markers);
     expect(marks).toContain("Discarded · too short");
     expect(marks).toContain("Reset · timestamp gap");

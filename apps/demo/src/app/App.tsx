@@ -57,8 +57,13 @@ function Guide() {
               To test a different start or end, enable gesture review. Choose{" "}
               <strong>Hide predictions until review</strong> before starting to mark the range
               without seeing the guesses. Use the frame slider, set both markers, then compare the
-              clips. Open <Link to="/replay">Replay</Link> to compare models using a saved
-              diagnostic file.
+              clips. Choose <strong>Save and compare</strong> before revealing each sign. On the
+              results screen, <strong>Recognition analysis</strong> compares the same attempts
+              across models and highlights recovered misses. Use <strong>Download analysis</strong>{" "}
+              to keep the totals without saving hand coordinates.
+            </p>
+            <p>
+              Open <Link to="/replay">Replay</Link> to compare models using a saved diagnostic file.
             </p>
           </li>
         )}

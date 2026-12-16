@@ -29,6 +29,7 @@ const discard = {
 
 interface Sample extends ReviewFrame {
   markers: string[];
+  discardReason?: ReviewFrame["discardReason"];
 }
 interface Window {
   number: number;
@@ -85,6 +86,7 @@ export class DiagnosticCapture implements DesktopObserver {
   private phaseFrames = 0;
   private clipped = false;
   private tail?: Sample;
+  private segmentStart?: Sample;
   private count = 0;
   private clips: Clip[] = [];
   private pending?: Clip;
@@ -132,6 +134,7 @@ export class DiagnosticCapture implements DesktopObserver {
         const previous = this.windows.at(-1);
         if (previous) previous.truncated = true;
       }
+      this.segmentStart = undefined;
       this.tail = undefined;
       return;
     }
@@ -152,11 +155,17 @@ export class DiagnosticCapture implements DesktopObserver {
     };
     markFrame(sample, prev, trace);
     if (trace.retained) {
-      if (trace.started) sample.markers.push("Clip start");
-      else if (!this.tail) sample.markers.push("Clip already in progress");
+      if (trace.started) {
+        this.segmentStart = sample;
+        sample.markers.push("Clip start");
+      } else if (!this.tail) sample.markers.push("Clip already in progress");
       this.tail = sample;
     }
     if (trace.finalized || trace.reason) {
+      // Rejects never emit a finalized event. Attribute them to the prompt
+      // where the motion began, even if settling happened in another window.
+      if (trace.reason && this.segmentStart) this.segmentStart.discardReason = trace.reason;
+      this.segmentStart = undefined;
       if (this.tail) {
         this.tail.markers.push("Last retained");
         if (trace.reason) sample.markers.push("Discarded · " + discard[trace.reason]);
@@ -245,6 +254,7 @@ export class DiagnosticCapture implements DesktopObserver {
   // Seal just the completed windows. Resuming starts a fresh preparation
   // interval, so its context cannot overlap a previously reviewed attempt.
   checkpoint() {
+    if (this.segmentStart) this.segmentStart.discardReason = "unfinished";
     for (const [index, window] of this.windows.entries()) {
       this.review.push(this.attempt(window, index));
     }
@@ -264,6 +274,7 @@ export class DiagnosticCapture implements DesktopObserver {
     this.clips = [];
     this.requests.clear();
     this.current = undefined;
+    this.segmentStart = undefined;
     this.tail = undefined;
     this.pending = undefined;
   }

@@ -8,6 +8,8 @@ import {
   selectInterval,
   type Bounds,
 } from "../accuracy/boundarySelection";
+import { reviewIdentity } from "../accuracy/reviewIdentity";
+import { installedModels } from "../modelBundle/comparisonModels";
 import { ClipComparison } from "./ClipComparison";
 import { Hand } from "./Hand";
 import type { BoundaryReviews } from "./useBoundaryReviews";
@@ -210,12 +212,14 @@ export function FrameInspector({
     setError(false);
     setBusy(true);
     try {
+      const identity = reviewIdentity(attempt, installedModels);
       const predictions = await reviews.inference.predict(
         selection.replayFrames(),
         controller.signal,
       );
       if (!controller.signal.aborted) {
         reviews.update(number, {
+          identity,
           bounds,
           predictions,
           count: selection.count,

@@ -31,6 +31,16 @@ export interface FirstPredictions {
   readonly labels: Partial<Record<ModelId, Gesture>>;
 }
 
+// A session-local join key and the actual first/extra labels for each prompt.
+// Keep these outside the public shape of the original aggregate download.
+export interface CompletedPrompt {
+  readonly number: number;
+  readonly cue: Cue;
+  readonly first: number;
+  readonly last: number;
+  readonly labels: ReadonlyMap<ModelId, readonly Gesture[]>;
+}
+
 interface Trial {
   index: number;
   cue: Cue;
@@ -47,7 +57,10 @@ interface Detection {
   predictions?: Map<ModelId, Gesture>;
 }
 
-export function summarize(modelId: ModelId, trials: Pick<Trial, "cue" | "labels">[]) {
+export function summarize(
+  modelId: ModelId,
+  trials: readonly Pick<CompletedPrompt, "cue" | "labels">[],
+) {
   const bySign = gestures.map((gesture) => {
     const attempts = trials.filter((t) => t.cue === gesture);
     let missed = 0;
@@ -264,6 +277,16 @@ export class GuidedTest implements TimingSink {
       if (decision?.kind === "target") predictions.set(id, decision.label);
     }
     detection.predictions = predictions;
+  }
+
+  completedPrompts(): CompletedPrompt[] {
+    return this.trials.map(({ index, cue, first, last, labels }) => ({
+      number: index + 1,
+      cue,
+      first,
+      last,
+      labels,
+    }));
   }
 
   finish() {

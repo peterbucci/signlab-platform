@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { ReviewAttempt, ReviewClip } from "../accuracy/attemptReview";
 import type { ScoredReview } from "../accuracy/boundaryReview";
+import { reviewIdentity } from "../accuracy/reviewIdentity";
 import { ClipComparison } from "./ClipComparison";
 
 const clip: ReviewClip = {
@@ -45,6 +46,7 @@ const attempt: ReviewAttempt = {
 };
 
 const review: ScoredReview = {
+  identity: reviewIdentity(attempt, ["desktop-dense", "desktop-tcn"]),
   bounds: { start: 0, end: 12 },
   count: 13,
   predictions: [
