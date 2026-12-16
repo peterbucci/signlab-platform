@@ -11,7 +11,7 @@ const WIDTH = POINTS * 3;
 // The desktop segmenter measures displacement per observed frame, not speed.
 // Reproduce NumPy's float32 mean of 63 absolute differences, including its
 // eight-lane summation order. Rounding can change a decision at either threshold.
-function motion(
+export function motion(
   previous: readonly LandmarkPoint[],
   current: readonly LandmarkPoint[],
   delta: Float32Array,

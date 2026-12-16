@@ -1,3 +1,4 @@
+import catalog from "../../resources/comparison-models-v1.json";
 import detection from "../../resources/desktop-detection-v1.json";
 import quality from "../../resources/landmark-quality-policy-1.default.json";
 import { liveDesktopPlan } from "../inference/desktopPreprocessing";
@@ -118,13 +119,17 @@ export function diagnosticExport(
   report?: AccuracyReport,
 ) {
   return {
-    format: "signlab-guided-diagnostics/1",
+    format: "signlab-guided-diagnostics/2",
     ...(report && selected === undefined ? { session: sessionCounts(report) } : {}),
     coordinates: "21 unmirrored image landmarks in XYZ order, wrist-relative depth",
     detection,
     maximumGapUs: quality.timestamp_discontinuity_absolute_us,
     preprocessing: liveDesktopPlan,
-    models: models.map((modelId) => ({ modelId, name: modelNames[modelId] })),
+    models: models.map((modelId) => ({
+      modelId,
+      name: modelNames[modelId],
+      sha256: catalog[modelId].sha256,
+    })),
     attempts: attempts.flatMap((attempt, index) =>
       selected === undefined || selected === index ? [exportAttempt(attempt, models)] : [],
     ),

@@ -160,13 +160,13 @@ Accuracy or leaving the page also clears diagnostics. No camera images are retai
 
 **Download attempt** saves just the selected prompt and its surrounding context. After the test,
 **Download diagnostics** saves all recorded attempts. Both write private local JSON files in
-`signlab-guided-diagnostics/1` format. They include the cue, source times and gaps in microseconds,
-tracking interruptions, motion, thresholds, automatic boundaries, scores and first-guess outcomes.
-Each tracked frame contains 21 unmirrored XYZ triples in landmark order. A missing hand has
-`xyz: null`. Each clip's `inputSeq` identifies the retained source frames shared by the classifiers.
-`inputComplete` is false if some inputs are unavailable and null if the clip was never submitted.
-The app never uploads this information. Clearing the review leaves downloaded files on disk. Keep
-them out of Git, issue attachments and public reports.
+`signlab-guided-diagnostics/2` format. They include each model's SHA-256 hash, the cue, source times
+and gaps in microseconds, tracking interruptions, motion, thresholds, automatic boundaries, scores
+and first-guess outcomes. Each tracked frame contains 21 unmirrored XYZ triples in landmark order. A
+missing hand has `xyz: null`. Each clip's `inputSeq` identifies the retained source frames shared by
+the classifiers. `inputComplete` is false if some inputs are unavailable and null if the clip was
+never submitted. The app never uploads this information. Clearing the review leaves downloaded files
+on disk. Keep them out of Git, issue attachments and public reports.
 
 ### Test different start and end frames
 
@@ -264,8 +264,9 @@ The original download stays on disk.
 
 - Replay checks the diagnostic format, XYZ layout, detector settings, feature plan, timestamps,
   frame IDs, prompt boundaries and original scores. Each clip must declare the same ordered IDs as
-  its retained observations. Dropped callbacks and missing hands can leave gaps. Replay never
-  inserts observations or chooses new boundaries.
+  its retained observations. Dropped callbacks and missing hands can leave gaps. By default, Replay
+  preserves the saved boundaries. It never fills missing samples. Older version 1 files are still
+  accepted, but the original model hashes cannot be verified from those recordings.
 - Every installed model uses its pinned label order and first-maximum decision rule. **Reproduced**
   counts replayed predictions with the same top label and an absolute score difference at most
   `0.00001`, the tolerance used for the synthetic desktop sweep. Missing original scores are omitted
@@ -287,6 +288,50 @@ Run `npm test -- diagnostic Replay desktopPreprocessing` for synthetic inputs, i
 parity without v2 weights. With the research services stopped, run `npm run test:local -- --manual`
 to replay both generated downloads in offline Chromium. The test compares each installed model's
 labels and scores, checks the extra prediction and miss, and requires zero requests through discard.
+
+### Benchmark gesture boundaries offline
+
+In **Replay**, check **Benchmark gesture boundaries** before choosing **Diagnostic JSON**. Use a
+complete guided development session with all three original models, including the rest and ordinary
+movement prompts. Leave #42 sealed sessions and #17 qualification data out of tuning. Isolated sign
+recordings cannot measure false activations between signs.
+
+To run the same benchmark from `apps/demo`, install the local assets as above and run
+`npx playwright install chromium` once. Supply the path to your private download.
+
+```sh
+npm run --silent benchmark:boundaries -- --development="path/to/development.json"
+```
+
+The command starts the local demo, verifies the three models and disconnects Chromium before it
+opens the file. Standard output and **Download benchmark** contain the same aggregate report
+(`signlab-boundary-benchmark/1`). Keep the report local. Exit code 1 indicates a setup or input
+error. Exit code 2 means baseline verification failed and the report contains no alternatives.
+
+- The benchmark merges overlapping context, preserves gaps and resets, and recomputes motion from
+  XYZ in source order. It checks original boundaries, retained inputs and every visible prediction,
+  including extras, to the same tolerance as Replay. A mismatch or no verifiable prediction stops
+  the sweep. A truncated window, insufficient history, unfinished movement or unknown visibility can
+  exclude a prompt. Inspect **Recording quality and exclusions** before comparing results.
+- [Sweep v1](resources/boundary-sweep-v1.json) varies one rule at a time. It tests three earlier
+  frames, separate start and end thresholds, start and settling counts, cooldown and three extra
+  frames for a potential pause. All rules use only observations available at the time. The trigger
+  assigns each clip to a prompt after detection, even if earlier frames enter the model. Manual
+  full-window rescoring stays separate. Identical classifier inputs reuse scores within this file.
+- Compare the same eligible prompts for each pair. The export also reports original totals and
+  unknown outcomes. Splits and merges estimate changes from overlapping intervals. False activation
+  rates use observed rest and movement time separately. Missing exposure gives no rate. Callback
+  gaps estimate skipped processing. Actual camera loss and browser display latency are unknown. The
+  simulation assumes each new prediction reaches the screen and charges all waiting frames from the
+  last movement through finalization, including any discarded pause frames.
+- A nomination requires equal coverage, every sign, measurable controls, a net gain on at least one
+  model and no net loss on any model. Misses, extra guesses, false activations in either control and
+  the 95th percentile of simulated wait must not increase. The largest total net gain wins, with
+  ties resolved in sweep order. Otherwise keep the original detector. Verify any nomination in fresh
+  live sessions for #74. No result changes camera settings, scores or the live detector.
+
+Run `npm test -- boundary Replay diagnosticExport` for synthetic interrupted and consecutive
+gestures, incomplete windows, controls, parity failures and aggregate privacy checks.
 
 ## Recognition under load
 

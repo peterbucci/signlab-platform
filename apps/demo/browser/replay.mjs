@@ -1,5 +1,5 @@
 import { expected } from "../benchmark/synthetic.mjs";
-import { check } from "./checks.mjs";
+import { check, downloadJson } from "./checks.mjs";
 
 // Compare actual WASM decisions with both saved clips, including the mirrored extra.
 // The second prompt has no detection and must not cause a third classification.
@@ -43,11 +43,34 @@ async function verifyResults(page, table, ids, attempts) {
   }
 }
 
+async function verifyBenchmark(page) {
+  await page.getByRole("button", { name: "Download benchmark" }).waitFor();
+  const report = await downloadJson(page, "Download benchmark", "signlab-boundaries.json");
+  const { parity, results, captureHashesVerified, decision } = report;
+  check(
+    captureHashesVerified &&
+      parity.passed &&
+      parity.checkedClips === 2 &&
+      parity.checkedPredictions === 6 &&
+      parity.eligible === 2 &&
+      results.length === 8 &&
+      results[0].metrics.models.every(({ overall }) => {
+        const { extra, missed } = overall.baseline;
+        return extra === 1 && missed === 1;
+      }) &&
+      decision.selected === "live" &&
+      !/xyz|inputSeq|timeUs|attempts"|predictions"|synthetic\.json/.test(JSON.stringify(report)),
+    "demo.replay.benchmark",
+  );
+}
+
 export async function verifyReplay({ page, ids, traffic, step }, selected, session) {
   const calls = await page.evaluate(() => window.__camera.calls);
   const input = page.getByLabel("Diagnostic JSON").and(page.locator("input:enabled"));
   const table = page.getByRole("table", { name: "Replay by model" });
-  for (const file of [selected, session]) {
+  const cases = [{ file: selected }, { file: session }];
+  if (ids.length === 3) cases.push({ file: session, benchmark: true });
+  for (const { file, benchmark } of cases) {
     step("prepare local classifiers for replay");
     if (file === selected) {
       await page
@@ -65,9 +88,14 @@ export async function verifyReplay({ page, ids, traffic, step }, selected, sessi
       });
     });
 
-    step(
-      file === selected ? "offline selected attempt replay" : "offline diagnostic session replay",
-    );
+    if (benchmark) {
+      step("offline boundary sweep and aggregate download");
+      await page.getByRole("checkbox", { name: "Benchmark gesture boundaries" }).check();
+    } else {
+      step(
+        file === selected ? "offline selected attempt replay" : "offline diagnostic session replay",
+      );
+    }
     const requests = traffic.requests;
     await page.context().setOffline(true);
     await input.setInputFiles({
@@ -75,8 +103,11 @@ export async function verifyReplay({ page, ids, traffic, step }, selected, sessi
       mimeType: "application/json",
       buffer: Buffer.from(JSON.stringify(file)),
     });
-    await table.waitFor();
-    await verifyResults(page, table, ids, file.attempts);
+    if (benchmark) await verifyBenchmark(page);
+    else {
+      await table.waitFor();
+      await verifyResults(page, table, ids, file.attempts);
+    }
     if (file === session) {
       const viewport = page.viewportSize();
       await page.setViewportSize({ width: 375, height: 812 });
@@ -87,7 +118,7 @@ export async function verifyReplay({ page, ids, traffic, step }, selected, sessi
       await page.setViewportSize(viewport);
     }
     await page.getByRole("button", { name: "Discard replay" }).click();
-    await table.waitFor({ state: "detached" });
+    await page.getByRole("button", { name: "Prepare models" }).waitFor();
     await page.waitForFunction(() => window.__probe.active.size === 0);
     check(
       await page.evaluate(
@@ -99,5 +130,6 @@ export async function verifyReplay({ page, ids, traffic, step }, selected, sessi
     check(traffic.requests === requests && !traffic.forbidden, "demo.replay.network");
     await page.context().setOffline(false);
   }
+  if (ids.length === 3) console.log("PASS offline boundary benchmark and aggregate download.");
   console.log("PASS offline replay of both synthetic downloads, score parity and discard.");
 }

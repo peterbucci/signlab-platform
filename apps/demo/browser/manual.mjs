@@ -8,7 +8,7 @@ async function selectedAttempt(page, number, prompt) {
   const file = await downloadJson(page, "Download attempt", "signlab-attempt-" + number + ".json");
   const [attempt] = file.attempts;
   check(
-    file.format === "signlab-guided-diagnostics/1" &&
+    file.format === "signlab-guided-diagnostics/2" &&
       file.attempts.length === 1 &&
       attempt.number === number &&
       attempt.cue === cueLabel(prompt) &&
@@ -314,7 +314,7 @@ export async function verifyDiagnostics(options, review, attempts, report) {
   check(JSON.stringify(unchanged) === JSON.stringify(report), "demo.boundaries.summary");
   const file = await downloadJson(page, "Download diagnostics", "signlab-diagnostics.json");
   check(
-    file.format === "signlab-guided-diagnostics/1" &&
+    file.format === "signlab-guided-diagnostics/2" &&
       JSON.stringify(file.attempts) === JSON.stringify(attempts),
     "demo.manual.allAttempts",
   );

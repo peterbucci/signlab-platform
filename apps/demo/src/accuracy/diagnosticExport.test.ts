@@ -52,7 +52,7 @@ describe("private diagnostic download", () => {
       frames: [{ ...frames[0]!, video: "private" }, ...frames.slice(1)],
     };
     const data = diagnosticExport([other, extra], models, 1);
-    expect(data.format).toBe("signlab-guided-diagnostics/1");
+    expect(data.format).toBe("signlab-guided-diagnostics/2");
     expect(data.detection.motion_start_thresh).toBe(0.003);
     expect(data.preprocessing.minimum_observed_frames).toBe(10);
     expect(data.models.map((m) => m.modelId)).toEqual(models);
