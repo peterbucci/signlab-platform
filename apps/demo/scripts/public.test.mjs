@@ -1,0 +1,83 @@
+import assert from "node:assert/strict";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { build, normalizePath } from "vite";
+
+import { staticFiles } from "./checkRelease.mjs";
+
+const root = fileURLToPath(new URL("../", import.meta.url));
+
+test("private modules and inline assets cannot enter the visitor build", async () => {
+  for (const [file, injection, reason] of [
+    [
+      "main.tsx",
+      'void import("../app/Sessions").then(console.log);',
+      /outside the visitor application/,
+    ],
+    [
+      "main.tsx",
+      'void import("../sessions/files.ts?raw").then(console.log);',
+      /outside the visitor application/,
+    ],
+    [
+      "main.tsx",
+      'console.log(new URL("../sessions/session.ts?inline", import.meta.url));',
+      /Unreviewed visitor asset/,
+    ],
+    ["visitor.css", '@import "../app/sessionEditor.css";', /Unreviewed visitor asset/],
+  ]) {
+    await assert.rejects(
+      build({
+        root,
+        logLevel: "silent",
+        build: { write: false },
+        plugins: [
+          {
+            name: "test-inject-private-import",
+            enforce: "pre",
+            async load(id) {
+              if (normalizePath(id).endsWith("/src/public/" + file)) {
+                return injection + "\n" + (await readFile(id, "utf8"));
+              }
+            },
+          },
+        ],
+      }),
+      reason,
+    );
+  }
+});
+
+test("a public build rejects extra assets and private features in the entry chunk", async (t) => {
+  const outDir = await mkdtemp(join(tmpdir(), "signlab-public-"));
+  t.after(() => rm(outDir, { recursive: true, force: true }));
+  await build({ root, logLevel: "silent", build: { outDir, emptyOutDir: false } });
+  const files = await staticFiles(outDir);
+  assert.equal(files.size, 3);
+  for (const name of ["lazy.js", "private.svg", "tracker.wasm", "sample.onnx"]) {
+    const extra = join(outDir, "assets", name);
+    await writeFile(extra, "synthetic");
+    await assert.rejects(staticFiles(outDir), /demo.dist.(unreviewed_asset|unexpected_file)/);
+    await rm(extra);
+  }
+  const entry = join(
+    outDir,
+    [...files.keys()].find((url) => url.endsWith(".js")),
+  );
+  const original = await readFile(entry);
+  for (const marker of [
+    "/sessions",
+    "/accuracy",
+    "/replay",
+    "/api/jobs",
+    "getUserMedia",
+    "showDirectoryPicker",
+    "data:application/octet-stream;base64,AA==",
+  ]) {
+    await writeFile(entry, original + "\n// " + marker);
+    await assert.rejects(staticFiles(outDir), /demo.dist.private_feature/);
+  }
+});

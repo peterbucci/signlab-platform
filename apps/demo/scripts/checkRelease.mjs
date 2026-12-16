@@ -14,6 +14,30 @@ const forbidden = new Set([
   ...tasks.map((task) => task.sha256),
 ]);
 
+// The illustrated site needs only the JS and CSS entry files referenced by
+// index.html. Review any future additions (including deferred chunks) explicitly.
+function verifyVisitorSite(files) {
+  const html = files.get("/index.html").toString();
+  const expected = new Set(["/index.html"]);
+  for (const ext of ["js", "css"]) {
+    const asset = [...files.keys()].find(
+      (url) => /^\/assets\/index-[\w-]+\.(js|css)$/.test(url) && url.endsWith("." + ext),
+    );
+    if (!asset || !html.includes('"' + asset + '"')) throw new Error("demo.dist.public_entry");
+    expected.add(asset);
+  }
+  for (const [url, bytes] of files) {
+    if (!expected.has(url)) throw new Error("demo.dist.unreviewed_asset");
+    if (
+      /\/(?:accuracy|sessions|replay|guide|comparison|models|api)\b|getUserMedia|showDirectoryPicker|signlab-diagnostics|\.private\.json|;base64,/i.test(
+        bytes.toString(),
+      )
+    ) {
+      throw new Error("demo.dist.private_feature");
+    }
+  }
+}
+
 // Read the same checked bytes that the loopback server will serve. Keep weights, task
 // files, private staging directories and source maps outside the normal Vite build.
 export async function staticFiles(root, { local = false } = {}) {
@@ -63,13 +87,14 @@ export async function staticFiles(root, { local = false } = {}) {
   for (const [metric, value] of Object.entries(size)) {
     if (!(value <= limits[metric + "Maximum"])) throw new Error("demo.dist." + metric);
   }
+  if (!local) verifyVisitorSite(files);
   return files;
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
     await staticFiles(fileURLToPath(new URL("../dist/", import.meta.url)));
-    console.log("Static release passed size and model exclusion checks.");
+    console.log("Static release passed size, asset and private feature checks.");
   } catch (error) {
     const reason = /^demo\.dist\.[A-Za-z_]+$/.test(error.message)
       ? error.message

@@ -148,7 +148,7 @@ test("loopback serves only exact verified assets and closes idempotently", async
   const root = await fixture(t);
   const loader = "vision_wasm_module_internal-123.js";
   await writeFile(join(root, loader), "export {}");
-  const server = await serve(root);
+  const server = await serve(root, 0, { local: true });
   t.after(() => server.close());
   assert.match(server.origin, /^http:\/\/127\.0\.0\.1:\d+$/);
   await writeFile(join(root, "index.html"), "changed");
