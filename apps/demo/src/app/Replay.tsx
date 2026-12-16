@@ -1,17 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
+import { benchmarkBoundaries, type BoundaryReport } from "../accuracy/boundaryBenchmark";
 import { DiagnosticImportError, parseDiagnostics } from "../accuracy/diagnosticImport";
 import { replayDiagnostics, type ReplayReport } from "../accuracy/diagnosticReplay";
 import { prepareReplayInference, type ReplayInference } from "../inference/replayInference";
 import { installedModels, modelNames } from "../modelBundle/comparisonModels";
+import { BoundaryResults } from "./BoundaryResults";
 import { Icon } from "./Icons";
 import { ReplayResults } from "./ReplayResults";
 import "./replay.css";
 
 type State =
-  | { phase: "preparing" | "running" | "discarded" }
+  | { phase: "preparing" | "discarded" }
+  | { phase: "running"; progress?: { completed: number; total: number } }
   | { phase: "ready" | "failed"; error?: string }
+  | { phase: "benchmark"; report: BoundaryReport }
   | { phase: "complete"; report: ReplayReport };
 
 // Cap memory before decoding private JSON. A full 60-prompt, 60 FPS capture fits here.
@@ -61,7 +65,7 @@ function useReplay() {
     };
   }, [prepare, discard, release]);
 
-  async function read(file: File) {
+  async function read(file: File, benchmark: boolean) {
     const engine = worker.current;
     const signal = controller.current?.signal;
     if (!engine || !signal || state.phase !== "ready") return;
@@ -75,6 +79,10 @@ function useReplay() {
       const text = await file.text();
       if (signal.aborted) return;
       data = parseDiagnostics(JSON.parse(text));
+      if (benchmark && data.models.length !== 3)
+        throw new DiagnosticImportError(
+          "Choose development diagnostics recorded with all three models, or uncheck the benchmark to replay saved clips.",
+        );
     } catch (error) {
       if (!signal.aborted)
         setState({
@@ -87,8 +95,15 @@ function useReplay() {
       return;
     }
     try {
-      const report = await replayDiagnostics(data, engine, installedModels, signal);
-      if (!signal.aborted) setState({ phase: "complete", report });
+      if (benchmark) {
+        const report = await benchmarkBoundaries(data, engine, signal, (completed, total) => {
+          if (!signal.aborted) setState({ phase: "running", progress: { completed, total } });
+        });
+        if (!signal.aborted) setState({ phase: "benchmark", report });
+      } else {
+        const report = await replayDiagnostics(data, engine, installedModels, signal);
+        if (!signal.aborted) setState({ phase: "complete", report });
+      }
     } catch {
       if (!signal.aborted)
         setState({
@@ -115,6 +130,8 @@ function useReplay() {
 
 export function Replay() {
   const { state, discard, read, retry } = useReplay();
+  const [benchmark, setBenchmark] = useState(false);
+  const canBenchmark = installedModels.length === 3;
   return (
     <main className="wrap accuracy replay">
       <div className="heading">
@@ -124,7 +141,7 @@ export function Replay() {
             Compare classifiers on the same saved hand movement, with the camera off.
           </p>
         </div>
-        {state.phase === "complete" || state.phase === "running" ? (
+        {state.phase === "complete" || state.phase === "benchmark" || state.phase === "running" ? (
           <button onClick={discard}>Discard replay</button>
         ) : (
           <span className="mode ready">
@@ -135,6 +152,8 @@ export function Replay() {
       </div>
       {state.phase === "complete" ? (
         <ReplayResults report={state.report} />
+      ) : state.phase === "benchmark" ? (
+        <BoundaryResults report={state.report} />
       ) : (
         <section className="panel replay-import">
           <div>
@@ -148,6 +167,25 @@ export function Replay() {
               Choose a private JSON file to start. Your file stays in this tab. Leaving clears the
               replay.
             </p>
+            {(state.phase === "ready" || state.phase === "preparing") && (
+              <div className="boundary-option">
+                <label className="compare-toggle">
+                  <input
+                    type="checkbox"
+                    checked={benchmark}
+                    disabled={!canBenchmark}
+                    aria-describedby="boundary-help"
+                    onChange={(event) => setBenchmark(event.target.checked)}
+                  />
+                  Benchmark gesture boundaries
+                </label>
+                <p id="boundary-help" className="tip">
+                  {canBenchmark
+                    ? "Test different start and stop rules. Use only approved development recordings with all three models."
+                    : "Install all three original models to compare start and stop rules."}
+                </p>
+              </div>
+            )}
             <div className="actions">
               {(state.phase === "ready" || state.phase === "preparing") && (
                 <label className="replay-file">
@@ -159,20 +197,31 @@ export function Replay() {
                     onChange={(event) => {
                       const file = event.target.files?.[0];
                       event.target.value = "";
-                      if (file) void read(file);
+                      if (file) void read(file, benchmark);
                     }}
                   />
                 </label>
               )}
               {(state.phase === "discarded" || state.phase === "failed") && (
-                <button className="primary" onClick={retry}>
+                <button
+                  className="primary"
+                  onClick={() => {
+                    setBenchmark(false);
+                    retry();
+                  }}
+                >
                   Prepare models
                 </button>
               )}
             </div>
             <p role="status" className="tip">
               {state.phase === "preparing" && "Preparing local models…"}
-              {state.phase === "running" && "Checking diagnostics and replaying saved clips…"}
+              {state.phase === "running" &&
+                (state.progress
+                  ? `Compared ${state.progress.completed} of ${state.progress.total} detector settings.`
+                  : benchmark
+                    ? "Checking the original detector against the recording."
+                    : "Checking diagnostics and replaying saved clips…")}
               {state.phase === "discarded" &&
                 "Replay discarded. Prepare the models to open another file."}
             </p>
@@ -190,8 +239,9 @@ export function Replay() {
               ))}
             </ul>
             <p className="tip">
-              All use the original v1 features and the saved clip boundaries. Replay cannot test the
-              hand tracker.
+              {benchmark
+                ? "The benchmark keeps v1 features fixed while it varies gesture boundaries. Live settings stay unchanged."
+                : "All use the original v1 features and the saved clip boundaries. Replay cannot test the hand tracker."}
             </p>
           </div>
         </section>

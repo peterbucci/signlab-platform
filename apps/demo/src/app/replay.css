@@ -44,6 +44,39 @@
   padding-left: 18px;
   font-size: 15px;
 }
+.boundary-option {
+  margin-top: 18px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.boundary-option:has(:checked) {
+  border-color: var(--purple);
+  background: #f6f5ff;
+}
+.boundary-option .compare-toggle {
+  font-size: 15px;
+}
+.boundary-option .compare-toggle input {
+  flex: none;
+}
+.replay .boundary-option .tip {
+  margin-top: 6px;
+  margin-left: 26px;
+}
+.boundary-results table :is(th, td) {
+  padding: 12px 8px;
+  font-size: 14px;
+}
+.boundary-results table th:first-child {
+  min-width: 110px;
+  max-width: 180px;
+  white-space: normal;
+}
+.boundary-results thead th:not(:first-child) {
+  min-width: 64px;
+  white-space: normal;
+}
 .replay .table-scroll th:first-child {
   position: sticky;
   left: 0;

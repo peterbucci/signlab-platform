@@ -1,0 +1,12 @@
+{
+  "format": "signlab-boundary-sweep/1",
+  "variants": [
+    { "id": "pre-roll-3", "preRoll": 3 },
+    { "id": "lower-start", "start": 0.0025 },
+    { "id": "higher-end", "end": 0.002 },
+    { "id": "start-2", "startFrames": 2 },
+    { "id": "settle-4", "settleFrames": 4 },
+    { "id": "cooldown-2", "cooldown": 2 },
+    { "id": "bridge-pause", "pauseFrames": 3 }
+  ]
+}

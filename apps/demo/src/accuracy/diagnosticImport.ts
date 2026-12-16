@@ -4,7 +4,10 @@ import { isDesktopModel, modelNames, type ModelId } from "../modelBundle/compari
 import { diagnosticExport, diagnosticOutcomes } from "./diagnosticExport";
 import { actionMs, gestures, prepareMs, rounds } from "./guidedTest";
 
-export type DiagnosticExport = ReturnType<typeof diagnosticExport>;
+type CurrentExport = ReturnType<typeof diagnosticExport>;
+export type DiagnosticExport = Omit<CurrentExport, "models"> & {
+  models: { modelId: ModelId; name: string; sha256?: string }[];
+};
 export type DiagnosticAttempt = DiagnosticExport["attempts"][number];
 export type DiagnosticClip = DiagnosticAttempt["clips"][number];
 type Frame = DiagnosticAttempt["frames"][number];
@@ -263,8 +266,12 @@ function validateSession({ session, attempts }: DiagnosticExport) {
 
 export function parseDiagnostics(value: unknown): DiagnosticExport {
   const { session, ...data } = row(value);
+  const legacy = data.format === "signlab-guided-diagnostics/1";
   check(
-    exactJson({ ...data, models: [], attempts: [] }, schema),
+    exactJson(
+      { ...data, models: [], attempts: [] },
+      legacy ? { ...schema, format: data.format } : schema,
+    ),
     "format, coordinates, detector or preprocessing plan",
   );
   const models = list(data.models, Object.keys(modelNames).length).map((item) => {
@@ -272,12 +279,17 @@ export function parseDiagnostics(value: unknown): DiagnosticExport {
     check(isDesktopModel(modelId), "model");
     return modelId;
   });
-  const header = diagnosticExport([], models);
+  const header: DiagnosticExport = diagnosticExport([], models);
+  // Older files can demonstrate prediction parity, but cannot attest to capture hashes.
+  if (legacy) {
+    header.format = "signlab-guided-diagnostics/1";
+    header.models = header.models.map(({ modelId, name }) => ({ modelId, name }));
+  }
   check(
     models.length &&
       new Set(models).size === models.length &&
       exactJson(data.models, header.models),
-    "model list",
+    "model list or checkpoint hash",
   );
   const timeline = new Map<number, Frame>();
   const ids = new Set<number>();
