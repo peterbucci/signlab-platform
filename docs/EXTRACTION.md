@@ -33,7 +33,7 @@ $sample = Invoke-SignLabExtraction sample @inputs --per-sign 1 | ConvertFrom-Jso
 $sample.report | ConvertTo-Json -Depth 10
 ```
 
-Review source permissions, exclusions, the timing range, each sign's visibility and projected
+Review `$sample.report.ready_for_full_pass`, permissions, exclusions, timing and projected
 costs. The artificial clips contain moving colored blocks. Zero detected landmarks are expected.
 For this example, all eligible clips are already in the sample. Confirm reuse with the next
 command. Both detector counts and the number of decoded frames should be zero.
@@ -43,7 +43,8 @@ $full = Invoke-SignLabExtraction extract @inputs --sample-version $sample.versio
 $full.report | ConvertTo-Json -Depth 10
 ```
 
-On Linux set `PYTHONPATH=../../packages/storage/src:src` from `services/worker` and use the
+On Ubuntu install `libegl1 libgles2 libgl1 libportaudio2` for the MediaPipe runtime, including
+on CPU-only machines. Set `PYTHONPATH=../../packages/storage/src:src` from `services/worker` and use the
 same module arguments. Use `--models` for a different task directory. Both commands also
 accept `--streams hands`, `--streams pose` or `--streams both` (default). A change to the
 requested streams or their settings requires a new sample. Valid sibling assets remain reusable.
