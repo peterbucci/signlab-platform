@@ -1,10 +1,8 @@
 :root {
-  font-family: "Segoe UI", system-ui, sans-serif;
-  color: #132e2c;
-  background: #f8faf7;
-  --jade: #00695e;
-  --muted: #526860;
-  --line: #cddad3;
+  font-family: var(--ui-font);
+  color: var(--ui-ink);
+  background: var(--ui-bg);
+  overflow-wrap: anywhere;
 }
 
 body,
@@ -18,12 +16,6 @@ a {
   color: inherit;
   text-decoration: none;
 }
-a:focus-visible,
-button:focus-visible,
-h1:focus-visible {
-  outline: 3px solid #bc530e;
-  outline-offset: 4px;
-}
 .visitor {
   width: min(1110px, 90%);
   margin: auto;
@@ -32,7 +24,8 @@ header,
 footer,
 figcaption,
 .brand,
-.action,
+.example-title,
+.actions,
 .steps,
 ul {
   display: flex;
@@ -44,7 +37,7 @@ figcaption {
 }
 header {
   padding: 24px 0;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--ui-border);
   position: relative;
 }
 .menu-toggle {
@@ -52,10 +45,9 @@ header {
 }
 #visitor-links {
   display: flex;
-  white-space: nowrap;
   gap: 6px;
 }
-#visitor-links a,
+.ui-nav a,
 .menu-toggle {
   font: inherit;
   font-weight: 600;
@@ -63,43 +55,33 @@ header {
   padding: 10px 16px;
   border-radius: 9px;
 }
-#visitor-links a:hover,
-.menu-toggle:hover {
-  background: #eaf1ec;
-}
-#visitor-links a[aria-current="page"] {
-  color: var(--jade);
-  background: #daeee7;
-}
 .brand {
   gap: 10px;
   font-size: 1.42rem;
   font-weight: 700;
   letter-spacing: -0.045em;
+  min-height: 44px;
 }
 .brand svg,
 .back {
-  color: var(--jade);
+  color: var(--ui-accent);
 }
-.source,
 .back {
+  display: inline-flex;
+  gap: 0.4em;
+  align-items: center;
+  min-height: 44px;
   font-size: 0.96rem;
   font-weight: 600;
 }
-.source {
-  display: inline-block;
-  padding: 10px 0;
-  color: var(--jade);
-}
-.source:hover,
 .back:hover {
   text-decoration: underline;
 }
 main {
   display: grid;
-  grid-template-columns: 1fr 1.04fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.04fr);
   align-items: center;
-  gap: 6%;
+  column-gap: 6%;
   padding: clamp(48px, 8vh, 108px) 0;
 }
 .eyebrow,
@@ -111,7 +93,7 @@ figcaption {
   text-transform: uppercase;
 }
 .eyebrow {
-  color: var(--jade);
+  color: var(--ui-accent);
 }
 h1 {
   font-size: clamp(2.8rem, 5.4vw, 4.7rem);
@@ -125,8 +107,8 @@ h1 {
 }
 .details {
   background: #0d3936;
-  color: #f8faf7;
-  border-radius: 24px;
+  color: var(--ui-bg);
+  border-radius: var(--ui-radius);
   padding: clamp(24px, 4vw, 44px);
 }
 .details h2 {
@@ -150,41 +132,36 @@ h1 {
   color: #dbf8eb;
 }
 em {
-  color: var(--jade);
+  color: var(--ui-accent);
   font-style: normal;
 }
 .intro {
   max-width: 38ch;
-  color: #425c56;
+  color: var(--ui-muted);
   font-size: clamp(1.05rem, 1.55vw, 1.26rem);
   line-height: 1.55;
 }
-.action,
-.steps button {
-  border-radius: 10px;
-  font:
-    600 1rem/1.5 "Segoe UI",
-    system-ui,
-    sans-serif;
-  cursor: pointer;
+.actions {
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 32px;
 }
-.action {
-  width: fit-content;
-  gap: 1.6rem;
+.action.ui-action {
+  gap: 1.25rem;
   margin: 32px 0 14px;
   padding: 14px 22px;
 }
-.action span {
+.ui-action span {
   font-size: 1.4rem;
   line-height: 1;
 }
 .note {
   font-size: 0.9rem;
-  color: var(--muted);
+  color: var(--ui-muted);
 }
 figure {
   overflow: hidden;
-  border-radius: 24px;
+  border-radius: var(--ui-radius);
   color: #dbf8eb;
   background-color: #0d3936;
   background-image:
@@ -204,36 +181,47 @@ figcaption {
   padding: 24px 7% 0;
   font-weight: 400;
   letter-spacing: 0.04em;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.example-intro {
+  align-self: end;
+}
+.example-title {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-bottom: var(--ui-gap);
+}
+.example h1 {
+  font-size: var(--ui-heading);
+  margin: 0;
+}
+.example figure {
+  grid-area: 1 / 2 / 3 / 3;
+}
+.instructions {
+  align-self: start;
 }
 .steps {
   gap: 8px;
-  margin: 28px 0 16px;
+  margin: 28px 0 var(--ui-gap);
+  flex-wrap: wrap;
 }
 .steps button {
-  padding: 10px 18px;
-  border: 1px solid #78978d;
-  background: transparent;
-  color: var(--jade);
+  flex: 1 1 4.5rem;
+  padding-inline: 4px;
 }
-.action,
 .steps button[aria-pressed="true"] {
-  color: white;
-  background: var(--jade);
-  border-color: var(--jade);
-}
-.action:hover,
-.steps button:hover {
-  background: #114d46;
-  color: white;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
 }
 .explanation {
-  max-width: 38ch;
-  min-height: 5em;
+  min-height: 3lh;
   line-height: 1.55;
 }
 footer {
   padding: 28px 0 36px;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--ui-border);
   gap: clamp(24px, 7vw, 98px);
   flex-wrap: wrap;
 }
@@ -244,16 +232,16 @@ ul {
   list-style: none;
   font-weight: 550;
 }
-@media (max-width: 760px) {
+@media (max-width: 47.5rem) {
   header {
-    padding: 16px 0;
+    padding: 12px 0;
   }
   .menu-toggle {
     display: flex;
     align-items: center;
     gap: 12px;
-    border: 1px solid #78978d;
-    color: var(--jade);
+    border: 1px solid var(--ui-muted);
+    color: var(--ui-accent);
     background: transparent;
     cursor: pointer;
   }
@@ -278,14 +266,17 @@ ul {
     left: 0;
     z-index: 1;
     padding: 12px;
-    background: white;
-    border: 1px solid var(--line);
-    border-radius: 15px;
+    box-sizing: border-box;
+    max-height: calc(100svh - 80px);
+    overflow-y: auto;
+    background: var(--ui-surface);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius);
     box-shadow: 0 14px 24px #14372b14;
     flex-direction: column;
   }
   main {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 26px;
     padding: 32px 0;
   }
@@ -296,13 +287,26 @@ ul {
     font-size: clamp(2.5rem, 10.3vw, 4rem);
     margin: 12px 0 16px;
   }
-  .steps button {
-    flex: 1;
-    padding: 10px 4px;
+  .example {
+    gap: var(--ui-gap);
+    padding: var(--ui-gap) 0;
   }
-  .steps,
-  .action {
+  .example-title {
+    margin-bottom: 4px;
+  }
+  .example figure {
+    grid-area: auto;
+  }
+  .example svg {
+    max-height: 36svh;
+  }
+  .steps {
+    margin: 0 0 12px;
+  }
+  .actions,
+  .action.ui-action {
     margin-top: 20px;
+    gap: 12px;
   }
   .note {
     font-size: 0.83rem;
@@ -313,5 +317,34 @@ ul {
   }
   footer {
     gap: 14px;
+  }
+}
+/* Leave the hand and the step buttons in view on short landscape screens. */
+@media (min-width: 33.5rem) and (max-height: 32rem) {
+  header {
+    padding: 8px 0;
+  }
+  main:not(.reading) {
+    grid-template-columns: 1fr 1fr;
+    gap: 0 var(--ui-gap);
+    padding: var(--ui-gap) 0;
+  }
+  h1 {
+    font-size: clamp(2rem, 5vw, 2.5rem);
+    margin: 8px 0;
+  }
+  .example figure {
+    grid-area: 1 / 2 / 3 / 3;
+  }
+  figure svg,
+  .example svg {
+    max-height: 55svh;
+  }
+  .steps,
+  .action.ui-action {
+    margin-top: 12px;
+  }
+  .action.ui-action {
+    padding-block: 10px;
   }
 }

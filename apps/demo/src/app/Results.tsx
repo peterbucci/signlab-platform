@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 
 import type { CandidateDecision, ScoredCandidateDecision } from "../inference/candidateDecision";
 import type { LiveRecognitionSnapshot } from "../live/liveRecognitionSession";
-import { modelNames } from "../modelBundle/comparisonModels";
+import { modelNames, type ModelId } from "../modelBundle/comparisonModels";
+import { Button, Disclosure, Notice } from "../ui/Controls";
 import { Icon } from "./Icons";
 import { prompts, type Gesture } from "./prompts";
 
@@ -100,7 +101,7 @@ function LocalSpeech({ result }: { result: LiveRecognitionSnapshot["stableResult
   if (!window.speechSynthesis || typeof SpeechSynthesisUtterance === "undefined") return null;
   return (
     <>
-      <label className="speech">
+      <label className="speech ui-field">
         <input
           type="checkbox"
           checked={!!voice}
@@ -125,13 +126,16 @@ function LocalSpeech({ result }: { result: LiveRecognitionSnapshot["stableResult
 export function Results({
   snapshot,
   previewOnly,
+  comparing = [],
 }: {
   snapshot: LiveRecognitionSnapshot | null;
   previewOnly: boolean;
+  comparing?: readonly ModelId[];
 }) {
   const [gesture, setGesture] = useState<Gesture>("hello");
   const diagnostics = snapshot?.diagnostics;
   const result = snapshot?.stableResult;
+  const models = result?.comparisons?.map(({ modelId }) => modelId) ?? comparing;
   return (
     <aside aria-label="Gesture results">
       <section className="panel">
@@ -150,36 +154,51 @@ export function Results({
                   : "Idle"}
           </span>
         </div>
-        <div className="prediction" role="status">
-          {previewOnly ? (
+        {/* Update the live region once per completed attempt, even for repeated signs.
+            Phase labels and frame counters are deliberately outside it. */}
+        <Notice className="prediction">
+          {snapshot?.phase === "failed" ? (
+            <>
+              <strong className="empty">Recognition stopped</strong>
+              <p>Retry setup, then start the camera again.</p>
+            </>
+          ) : snapshot?.phase === "loading" ? (
+            <>
+              <strong className="empty">Preparing recognition</strong>
+              <p>Wait for the tracker before making a sign.</p>
+            </>
+          ) : previewOnly ? (
             <>
               <strong className="empty">Preview only</strong>
               <p>Recognition needs a verified desktop model and the hand tracker.</p>
             </>
           ) : (
             <Prediction
+              key={result?.requestId}
               decision={result?.decision}
               reason={result?.reason}
               leadingScore={result?.rankedScores[0]?.confidence}
             />
           )}
-        </div>
-        {result?.comparisons && (
+        </Notice>
+        {models.length > 0 && (
           <div className="comparison" aria-label="Same gesture comparison" role="group">
-            {result.comparisons.map(({ modelId, decision, reason }) => (
-              <div key={modelId}>
-                <span>{modelNames[modelId]}</span>
-                <b>{comparisonLabel({ decision, reason })}</b>
-              </div>
-            ))}
+            {models.map((modelId, index) => {
+              const row = result?.comparisons?.[index];
+              return (
+                <div key={modelId}>
+                  <span>{modelNames[modelId].split(" #")[0]}</span>
+                  <b>{row ? comparisonLabel(row) : "Waiting"}</b>
+                </div>
+              );
+            })}
             <p>
               Scores show how strongly a model favors a gesture. They can be high even for an
               incorrect prediction.
             </p>
           </div>
         )}
-        <details className="tracking-details">
-          <summary>Tracking details</summary>
+        <Disclosure className="tracking-details" label="Tracking details">
           <dl>
             <div>
               <dt>Hands</dt>
@@ -194,7 +213,7 @@ export function Results({
               <dd data-testid="dropped-frames">{diagnostics?.droppedFrames ?? 0}</dd>
             </div>
           </dl>
-        </details>
+        </Disclosure>
         {snapshot?.failureCode === "live.recognition.slow" && (
           <p className="warning" role="status">
             Tracking slowed. Pause briefly, then repeat your sign.
@@ -211,14 +230,14 @@ export function Results({
         </p>
         <div className="choices">
           {(Object.keys(prompts) as Gesture[]).map((key) => (
-            <button
+            <Button
               key={key}
-              type="button"
+              variant="choice"
               aria-pressed={gesture === key}
               onClick={() => setGesture(key)}
             >
               {prompts[key][0]}
-            </button>
+            </Button>
           ))}
         </div>
         <p className="tip" aria-live="polite">

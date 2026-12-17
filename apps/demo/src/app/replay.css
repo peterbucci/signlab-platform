@@ -77,9 +77,16 @@
   min-width: 64px;
   white-space: normal;
 }
-.replay .table-scroll th:first-child {
-  position: sticky;
-  left: 0;
+.replay .table-scroll {
+  container-type: inline-size;
+}
+/* At narrow widths a pinned model name can cover the final score even
+   when the table has been scrolled all the way to the right. */
+@container (min-width: 30rem) {
+  .replay .table-scroll th:first-child {
+    position: sticky;
+    left: 0;
+  }
 }
 .replay tbody th {
   background: white;

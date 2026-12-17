@@ -243,6 +243,11 @@ async function exercise({ page, server, traffic, step }) {
       return capture(constraints);
     };
   });
+  check(
+    !(await page.locator(".model-settings").evaluate((el) => el.open)) &&
+      !(await page.locator("main").innerText()).includes(expected[ids[0]].name),
+    "demo.selector.collapsed",
+  );
   await page.locator(".model-settings summary").click();
   const selector = page.getByRole("combobox", { name: "Model", exact: true });
   const compare = page.getByRole("checkbox", { name: "Compare on the same gesture" });
@@ -287,7 +292,26 @@ async function exercise({ page, server, traffic, step }) {
 
     const requests = traffic.requests;
     await page.context().setOffline(true);
+    const viewport = page.viewportSize();
+    const readPositions = () =>
+      page.evaluate(() => {
+        const top = (selector) =>
+          document.querySelector(selector).getBoundingClientRect().top + scrollY;
+        return [top(".camera-actions"), top(".tracking-details")];
+      });
+    await page.setViewportSize({ width: 320, height: 800 });
+    const before = await readPositions();
     const result = await runSweep(page, id);
+    const after = await readPositions();
+    check(
+      before.every((y, i) => Math.abs(y - after[i]) < 1),
+      "demo.desktop.predictionShift",
+    );
+    check(
+      await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+      "demo.desktop.overflow",
+    );
+    await page.setViewportSize(viewport);
     if (all) {
       check(result.comparisons?.length === models.length, "demo.compare.count");
       for (const [i, item] of result.comparisons.entries())

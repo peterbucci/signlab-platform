@@ -18,14 +18,18 @@ describe("public illustration", () => {
     fireEvent.click(screen.getByRole("link", { name: "Try an example" }));
     expect(screen.getByRole("heading", { name: "Hello" })).toBeVisible();
     const description = screen.getByRole("status");
+    expect(description).toHaveAttribute("aria-atomic", "true");
     for (const [name, text] of [
       ["Start", "forehead"],
       ["Move", "outward"],
       ["Finish", "rest"],
     ] as const) {
       const button = screen.getByRole("button", { name });
+      button.focus();
       fireEvent.click(button);
-      expect(button).toHaveAttribute("aria-pressed", "true");
+      expect(button).toHaveFocus();
+      expect(screen.getByRole("button", { pressed: true })).toBe(button);
+      expect(screen.getByRole("status")).toBe(description);
       expect(description).toHaveTextContent(text);
     }
     fireEvent.click(screen.getByRole("link", { name: /Overview/ }));

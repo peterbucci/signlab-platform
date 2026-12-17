@@ -1,0 +1,276 @@
+.live-demo {
+  --purple: var(--ui-accent);
+  --muted: var(--ui-muted);
+  --line: var(--ui-border);
+  padding-top: clamp(18px, 3.5vh, 36px);
+  overflow-wrap: anywhere;
+}
+.live-demo h1 {
+  font-size: var(--ui-heading);
+}
+.live-demo .heading {
+  margin-bottom: 20px;
+}
+.live-demo .intro {
+  margin-top: 6px;
+}
+.live-demo .panel {
+  min-width: 0;
+  border-radius: var(--ui-radius);
+  padding: clamp(16px, 2vw, 24px);
+}
+.live-demo aside {
+  min-width: 0;
+  gap: var(--ui-gap);
+}
+.live-demo .phase {
+  color: var(--ui-muted);
+  background: var(--ui-bg);
+  font-variant-numeric: tabular-nums;
+}
+.live-demo .row {
+  flex-wrap: wrap;
+  min-height: 30px;
+}
+.live-demo .tip:not(.prompt-note) {
+  min-height: 4.65em;
+}
+.live-demo .comparison > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: start;
+}
+.live-demo .comparison b {
+  text-align: end;
+}
+.live-demo .model-picker {
+  flex: 1 1 15rem;
+}
+.live-demo .model-controls {
+  gap: 4px 18px;
+}
+.live-demo .model-controls p {
+  flex-basis: 100%;
+  margin-top: 4px;
+}
+.live-demo .view {
+  --hand-line: #83daca;
+  --hand-fill: #65e1c8;
+  --hand-dot: #52bcab;
+  --hand-center: #d6ffed;
+  border-radius: var(--ui-radius) var(--ui-radius) 0 0;
+  box-shadow: none;
+  background: radial-gradient(ellipse at 50% 40%, #184942, #103532 57%, #092825);
+  min-height: 0;
+  aspect-ratio: 4 / 3;
+  max-height: min(58dvh, 550px);
+  min-block-size: 220px;
+}
+.live-demo video {
+  background: #081f1d;
+}
+.live-demo .view::before {
+  background-image: radial-gradient(#c6fff43b 0.85px, transparent 1px);
+}
+.live-demo .hand {
+  width: clamp(82px, 14vw, 176px);
+  filter: drop-shadow(0 4px 22px #72fff02b);
+}
+.live-demo .placeholder {
+  padding: 12px var(--ui-gap);
+  gap: 12px;
+  line-height: 1.5;
+  max-width: 26rem;
+  font-size: 0.925rem;
+}
+.live-demo .placeholder h2 {
+  font-size: clamp(1.125rem, 2vw, 1.375rem);
+}
+.camera-actions {
+  display: flex;
+  align-items: center;
+  gap: clamp(6px, 1vw, 12px);
+  border: 1px solid var(--ui-border);
+  border-top: 0;
+  padding: 14px var(--ui-gap);
+  background: var(--ui-surface);
+  border-radius: 0 0 var(--ui-radius) var(--ui-radius);
+}
+.camera-actions .indicator {
+  background: transparent;
+  color: var(--ui-muted);
+  padding: 0;
+  border: 0;
+  font-size: 0.9rem;
+  margin-right: auto;
+  backdrop-filter: none;
+}
+.camera-actions .indicator i {
+  background: var(--ui-muted);
+}
+.camera-actions .live i {
+  background: var(--ui-accent);
+}
+.camera-actions .ui-action {
+  font-size: 0.9375rem;
+}
+.camera-actions .ui-primary,
+.camera-actions .ui-danger {
+  min-width: 9.5rem;
+}
+.live-demo .under {
+  margin-top: 6px;
+}
+
+/* Keep a single row below the feed, including when Pause changes to Resume. */
+@media (max-width: 1060px) {
+  .camera-actions {
+    padding: 12px;
+  }
+  .camera-actions .ui-action {
+    padding-inline: 12px;
+  }
+}
+@media (max-width: 700px) {
+  .live-demo .heading {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 14px;
+  }
+  .live-demo .heading > div {
+    display: contents;
+  }
+  .live-demo .intro {
+    order: 1;
+    width: 100%;
+    margin: 0;
+    font-size: 0.9rem;
+  }
+  .live-demo .mode {
+    font-size: 0.8rem;
+    padding: 5px 10px;
+  }
+  .live-demo .workspace {
+    gap: 12px;
+  }
+  .live-demo .view {
+    max-height: 44dvh;
+  }
+  .live-demo .under {
+    margin-inline: 0;
+    margin-top: 2px;
+  }
+  .live-demo .prediction {
+    min-height: 9rem;
+  }
+}
+@media (max-width: 520px) {
+  .camera-actions {
+    padding: 10px;
+  }
+  .camera-actions .ui-action {
+    font-size: 0.875rem;
+    padding-inline: 8px;
+    min-width: 0;
+  }
+  .camera-actions .ui-choice {
+    margin-right: auto;
+  }
+  .camera-actions .indicator {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .live-demo .under {
+    font-size: 0.8125rem;
+  }
+}
+@media (max-width: 380px) {
+  .camera-actions svg,
+  .live-demo .under span svg {
+    display: none;
+  }
+  .camera-actions .ui-action {
+    padding-inline: 7px;
+  }
+  .live-demo .row {
+    gap: 6px;
+  }
+  .live-demo h2 {
+    font-size: 1.0625rem;
+  }
+  .live-demo .phase {
+    font-size: 0.75rem;
+    padding-inline: 6px;
+  }
+  .live-demo .prediction {
+    min-height: 9.75rem;
+  }
+}
+
+/* A short landscape screen has room next to the image for a control column. */
+@media (min-width: 520px) and (max-height: 500px) {
+  .bar {
+    height: 54px;
+  }
+  .live-demo {
+    padding-top: 10px;
+  }
+  .live-demo .heading {
+    margin-bottom: 10px;
+    gap: 2px 8px;
+  }
+  .live-demo h1 {
+    font-size: 1.5rem;
+  }
+  .live-demo .intro {
+    font-size: 0.875rem;
+    margin-top: 0;
+  }
+  .live-demo .camera {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 154px;
+    align-items: stretch;
+  }
+  .live-demo .camera > :not(.view, .camera-actions) {
+    grid-column: 1 / -1;
+  }
+  .live-demo .view {
+    min-block-size: max(184px, 100dvh - 148px);
+    max-height: none;
+    aspect-ratio: auto;
+    border-radius: var(--ui-radius) 0 0 var(--ui-radius);
+  }
+  .live-demo .hand {
+    width: 88px;
+  }
+  .camera-actions {
+    display: grid;
+    grid-template-columns: 1fr;
+    grid-template-rows: auto repeat(3, minmax(44px, auto));
+    align-content: center;
+    gap: 6px;
+    padding: 8px;
+    border-radius: 0 var(--ui-radius) var(--ui-radius) 0;
+    border: 1px solid var(--ui-border);
+    border-left: none;
+  }
+  .camera-actions .indicator {
+    margin: 0;
+    justify-content: center;
+  }
+  .camera-actions .ui-action:last-child {
+    /* Reserve the third row for Pause so Stop stays where Start was. */
+    grid-row: 4;
+  }
+  .camera-actions .ui-action {
+    width: 100%;
+    min-width: 0;
+    padding-inline: 6px;
+    font-size: 0.875rem;
+  }
+}

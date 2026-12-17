@@ -28,10 +28,10 @@ function Coordinates({ xyz }: { xyz: Float32Array | null }) {
             <table aria-label="Hand landmarks">
               <thead>
                 <tr>
-                  <th>Point</th>
-                  <th>X</th>
-                  <th>Y</th>
-                  <th>Z</th>
+                  <th scope="col">Point</th>
+                  <th scope="col">X</th>
+                  <th scope="col">Y</th>
+                  <th scope="col">Z</th>
                 </tr>
               </thead>
               <tbody>

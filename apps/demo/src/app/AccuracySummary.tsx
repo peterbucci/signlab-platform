@@ -50,13 +50,13 @@ export function AccuracySummary({
             <table aria-label="Model accuracy">
               <thead>
                 <tr>
-                  <th>Model</th>
-                  <th>Accuracy</th>
-                  <th>Correct</th>
-                  <th>Wrong</th>
-                  <th>Missed</th>
-                  <th>Extra</th>
-                  <th>False activations</th>
+                  <th scope="col">Model</th>
+                  <th scope="col">Accuracy</th>
+                  <th scope="col">Correct</th>
+                  <th scope="col">Wrong</th>
+                  <th scope="col">Missed</th>
+                  <th scope="col">Extra</th>
+                  <th scope="col">False activations</th>
                 </tr>
               </thead>
               <tbody>
@@ -110,9 +110,11 @@ export function AccuracySummary({
             <table aria-label="Correct by sign">
               <thead>
                 <tr>
-                  <th>Sign</th>
+                  <th scope="col">Sign</th>
                   {models.map((m) => (
-                    <th key={m.modelId}>{modelNames[m.modelId]}</th>
+                    <th key={m.modelId} scope="col">
+                      {modelNames[m.modelId]}
+                    </th>
                   ))}
                 </tr>
               </thead>

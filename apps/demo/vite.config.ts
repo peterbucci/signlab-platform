@@ -21,7 +21,9 @@ export default defineConfig({
         const root = normalizePath(import.meta.dirname) + "/";
         if (path.startsWith("\0") || !path) return;
         const relative = path.startsWith(root) ? path.slice(root.length) : "";
-        if (/^src\/public\/.+\.(tsx?|css)$/.test(relative)) {
+        const sharedControl =
+          relative === "src/ui/Controls.tsx" || relative === "src/ui/controls.css";
+        if (sharedControl || /^src\/public\/.+\.(tsx?|css)$/.test(relative)) {
           // These forms can read files before they become module graph entries.
           const embedsAsset = path.endsWith(".css")
             ? /@import\b|url\s*\(/i.test(source)

@@ -136,10 +136,32 @@ export async function verifyReplay({ page, ids, traffic, step }, selected, sessi
     }
     if (file === session) {
       const viewport = page.viewportSize();
-      await page.setViewportSize({ width: 375, height: 812 });
+      for (const width of [375, 320]) {
+        await page.setViewportSize({ width, height: 812 });
+        check(
+          await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+          "demo.replay.mobileOverflow",
+        );
+      }
+      const region = page.getByRole("region", {
+        name: benchmark ? "Detector comparisons" : "Replay by model",
+      });
+      await region.press("ArrowRight");
+      await page.waitForFunction(() => document.activeElement.scrollLeft > 0);
       check(
-        await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
-        "demo.replay.mobileOverflow",
+        await region.evaluate((area) => {
+          area.scrollLeft = area.scrollWidth;
+          const first = area.querySelector("tbody th").getBoundingClientRect();
+          const last = area.querySelector("thead th:last-child").getBoundingClientRect();
+          return (
+            area.tabIndex === 0 &&
+            area.matches(":focus-visible") &&
+            first.right <= last.left &&
+            last.right <= area.getBoundingClientRect().right + 1 &&
+            window.scrollX === 0
+          );
+        }),
+        "demo.replay.mobileTable",
       );
       await page.setViewportSize(viewport);
     }

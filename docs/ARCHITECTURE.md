@@ -18,6 +18,12 @@ The local launcher serves a temporary build on loopback. Adding desktop exports 
 
 The public site and model distribution have separate release decisions. An approved live build requires [device qualification](https://github.com/peterbucci/signlab-platform/issues/17) and [review of the exact bundle and its distribution rights](https://github.com/peterbucci/signlab-platform/issues/33). See the [verification commands](../apps/demo/README.md#verify-from-appsdemo) and [release rehearsal](https://github.com/peterbucci/signlab-platform/issues/90).
 
+### Shared presentation controls
+
+The visitor example and local Live Recognition use the same [React controls](../apps/demo/src/ui/Controls.tsx) and [design tokens](../apps/demo/src/ui/controls.css). The public build admits exactly those two files alongside the visitor entry. Buttons, notices and disclosures accept text, children and native HTML properties. The caller handles state, routing and effects. Neither the controls nor their styles load a tracker, a model, a service client or a remote resource.
+
+The demo owns this interface until Studio needs it. When Studio becomes a second application, extract the controls and their tests into a presentation package, keeping both builds independent. Do not import one application from the other.
+
 ### Local navigation and existing bookmarks
 
 Open existing local bookmarks at the local launcher's address. The public site sends unknown hash routes back to **Live Demo**. It never forwards visitors to a private workspace.

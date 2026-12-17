@@ -36,10 +36,16 @@ export function Icon({ name }: { name: keyof typeof paths }) {
 export function HandMark() {
   return (
     <svg className="hand" viewBox="0 0 200 200" aria-hidden="true">
-      <g fill="none" stroke="#aaa7ff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <g
+        fill="none"
+        stroke="var(--hand-line, #aaa7ff)"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
         <path
           d="M96 175C76 171 73 159 59 144L31 109Q26 99 35 96Q42 94 50 102L66 115 54 52Q52 40 62 40Q70 40 72 50L82 89 79 32Q79 21 89 21Q98 21 98 32L101 86 108 38Q110 27 119 29Q128 31 126 43L121 92 136 62Q140 53 149 56Q157 60 153 70L141 110C137 135 144 157 125 174"
-          fill="#7770ff"
+          fill="var(--hand-fill, #7770ff)"
           fillOpacity=".12"
         />
         <path
@@ -70,9 +76,9 @@ export function HandMark() {
           cx={x}
           cy={y}
           r="3.6"
-          stroke="#837bff"
+          stroke="var(--hand-dot, #837bff)"
           strokeWidth="1.3"
-          fill="#e1dfff"
+          fill="var(--hand-center, #e1dfff)"
         />
       ))}
     </svg>

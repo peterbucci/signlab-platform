@@ -193,6 +193,19 @@ async function guidedPass(options, enabled, previousCalls) {
   } else await page.getByRole("button", { name: "End test" }).click();
   if (paired) await finishBlindReview(options, review);
   const report = await verifySummary(page, ids, prompts, full, extras);
+  const desktop = page.viewportSize();
+  await page.setViewportSize({ width: 320, height: 800 });
+  const scores = page.getByRole("region", { name: "Scores", exact: true });
+  check(
+    await scores.evaluate(
+      (el) =>
+        el.tabIndex === 0 &&
+        el.scrollWidth > el.clientWidth &&
+        document.documentElement.scrollWidth <= innerWidth,
+    ),
+    "demo.accuracy.tableOverflow",
+  );
+  await page.setViewportSize(desktop);
   await page.waitForFunction((reviewing) => {
     const { active, inference } = window.__probe;
     return (
