@@ -188,6 +188,43 @@ to both audit and fit. Review the frozen settings and receipts before interpreti
 Use a new directory for any retry. Never publish landmarks, individual predictions, group IDs,
 review files, model weights, local paths or raw run records.
 
+## Replay a completed validation study
+
+If the guided session arrives after training, keep the original study intact. In the
+local demo, open **Evaluation → Guided Recognition Test**. Enable **Review gestures
+after the test**, complete all five signs and both controls, then choose **Download
+diagnostics**. Use a fresh, independently reviewed session with the original detector
+and all three original models. Exclude sessions used to tune the detector.
+
+Start at the repository root with the PopSign setup above. Use the same runtime and
+training code that produced the validation study. Set `$fits` to the completed directory
+containing `protocol.json`, `results.json` and the 18 job directories. Put the approved
+diagnostic in a separate private replay directory. Generate the paired file with
+the same Node, Chromium and desktop exports used for the synthetic replay.
+
+```powershell
+$fits = Join-Path $study "paired"
+$session = Join-Path $study "replay"
+Push-Location apps/demo
+node benchmark/pairedReplay.mjs --development="$session\diagnostic.json" --output="$session\paired.json"
+Pop-Location
+```
+
+Check the source, permissions, disjoint IDs and both file digests. Save the review
+described above as `review.json` alongside the paired file. For a locked study run
+the following command from the repository root. For an existing study with a
+different recorded environment, use its Python interpreter with `-m` in place of
+`uv @worker`.
+
+```powershell
+uv @worker signlab_worker.centering_replay --study $fits --manifest "$study\input\manifest.json" --split popsign-signer-v1 --replay "$session\paired.json" --replay-review "$session\review.json" --output "$study\rescored"
+```
+
+The command repeats the audit with the review and checks the frozen protocol, inputs,
+recipe, checkpoints and validation summary before scoring. It never refits a model.
+Read the new private `rescored/results.json` for per-seed replay outcomes and decisions.
+Use a fresh output directory outside the study, manifest and replay directories.
+
 ## Read the private results
 
 - `protocol.json` records the hypothesis, metrics, selection rule, software and input hashes,
