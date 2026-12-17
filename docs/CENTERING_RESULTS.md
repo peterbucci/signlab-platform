@@ -3,8 +3,9 @@
 **Dense + Attention improved on all three seeds.** Correct centering gave it 1, 10 and
 16 more correct predictions on the same 694 validation clips. TCN and LSTM each
 lost accuracy on at least one seed. Keep the three original models in the demo.
-Only Dense + Attention qualifies for the next check, an
-[independent guided replay](CENTERING.md#replay-a-completed-validation-study).
+The [independent guided replay](#independent-guided-replay) qualified Dense + Attention
+v2 seed 42 for an opt-in local browser trial. It scored 41/50, up from 36/50 for the
+original Dense model and 35/50 for its matched v1-live fit.
 
 [Study protocol and commands](CENTERING.md) · [PopSign audit](POPSIGN.md) · [Issue #66](https://github.com/peterbucci/signlab-platform/issues/66)
 
@@ -16,7 +17,7 @@ hand landmark. Both arms resample first.
 
 | Family | v1-live (%) | v2 (%) | Change (points) | Decision |
 | --- | ---: | ---: | ---: | --- |
-| Dense + Attention | 95.20 ± 0.30 | 96.49 ± 1.23 | +1.30 ± 1.09 | Passes validation. Needs replay. |
+| Dense + Attention | 95.20 ± 0.30 | 96.49 ± 1.23 | +1.30 ± 1.09 | Passed validation and replay. |
 | TCN | 95.92 ± 0.51 | 96.30 ± 0.30 | +0.38 ± 0.79 | Accuracy dropped at seed 43. Lower recall for hello and yes. |
 | LSTM | 96.93 ± 0.30 | 95.97 ± 0.52 | -0.96 ± 0.30 | Accuracy fell on all three seeds. Recall fell for four signs. |
 
@@ -255,18 +256,151 @@ The gap from the fresh fits cannot be attributed to centering alone.
 | TCN | 416 | 59.94% | 87.77% | 67.83% | 60.96% | 21.97% | 58.96% |
 | LSTM | 445 | 64.12% | 76.98% | 76.22% | 59.59% | 43.94% | 62.69% |
 
-## What remains for a browser trial?
+## Independent guided replay
 
-The [predeclared rule](CENTERING.md#read-the-private-results) requires positive
-mean improvement, no loss on any seed and no decline in mean recall for any
-sign. Only Dense + Attention met all three. The original detector
-(`signlab-desktop-detection/1`) stays fixed. Isolated clips start after segmentation,
-so they cannot establish live misses, extra predictions or false activations.
+**Recommend Dense + Attention v2, seed 42, for an opt-in local browser trial
+under [#67](https://github.com/peterbucci/signlab-platform/issues/67).** It
+recognized 41 of 50 signs (82%). The original Dense model recognized 36 (72%).
+The fresh Dense v1-live model with matched initialization recognized 35 (70%).
+Only the comparison between the two fresh fits isolates the wrist calculation.
 
-Use [#64](https://github.com/peterbucci/signlab-platform/issues/64) to replay a
-fresh guided session with all five signs, idle and unrelated movement. Require
-complete replay on every Dense seed, at least as many gains as regressions against
-both baselines and no increases in misses, extras or either control activation.
-Only then consider the preselected seed 42 for a local browser trial. Sessions
-used for detector tuning and synthetic checks cannot answer this question.
-Human boundary review and a matched real tracker comparison remain open.
+### Why this checkpoint?
+
+The [selection rule](CENTERING.md#read-the-private-results) required a positive
+mean validation gain, no losing seed and no decrease in mean recall for any sign.
+Only Dense passed. On a separate guided session, every Dense seed needed at
+least as many gains as losses against **both** baselines, with no increase in
+misses, extras or either control count. All three passed, including a tie against
+the original at seed 43. Seed 42 was chosen before training.
+
+TCN v2 had the best individual replay score (44/50 at seed 44). Its validation
+accuracy fell at seed 43, and its mean validation recall fell for “hello” and
+“yes”. LSTM lost validation accuracy at every seed. Neither qualifies under the
+declared rule. A single session cannot establish a ranking for other signers.
+
+### Sign accuracy on the same 50 prompts
+
+Fresh fits show mean ± sample standard deviation across the three training seeds
+in percent. Changes are paired v2 minus v1-live. Each original is a single fixed
+checkpoint. Each prompt contributes one first decision, including a miss as an
+incorrect result. The ten controls are separate.
+
+| Family | Original | v1-live (%) | v2 (%) | Change (points) |
+| --- | ---: | ---: | ---: | ---: |
+| Dense + Attention | 72% | 66.7 ± 3.1 | 78.7 ± 5.8 | +12.0 ± 4.0 |
+| TCN | 64% | 80.0 ± 2.0 | 86.0 ± 2.0 | +6.0 ± 3.5 |
+| LSTM | 62% | 74.7 ± 6.1 | 84.0 ± 2.0 | +9.3 ± 7.6 |
+
+The next table shows correct counts out of 50. The last two columns give **gains
+/ losses** for v2 against each baseline. A gain changes an incorrect answer to
+a correct one, and a loss does the reverse.
+
+| Family | Seed | Original | v1-live | v2 | vs v1-live | vs original |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Dense + Attention | 42 | 36 | 35 | 41 | 10 / 4 | 8 / 3 |
+| Dense + Attention | 43 | 36 | 32 | 36 | 4 / 0 | 9 / 9 |
+| Dense + Attention | 44 | 36 | 33 | 41 | 10 / 2 | 9 / 4 |
+| TCN | 42 | 32 | 41 | 42 | 4 / 3 | 11 / 1 |
+| TCN | 43 | 32 | 39 | 43 | 4 / 0 | 11 / 0 |
+| TCN | 44 | 32 | 40 | 44 | 4 / 0 | 13 / 1 |
+| LSTM | 42 | 31 | 40 | 42 | 3 / 1 | 11 / 0 |
+| LSTM | 43 | 31 | 34 | 43 | 10 / 1 | 12 / 0 |
+| LSTM | 44 | 31 | 38 | 41 | 4 / 1 | 12 / 2 |
+
+### Dense seed 42 by sign
+
+Each sign had ten prompts. The candidate improved most over the original on
+“yes”. Its three “hello” errors were all “thank you”. Check that confusion during
+the local trial. Against the fresh v1-live fit, the largest gain was on
+“thank you” (+5), while “no” lost one correct answer.
+
+| Sign | Original | v1-live | v2 |
+| --- | ---: | ---: | ---: |
+| Hello | 10 | 6 | 7 |
+| No | 7 | 10 | 9 |
+| Please | 8 | 8 | 8 |
+| Thank you | 7 | 2 | 7 |
+| Yes | 4 | 9 | 10 |
+
+<details>
+<summary>All paired per-sign counts</summary>
+
+Each cell gives original / v1-live / v2 correct out of ten.
+
+| Family | Seed | Hello | No | Please | Thank you | Yes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Dense + Attention | 42 | 10 / 6 / 7 | 7 / 10 / 9 | 8 / 8 / 8 | 7 / 2 / 7 | 4 / 9 / 10 |
+| Dense + Attention | 43 | 10 / 0 / 2 | 7 / 7 / 8 | 8 / 8 / 8 | 7 / 7 / 8 | 4 / 10 / 10 |
+| Dense + Attention | 44 | 10 / 0 / 7 | 7 / 7 / 8 | 8 / 8 / 8 | 7 / 8 / 8 | 4 / 10 / 10 |
+| TCN | 42 | 4 / 7 / 10 | 8 / 8 / 9 | 8 / 8 / 8 | 7 / 8 / 7 | 5 / 10 / 8 |
+| TCN | 43 | 4 / 7 / 9 | 8 / 7 / 9 | 8 / 8 / 8 | 7 / 7 / 7 | 5 / 10 / 10 |
+| TCN | 44 | 4 / 7 / 10 | 8 / 8 / 9 | 8 / 8 / 8 | 7 / 7 / 7 | 5 / 10 / 10 |
+| LSTM | 42 | 5 / 7 / 10 | 8 / 8 / 8 | 8 / 8 / 8 | 7 / 7 / 7 | 3 / 10 / 9 |
+| LSTM | 43 | 5 / 1 / 10 | 8 / 7 / 8 | 8 / 8 / 8 | 7 / 8 / 7 | 3 / 10 / 10 |
+| LSTM | 44 | 5 / 6 / 9 | 8 / 7 / 7 | 8 / 8 / 8 | 7 / 7 / 7 | 3 / 10 / 10 |
+
+</details>
+
+### Detection and controls
+
+All 21 models saw the same 61 visible clips. The detector supplied 49 first
+predictions on sign prompts, three extra predictions and nine control activations.
+One “please” prompt had camera samples but no tracked hand. It remained a miss.
+There was one extra prediction on “no” and two on “thank you”.
+
+| Control | Prompts | Prompts with an activation | Total activations |
+| --- | ---: | ---: | ---: |
+| Rest | 5 | 0 | 0 |
+| Unrelated movement | 5 | 5 | 9 |
+
+The classifier always assigns a sign to an eligible clip. Fixed clip boundaries
+therefore make these counts identical across models. The results show that normal
+movement can still trigger predictions. Changing centering alone cannot reject
+those clips.
+
+<details>
+<summary>Inference latency by model and seed</summary>
+
+Median / p95 milliseconds per clip over 61 clips. The three original ONNX models
+ran in browser WebAssembly. The 18 fresh models ran in Keras on the CPU. The
+original measurements repeat because the reference is fixed per family. These
+timings exclude the detector and cannot predict how the candidate will perform
+in the browser.
+
+| Family | Seed | Original (WASM) | v1-live (Keras) | v2 (Keras) |
+| --- | ---: | ---: | ---: | ---: |
+| Dense + Attention | 42 | 0.30 / 0.40 | 6.25 / 11.18 | 5.44 / 6.63 |
+| Dense + Attention | 43 | 0.30 / 0.40 | 5.41 / 6.75 | 5.59 / 6.35 |
+| Dense + Attention | 44 | 0.30 / 0.40 | 5.46 / 6.42 | 5.56 / 6.42 |
+| TCN | 42 | 0.50 / 0.70 | 10.13 / 15.56 | 13.67 / 17.83 |
+| TCN | 43 | 0.50 / 0.70 | 10.74 / 13.78 | 11.22 / 14.42 |
+| TCN | 44 | 0.50 / 0.70 | 9.79 / 12.66 | 10.72 / 24.11 |
+| LSTM | 42 | 0.60 / 0.70 | 72.76 / 107.03 | 76.17 / 104.32 |
+| LSTM | 43 | 0.60 / 0.70 | 75.13 / 92.94 | 73.63 / 84.75 |
+| LSTM | 44 | 0.60 / 0.70 | 71.61 / 84.48 | 74.13 / 86.55 |
+
+</details>
+
+### Review and reproduction
+
+One independent signer supplied one fresh guided session for development.
+The session had no prior use in detector tuning. The signer was separate from
+the PopSign contributors. The accuracy, analysis and diagnostic exports agreed
+on the original outcomes. All 60 prompts contained camera samples. No prompt
+was missing, truncated or excluded. No replay input exactly duplicated another
+input, any of the 3,182 training and validation tracks or the 121 distinct
+inputs checked from two earlier guided tests.
+
+The [#64 replay procedure](CENTERING.md#replay-a-completed-validation-study)
+used the original `signlab-desktop-detection/1` boundaries and preserved
+frame membership. The pinned original models reproduced the recorded labels
+and scores within tolerance. The worker verified the frozen study, review
+and 18 saved checkpoints before inference. A separate batch calculation
+agreed on all nine pairs' counts, confusion matrices and gains and losses.
+The aggregate analysis export had no manually reviewed boundary pairs.
+This comparison scored the original automatic boundaries.
+
+Keep the original demo default. The next step is local ONNX export, browser
+parity and live timing under #67. Human boundary review, a matched tracker
+comparison and release qualification remain separate. The provider test
+partition stayed closed.

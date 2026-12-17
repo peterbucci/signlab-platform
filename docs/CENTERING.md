@@ -7,8 +7,9 @@ flattened-coordinate calculation (v1-live). Both paths resample by observation i
 Historical training smoothed before resampling. Treat the untouched original models as a
 separate reference. This experiment never replaces them or changes the live app.
 
-See the [PopSign validation results](CENTERING_RESULTS.md) for the nine matched pairs,
-per-sign errors, timing and remaining browser checks.
+See the [PopSign validation results](CENTERING_RESULTS.md) and the
+[independent guided replay](CENTERING_RESULTS.md#independent-guided-replay)
+for all nine pairs and the recommendation to test Dense + Attention v2 seed 42 locally.
 
 ## Evidence before training
 
