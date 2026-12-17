@@ -3,12 +3,62 @@
 import argparse
 import signal
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from types import FrameType
 
 from .graphs import PRESETS
 from .records import Settings
 from .runner import Cancelled, _configure_cpu, train
+
+
+def _cached(args: argparse.Namespace, cancelled: Callable[[], bool]) -> None:
+    from signlab_contracts.architectures import parse_architecture
+    from signlab_storage import LocalStore, StorageError
+
+    from signlab_worker.features.batch import Projection
+    from signlab_worker.features.registration import register_projection
+
+    from .eligibility import read_bounded
+    from .inputs import LABELS
+    from .registry import Experiment, baseline, preset
+    from .runner import train_cached
+    from .splits import SplitReceipt
+
+    manifest = args.manifest.absolute()
+    receipt = SplitReceipt.verified(read_bounded(args.receipt, 8_000_000), args.split_sha256)
+    architecture = (
+        preset(args.preset)
+        if args.preset is not None
+        else parse_architecture(read_bounded(args.architecture, 4096))
+    )
+    settings = Experiment(
+        architecture=architecture,
+        features=baseline(),
+        label_order=LABELS,
+        plan="v2",
+        split=args.split,
+        receipt_sha256=receipt.sha256,
+        dataset_version=args.dataset_version,
+        seed=args.seed,
+        epochs=args.epochs,
+    )
+    if any(
+        args.output.resolve().is_relative_to(p.resolve()) for p in (manifest.parent, args.store)
+    ):
+        raise ValueError("Output must be separate from inputs")
+    try:
+        store = LocalStore(args.store.absolute())
+        arm, ids = register_projection(store, source=manifest, split=args.split, receipt=receipt)
+        train_cached(
+            settings,
+            source=Projection(arm, receipt, ids),
+            store=store,
+            output=args.output,
+            cancelled=cancelled,
+        )
+    except StorageError as error:
+        raise ValueError("Unverified feature store") from error
 
 
 def main() -> int:
@@ -42,6 +92,26 @@ def main() -> int:
     pair.add_argument(
         "--audit-only", action="store_true", help="verify and freeze inputs without fitting"
     )
+    verify = commands.add_parser(
+        "verify-architectures",
+        allow_abbrev=False,
+        help="exercise seven graphs on one synthetic v2 dataset",
+    )
+    verify.add_argument("--output", type=Path, required=True)
+    cached = commands.add_parser(
+        "train-cached",
+        allow_abbrev=False,
+        help="fit one versioned architecture on a reviewed v2 cache",
+    )
+    for option in ("manifest", "receipt", "store", "output"):
+        cached.add_argument(f"--{option}", type=Path, required=True)
+    for option in ("split", "split-sha256", "dataset-version"):
+        cached.add_argument(f"--{option}", required=True)
+    cached.add_argument("--seed", type=int, required=True)
+    cached.add_argument("--epochs", type=int, default=30)
+    graph = cached.add_mutually_exclusive_group(required=True)
+    graph.add_argument("--preset", help="versioned architecture ID")
+    graph.add_argument("--architecture", type=Path, help="strict architecture JSON")
     args = parser.parse_args()
     stopping = False
 
@@ -57,7 +127,23 @@ def main() -> int:
             print("Synthetic manifest created.")
             return 0
 
-        _configure_cpu(1 if args.command == "compare" else args.threads)
+        _configure_cpu(args.threads if args.command == "train" else 1)
+        if args.command in ("verify-architectures", "train-cached"):
+            signal.signal(signal.SIGINT, stop)
+            signal.signal(signal.SIGTERM, stop)
+            if args.command == "train-cached":
+                _cached(args, lambda: stopping)
+                print("Verified cached inputs and saved a fresh checkpoint.")
+                return 0
+            from .verification import verify_all
+
+            if not verify_all(args.output, lambda: stopping):
+                print(
+                    "Unavailable architecture. See run.json for affected families.", file=sys.stderr
+                )
+                return 1
+            print("Verified seven architectures. See the synthetic summary in run.json.")
+            return 0
         from .eligibility import read_bounded, read_local
         from .splits import SplitReceipt
 
@@ -125,7 +211,13 @@ def main() -> int:
             file=sys.stderr,
         )
         return 2
-    except (RuntimeError, ImportError, FloatingPointError):
+    except ImportError:
+        print(
+            "Training dependencies unavailable. Check the locked environment and Python path.",
+            file=sys.stderr,
+        )
+        return 1
+    except (RuntimeError, FloatingPointError):
         print("Training failed. Check the worker environment and run.json.", file=sys.stderr)
         return 1
     print("Training succeeded. Verified best.keras and recorded run.json.")

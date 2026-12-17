@@ -15,15 +15,18 @@ WORKER = Path(__file__).resolve().parents[3]
 ROOT = WORKER.parents[1]
 
 
-class Settings(BaseModel):
+class Schedule(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid", frozen=True)
 
-    preset: str
     plan: Literal["v1", "v2"]
     split: str = Field(pattern=r"^[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$")
     seed: int = Field(ge=0, lt=2**32)
     threads: int = Field(default=1, ge=1, le=4)
     epochs: int = Field(default=30, ge=1, le=30)
+
+
+class Settings(Schedule):
+    preset: str
 
     @field_validator("preset")
     @classmethod
@@ -51,7 +54,7 @@ def digest(path: Path) -> str:
         return hashlib.file_digest(handle, "sha256").hexdigest()
 
 
-def provenance(settings: Settings) -> dict[str, object]:
+def provenance(settings: Schedule) -> dict[str, object]:
     source = WORKER / "src/signlab_worker"
     training = source / "training"
     plan = ROOT / f"packages/contracts/desktop/desktop-pos-vel-30-{settings.plan}.json"
@@ -60,7 +63,7 @@ def provenance(settings: Settings) -> dict[str, object]:
     files = [source / "desktop_preprocessing.py", *sorted(training.glob("*.py"))]
     hashes = {p.relative_to(source).as_posix(): digest(p) for p in files}
     return {
-        "settings": settings.model_dump(),
+        "settings": settings.model_dump(mode="json"),
         "environment": {
             "python": platform.python_version(),
             "system": platform.system(),

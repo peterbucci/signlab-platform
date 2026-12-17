@@ -2,7 +2,7 @@
 
 Train a fresh **five-sign** classifier from raw, single-hand XYZ observations. Run one job in
 one local CPU process. The worker uses the [shared desktop features](../../packages/contracts/desktop/README.md)
-and fixed Keras graphs. No camera, original checkout, model download, database, web server or
+and versioned Keras graphs. No camera, original checkout, model download, database, web server or
 UI is required. The resulting weights stay private and never change the browser catalog.
 
 ## Preview and reuse features
@@ -10,6 +10,14 @@ UI is required. The resulting weights stay private and never change the browser 
 Use the [feature plan guide](../../docs/FEATURE_PLANS.md) to edit a recipe in Studio, preview
 an authorized clip and cache the reviewed split for reuse across classifiers. The guide includes
 a synthetic round trip and the worker interface for consuming a verified batch.
+
+## Verify seven classifier families
+
+The [architecture guide](../../docs/ARCHITECTURES.md) covers training on a verified v2 cache,
+the layer and parameter summaries, the Mamba recurrence and CPU export checks. Run
+`verify-architectures` for a synthetic test of all seven families or `train-cached` for one
+fresh fit. Both use the Python path in the guide. The original `train` and `compare`
+commands below keep the three desktop recipes.
 
 ## Extract synchronized hands and pose
 

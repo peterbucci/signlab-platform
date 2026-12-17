@@ -1,0 +1,42 @@
+{
+  "dense-459-v1": {
+    "id": "dense-459-v1"
+  },
+  "tcn-439-v1": {
+    "id": "tcn-439-v1"
+  },
+  "lstm-417-v1": {
+    "id": "lstm-417-v1"
+  },
+  "cnn-transformer-v1": {
+    "id": "cnn-transformer-v1",
+    "width": 64,
+    "heads": 4,
+    "ff_width": 128,
+    "depth": 1,
+    "dropout": 0.1
+  },
+  "transformer-v1": {
+    "id": "transformer-v1",
+    "width": 64,
+    "heads": 4,
+    "ff_width": 128,
+    "depth": 1,
+    "dropout": 0.1
+  },
+  "mamba-v1": {
+    "id": "mamba-v1",
+    "width": 48,
+    "state_size": 8,
+    "expansion": 2,
+    "kernel_size": 4,
+    "dt_rank": 4,
+    "depth": 1
+  },
+  "gru-v1": {
+    "id": "gru-v1",
+    "width": 96,
+    "depth": 1,
+    "dropout": 0.1
+  }
+}

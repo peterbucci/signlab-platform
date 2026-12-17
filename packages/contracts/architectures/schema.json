@@ -1,0 +1,408 @@
+{
+  "$defs": {
+    "Dense": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "const": "dense-459-v1",
+          "title": "Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "Dense",
+      "type": "object"
+    },
+    "Encoder": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "enum": [
+            "cnn-transformer-v1",
+            "transformer-v1"
+          ],
+          "title": "Id",
+          "type": "string"
+        },
+        "width": {
+          "default": 64,
+          "maximum": 256,
+          "minimum": 8,
+          "title": "Width",
+          "type": "integer"
+        },
+        "heads": {
+          "default": 4,
+          "maximum": 16,
+          "minimum": 1,
+          "title": "Heads",
+          "type": "integer"
+        },
+        "ff_width": {
+          "default": 128,
+          "maximum": 1024,
+          "minimum": 8,
+          "title": "Ff Width",
+          "type": "integer"
+        },
+        "depth": {
+          "default": 1,
+          "maximum": 4,
+          "minimum": 1,
+          "title": "Depth",
+          "type": "integer"
+        },
+        "dropout": {
+          "default": 0.1,
+          "exclusiveMaximum": 1,
+          "minimum": 0,
+          "title": "Dropout",
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "width",
+        "heads",
+        "ff_width",
+        "depth",
+        "dropout"
+      ],
+      "title": "Encoder",
+      "type": "object",
+      "anyOf": [
+        {
+          "properties": {
+            "heads": {
+              "const": 1
+            },
+            "width": {
+              "type": "integer",
+              "multipleOf": 1
+            }
+          }
+        },
+        {
+          "properties": {
+            "heads": {
+              "const": 2
+            },
+            "width": {
+              "type": "integer",
+              "multipleOf": 2
+            }
+          }
+        },
+        {
+          "properties": {
+            "heads": {
+              "const": 3
+            },
+            "width": {
+              "type": "integer",
+              "multipleOf": 3
+            }
+          }
+        },
+        {
+          "properties": {
+            "heads": {
+              "const": 4
+            },
+            "width": {
+              "type": "integer",
+              "multipleOf": 4
+            }
+          }
+        },
+        {
+          "properties": {
+            "heads": {
+              "const": 5
+            },
+            "width": {
+              "type": "integer",
+              "multipleOf": 5
+            }
+          }
+        },
+        {
+          "properties": {
+            "heads": {
+              "const": 6
+            },
+            "width": {
+              "type": "integer",
+              "multipleOf": 6
+            }
+          }
+        },
+        {
+          "properties": {
+            "heads": {
+              "const": 7
+            },
+            "width": {
+              "type": "integer",
+              "multipleOf": 7
+            }
+          }
+        },
+        {
+          "properties": {
+            "heads": {
+              "const": 8
+            },
+            "width": {
+              "type": "integer",
+              "multipleOf": 8
+            }
+          }
+        },
+        {
+          "properties": {
+            "heads": {
+              "const": 9
+            },
+            "width": {
+              "type": "integer",
+              "multipleOf": 9
+            }
+          }
+        },
+        {
+          "properties": {
+            "heads": {
+              "const": 10
+            },
+            "width": {
+              "type": "integer",
+              "multipleOf": 10
+            }
+          }
+        },
+        {
+          "properties": {
+            "heads": {
+              "const": 11
+            },
+            "width": {
+              "type": "integer",
+              "multipleOf": 11
+            }
+          }
+        },
+        {
+          "properties": {
+            "heads": {
+              "const": 12
+            },
+            "width": {
+              "type": "integer",
+              "multipleOf": 12
+            }
+          }
+        },
+        {
+          "properties": {
+            "heads": {
+              "const": 13
+            },
+            "width": {
+              "type": "integer",
+              "multipleOf": 13
+            }
+          }
+        },
+        {
+          "properties": {
+            "heads": {
+              "const": 14
+            },
+            "width": {
+              "type": "integer",
+              "multipleOf": 14
+            }
+          }
+        },
+        {
+          "properties": {
+            "heads": {
+              "const": 15
+            },
+            "width": {
+              "type": "integer",
+              "multipleOf": 15
+            }
+          }
+        },
+        {
+          "properties": {
+            "heads": {
+              "const": 16
+            },
+            "width": {
+              "type": "integer",
+              "multipleOf": 16
+            }
+          }
+        }
+      ]
+    },
+    "GRU": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "const": "gru-v1",
+          "title": "Id",
+          "type": "string"
+        },
+        "width": {
+          "default": 96,
+          "maximum": 256,
+          "minimum": 8,
+          "title": "Width",
+          "type": "integer"
+        },
+        "depth": {
+          "default": 1,
+          "maximum": 4,
+          "minimum": 1,
+          "title": "Depth",
+          "type": "integer"
+        },
+        "dropout": {
+          "default": 0.1,
+          "exclusiveMaximum": 1,
+          "minimum": 0,
+          "title": "Dropout",
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "width",
+        "depth",
+        "dropout"
+      ],
+      "title": "GRU",
+      "type": "object"
+    },
+    "LSTM": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "const": "lstm-417-v1",
+          "title": "Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "LSTM",
+      "type": "object"
+    },
+    "Mamba": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "const": "mamba-v1",
+          "title": "Id",
+          "type": "string"
+        },
+        "width": {
+          "default": 48,
+          "maximum": 256,
+          "minimum": 8,
+          "title": "Width",
+          "type": "integer"
+        },
+        "state_size": {
+          "default": 8,
+          "maximum": 32,
+          "minimum": 1,
+          "title": "State Size",
+          "type": "integer"
+        },
+        "expansion": {
+          "default": 2,
+          "maximum": 4,
+          "minimum": 1,
+          "title": "Expansion",
+          "type": "integer"
+        },
+        "kernel_size": {
+          "default": 4,
+          "maximum": 8,
+          "minimum": 1,
+          "title": "Kernel Size",
+          "type": "integer"
+        },
+        "dt_rank": {
+          "default": 4,
+          "maximum": 32,
+          "minimum": 1,
+          "title": "Dt Rank",
+          "type": "integer"
+        },
+        "depth": {
+          "default": 1,
+          "maximum": 4,
+          "minimum": 1,
+          "title": "Depth",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "width",
+        "state_size",
+        "expansion",
+        "kernel_size",
+        "dt_rank",
+        "depth"
+      ],
+      "title": "Mamba",
+      "type": "object"
+    },
+    "TCN": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "const": "tcn-439-v1",
+          "title": "Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "TCN",
+      "type": "object"
+    }
+  },
+  "oneOf": [
+    {
+      "$ref": "#/$defs/Dense"
+    },
+    {
+      "$ref": "#/$defs/TCN"
+    },
+    {
+      "$ref": "#/$defs/LSTM"
+    },
+    {
+      "$ref": "#/$defs/Encoder"
+    },
+    {
+      "$ref": "#/$defs/Mamba"
+    },
+    {
+      "$ref": "#/$defs/GRU"
+    }
+  ],
+  "title": "Architecture"
+}
