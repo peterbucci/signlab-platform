@@ -203,6 +203,21 @@ def test_review_and_null_session_exception_are_specific_to_one_projection(
         audit(path, split=data["split_id"])
 
 
+def test_review_rejects_swapped_partitions(
+    selection: Selection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = selection.manifest()
+    data = json.loads(path.read_bytes())
+    # Both sides still cover all signs and keep each signer together.
+    swap = {"train": "validation", "validation": "train"}
+    for row in data["samples"]:
+        row["partition"] = swap[row["partition"]]
+    path.write_bytes(json.dumps(data).encode())
+    monkeypatch.setattr(eligibility, "read_local", lambda *_: pytest.fail("Read before review"))
+    with pytest.raises(ValueError, match="PopSign review does not match"):
+        audit(path, split=_SPLIT)
+
+
 @pytest.mark.parametrize("partition", ["train", "val"])
 def test_every_partition_needs_all_five_signs(selection: Selection, partition: str) -> None:
     first = next(iter(selection.splits[partition].values()))
