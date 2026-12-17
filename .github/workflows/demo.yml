@@ -7,6 +7,8 @@ on:
       - "tools/*.py"
       - "apps/demo/**"
       - "packages/contracts/desktop/**"
+      - "packages/contracts/landmarks/**"
+      - "packages/storage/src/**"
       - "services/worker/**"
       - ".github/workflows/demo.yml"
   push:
@@ -16,6 +18,8 @@ on:
       - "tools/*.py"
       - "apps/demo/**"
       - "packages/contracts/desktop/**"
+      - "packages/contracts/landmarks/**"
+      - "packages/storage/src/**"
       - "services/worker/**"
       - ".github/workflows/demo.yml"
 
@@ -40,17 +44,28 @@ jobs:
       - name: Verify archive and synthetic session checks
         working-directory: .
         run: python3 -B -m unittest discover -s tests
-      - name: Check offline training features against shared desktop fixtures
+      - name: Stage pinned public MediaPipe tasks for synthetic worker checks
+        working-directory: .
+        run: |
+          mkdir -p artifacts/mediapipe
+          lock=packages/contracts/landmarks/mediapipe-tasks-1.0.1.lock.json
+          for model in hand_landmarker.task pose_landmarker_lite.task
+          do
+            url=$(jq -er --arg name "$model" '.tasks[] | select(.filename == $name) | .source_url' "$lock")
+            [[ "$url" == https://storage.googleapis.com/mediapipe-models/* ]]
+            curl --fail --silent --show-error --max-time 60 --retry 2 "$url" -o "artifacts/mediapipe/$model"
+          done
+      - name: Check synchronized extraction and offline training on synthetic inputs
         working-directory: services/worker
         run: |
           python3 -m venv "$RUNNER_TEMP/uv"
           "$RUNNER_TEMP/uv/bin/pip" install uv==0.12.6
           export PATH="$RUNNER_TEMP/uv/bin:$PATH"
-          uv sync --locked
-          uv run --locked ruff check src tests
-          uv run --locked ruff format --check src tests
-          uv run --locked mypy src tests
-          uv run --locked pytest -q
+          uv sync --locked --extra extraction
+          uv run --locked --extra extraction ruff check src tests
+          uv run --locked --extra extraction ruff format --check src tests
+          uv run --locked --extra extraction mypy src tests
+          SIGNLAB_REQUIRE_NATIVE=1 uv run --locked --extra extraction pytest -q
       - run: npm ci
       - run: npm run format:check
       - run: npm run lint

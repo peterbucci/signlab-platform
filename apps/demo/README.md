@@ -147,7 +147,8 @@ inputs against an independent NumPy calculation and verifies the reviewed export
 launcher rejects mismatched exports. Keep all weights private and restart after installing a model.
 
 For offline setup supply `hand_landmarker.task`. If the default location is empty the launcher can
-fetch it from the [pinned source](resources/mediapipe-tasks-1.0.1.lock.json). To choose other
+fetch it from the
+[pinned source](../../packages/contracts/landmarks/mediapipe-tasks-1.0.1.lock.json). To choose other
 directories use `SIGNLAB_COMPARISON_ROOT` and `SIGNLAB_TASK_ROOT`, or run from `apps/demo` with
 explicit paths. Paths may be absolute or relative to `apps/demo`.
 

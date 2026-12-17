@@ -14,12 +14,13 @@ The parity tests verify SHA-256 against the original file bytes.
 | `hand-local-64-1.default.json`                   | `src/signlab/resources/features/config/`       |
 | `landmark-quality-policy-1.default.json`         | `src/signlab/resources/quality/config/`        |
 | `mediapipe-extraction-config-1.default.json`     | `src/signlab/resources/extraction/config/`     |
-| `mediapipe-tasks-1.0.1.lock.json`                | `src/signlab/resources/extraction/models/`     |
 | `popsign-constructed-calibration-policy-v1.json` | `docs/reports/`                                |
 
-The MediaPipe task lock records the source URLs, model cards, sizes, hashes and Apache-2.0 license
-of the external tasks. Only the setup process uses those URLs. The current demo verifies the hand
-task only.
+The
+[shared MediaPipe task lock](../../../packages/contracts/landmarks/mediapipe-tasks-1.0.1.lock.json)
+comes from the same revision under `src/signlab/resources/extraction/models/`. It records the source
+URLs, model cards, sizes, hashes and Apache-2.0 license of the external tasks. Only the setup
+process uses those URLs. The current demo verifies the hand task only.
 
 ## Test evidence
 
