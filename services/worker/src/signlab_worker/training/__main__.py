@@ -8,22 +8,7 @@ from types import FrameType
 
 from .graphs import PRESETS
 from .records import Settings
-from .runner import Cancelled, train
-
-
-def _read_local(root: Path, artifact_id: str) -> bytes:
-    from .inputs import MAX_ARTIFACT_BYTES
-
-    path = root / f"{artifact_id}.npy"
-    if (
-        path.is_symlink()
-        or path.is_junction()
-        or not path.is_file()
-        or path.resolve().parent != root
-    ):
-        raise ValueError("Invalid landmark reference")
-    with path.open("rb") as handle:
-        return handle.read(MAX_ARTIFACT_BYTES + 1)
+from .runner import Cancelled, _configure_cpu, train
 
 
 def main() -> int:
@@ -40,6 +25,17 @@ def main() -> int:
     run.add_argument("--seed", required=True, type=int)
     run.add_argument("--threads", type=int, default=1)
     run.add_argument("--epochs", type=int, default=30)
+    pair = commands.add_parser(
+        "compare", help="run a frozen v1-live / v2 study", allow_abbrev=False
+    )
+    pair.add_argument("--manifest", required=True, type=Path)
+    pair.add_argument("--split", required=True)
+    pair.add_argument("--output", required=True, type=Path)
+    pair.add_argument("--replay", type=Path, help="private development replay from #64")
+    pair.add_argument("--replay-review", type=Path, help="independent replay group receipt")
+    pair.add_argument(
+        "--audit-only", action="store_true", help="verify and freeze inputs without fitting"
+    )
     args = parser.parse_args()
     stopping = False
 
@@ -55,6 +51,29 @@ def main() -> int:
             print("Synthetic manifest created.")
             return 0
 
+        if args.command == "compare":
+            _configure_cpu(1)
+            from .paired import compare
+
+            complete = compare(
+                args.manifest,
+                split=args.split,
+                output=args.output,
+                replay_path=args.replay,
+                replay_review=args.replay_review,
+                audit_only=args.audit_only,
+            )
+            if not complete:
+                print("Paired study incomplete. Check private run records.", file=sys.stderr)
+                return 1
+            if args.audit_only:
+                print("Audit complete. See protocol.json. No models trained.")
+            else:
+                print(
+                    "Paired fits complete. See private results.json for evidence and limitations."
+                )
+            return 0
+
         settings = Settings(
             preset=args.preset,
             plan=args.plan,
@@ -65,11 +84,14 @@ def main() -> int:
         )
         signal.signal(signal.SIGINT, stop)
         signal.signal(signal.SIGTERM, stop)
+        _configure_cpu(settings.threads)
+        from .eligibility import read_local
+
         manifest = args.manifest.resolve()
         train(
             settings,
             manifest=manifest,
-            read=lambda key: _read_local(manifest.parent, key),
+            read=lambda key: read_local(manifest.parent, key),
             output=args.output,
             cancelled=lambda: stopping,
         )

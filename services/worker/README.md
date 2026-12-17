@@ -68,7 +68,11 @@ This worker requires an explicit development split and interpolates before smoot
 both v1-live and v2. Historical training used TensorFlow 2.20 and Keras 3.13.0. The current
 lockfile controls the new runtime. Do not expect identical historical weights or treat
 these runs as evidence for a gain from wrist centering. That comparison belongs to
-[the paired experiment](https://github.com/peterbucci/signlab-platform/issues/66).
+[the paired experiment](../../docs/CENTERING.md). Run `compare --audit-only` to check
+eligibility and freeze the protocol. Run `compare` with a new output directory for all nine
+matched pairs and optional independent replay. If a reviewed session arrives later,
+use [signlab_worker.centering_replay](../../docs/CENTERING.md#replay-a-completed-validation-study)
+to verify and score the saved checkpoints without repeating the fits.
 
 ## Input boundary
 
@@ -93,6 +97,12 @@ The worker rejects unknown fields, test partitions, duplicate IDs, duplicate fil
 byte-identical observations with different NPY encodings. Limits are 8 MB per manifest,
 10,000 samples and 2 MiB per artifact.
 
+The [PopSign development projection](../../docs/CENTERING.md#reproduce-the-popsign-development-comparison)
+has a distinct review format (`signlab-centering-popsign/1`) and training format
+(`signlab-desktop-popsign/1`). Its `popsign-signer-v1` split groups every clip from a
+verified provider signer together. Session IDs must remain null. Original source clips
+keep their recording IDs. Other imports and independent replay require explicit sessions.
+
 The standalone file reader expects one `<artifact_id>.npy` next to the manifest, with no
 links. Supply NPY v1/v2, float32, (N, 21, 3), unmirrored image XYZ, at least ten observations
 in capture order. Input hashes are checked before preprocessing. Cached features, object arrays,
@@ -116,7 +126,9 @@ A running native operation must finish before cancellation can take effect.
 
 The worker reserves a new directory, atomically updates `run.json` after each epoch and
 stages the best checkpoint privately. It reloads the checkpoint in safe mode and compares
-predictions on up to 32 validation examples before publishing `best.keras`. Accept only
+predictions on up to 32 validation examples, then checks first-maximum accuracy over the
+entire validation split before publishing `best.keras`. Per-clip predictions and timings in
+the run record are private. Accept only
 `status = succeeded` and verify the recorded checkpoint hash before reuse. Failed or cancelled
 attempts have a separate terminal record. A hard kill can leave an incomplete attempt.
 Never reuse that directory. Keep the entire directory private.

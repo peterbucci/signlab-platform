@@ -357,6 +357,12 @@ parity without v2 weights. With the research services stopped, run `npm run test
 to replay both generated downloads in offline Chromium. The test compares each installed model's
 labels and scores, checks the extra prediction and miss, and requires zero requests through discard.
 
+For [paired wrist-centering experiments](../../docs/CENTERING.md), run
+`node benchmark/pairedReplay.mjs --synthetic --output=<new-private-file.json>` with all three
+verified exports installed. For an approved guided session, replace `--synthetic` with
+`--development=<diagnostic.json>`. The output contains landmarks and must stay outside Git. Run
+`npm run test:staging` for synthetic checks of the bridge without any model files.
+
 ### Benchmark gesture boundaries offline
 
 In **Re-evaluate Saved Attempts**, check **Benchmark gesture boundaries** before choosing
