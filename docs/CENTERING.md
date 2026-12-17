@@ -63,9 +63,13 @@ validation only. It binds the selection digest and the ordered, reviewed rows to
 review ID. The audit checks signer and clip overlap, file digests and identical observations
 before filtering. The review digest detects changes. It cannot authenticate a data provider.
 The paired runner freezes the same inputs, rules, training settings and seeds before any fit.
+After reviewing the [split receipt](../services/worker/README.md#freeze-a-development-split),
+save its digest separately. Use the saved value for every fit on these examples.
 
 ```powershell
-uv @worker signlab_worker.training @compare --output "$study\paired"
+$receipt = "$study\audit\inputs\split.json"
+$pin = (Get-Content -Raw "$study\audit\protocol.json" | ConvertFrom-Json).audit.receipt_sha256
+uv @worker signlab_worker.training @compare --receipt $receipt --split-sha256 $pin --output "$study\paired"
 ```
 
 For the supplementary comparison, stage all three [original ONNX exports](../apps/demo/README.md)
@@ -183,16 +187,24 @@ The diagnostic **format** is v2 and the original **feature plan** is v1. The bri
 [#64 replay](../apps/demo/README.md#replay-saved-gestures) and keeps the exact frame membership.
 Supply a separate reviewed JSON object with the following fields.
 
-- `format` = `signlab-centering-replay-review/1`, `purpose` = `development`, `review_id`.
+- `format` = `signlab-centering-replay-review/2`, `purpose` = `development`, `review_id`.
+- `role` = `fresh-confirmation`. Verify the session has never been used for detector tuning
+  and is separate from sealed qualification and quarantined feedback before assigning this role.
 - `diagnostic_sha256` for the exact input file and `sidecar_sha256` for the paired replay file.
 - `signer_id`, `session_id` and `recording_id` disjoint from the entire source inventory.
 
 Pass the real manifest and split ID, `--replay` and `--replay-review "$root\replay\review.json"`
-to both audit and fit. Review the frozen settings and receipts before interpreting scores.
+to both audit and fit. Supply the approved `--receipt` and `--split-sha256` at fit time
+as in the PopSign example. Review the frozen settings and receipts before interpreting scores.
 Use a new directory for any retry. Never publish landmarks, individual predictions, group IDs,
 review files, model weights, local paths or raw run records.
 
 ## Replay a completed validation study
+
+For the original #66 study and v1 replay review, use the
+[pre-receipt checkout](https://github.com/peterbucci/signlab-platform/tree/43bea7941331d0eb5a504e005046e160cb62b162)
+and its recorded environment. Keep those frozen files intact. New fits require the current
+worker, a split receipt and a v2 review for any fresh replay.
 
 If the guided session arrives after training, keep the original study intact. In the
 local demo, open **Evaluation → Guided Recognition Test**. Enable **Review gestures

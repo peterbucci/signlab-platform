@@ -7,25 +7,30 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Annotated, Literal
 
-import numpy as np
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 
 from .example import write_example
 from .inputs import (
     LABELS,
     MAX_ARTIFACT_BYTES,
+    UNKNOWN,
     Identifier,
     Manifest,
     Sample,
     _check_split,
     _observations,
+    fingerprint,
+    unique_fields,
 )
+from .splits import GROUPS, Reservation, SplitReceipt, check_reservations, digest_json, freeze
+
+# Existing exporters and selection reviews import these canonicalization helpers.
+_hash = digest_json
+_unique_fields = unique_fields
 
 MIN_OBSERVATIONS = 10
 _PARTITIONS = ("train", "validation")
-_GROUPS = ("signer_id", "session_id", "recording_id")
 _ID = TypeAdapter(Identifier)
-_UNKNOWN = {"unknown", "unassigned", "none", "null", "missing"}
 
 
 class ReviewedSample(Sample):
@@ -51,6 +56,7 @@ class Development(BaseModel):
     purpose: Literal["development"]
     label_order: tuple[str, ...]
     samples: Annotated[tuple[ReviewedSample, ...], Field(min_length=10, max_length=10000)]
+    reservations: tuple[Reservation, ...] = Field(default=(), max_length=10000)
 
 
 @dataclass(frozen=True)
@@ -60,6 +66,8 @@ class Audit:
     receipt: dict[str, object]
     mode: Literal["synthetic", "development"]
     groups: dict[str, set[str]]
+    split: SplitReceipt
+    reservations: tuple[Reservation, ...]
 
 
 def read_bounded(path: Path, limit: int) -> bytes:
@@ -103,13 +111,14 @@ def _projection(source: Development | Manifest) -> Manifest:
 
     if source.dataset_id == "synthetic-1":
         raise ValueError("Reserved dataset ID")
-    if source.review_id.casefold() in _UNKNOWN:
+    if source.review_id.casefold() in UNKNOWN:
         raise ValueError("Unverified review")
     signer_only = source.format == "signlab-centering-popsign/1"
     if signer_only:
         selection = source.dataset_id.removeprefix("popsign-")
         if source.review_id != _hash([selection, [s.model_dump() for s in source.samples]]):
             raise ValueError("PopSign review does not match the selected clips")
+    parents: dict[str, tuple[str, str]] = {}
     for row in source.samples:
         if signer_only and (
             row.origin != "licensed"
@@ -118,16 +127,13 @@ def _projection(source: Development | Manifest) -> Manifest:
             or row.source_manifest_sha256 != row.artifact_id
         ):
             raise ValueError("Invalid PopSign training review")
-        if row.permission_id.casefold() in _UNKNOWN:
+        if row.permission_id.casefold() in UNKNOWN:
             raise ValueError("Unverified permission")
+        provenance = (row.origin, row.permission_id)
+        if parents.setdefault(row.recording_id, provenance) != provenance:
+            raise ValueError("Group has inconsistent parent provenance")
         if (row.route == "primary-hand") != (row.pose is not None):
             raise ValueError("Pose coverage belongs to the primary-hand projection only")
-        for key in _GROUPS:
-            value = getattr(row, key)
-            if signer_only and key == "session_id" and value is None:
-                continue
-            if value is None or value.casefold() in _UNKNOWN:
-                raise ValueError("Unverified group")
 
     fields = set(Sample.model_fields)
     return Manifest(
@@ -141,21 +147,18 @@ def _projection(source: Development | Manifest) -> Manifest:
     )
 
 
-def _hash(value: object) -> str:
-    data = json.dumps(value, allow_nan=False, sort_keys=True, separators=(",", ":"))
-    return hashlib.sha256(data.encode()).hexdigest()
-
-
-def _unique_fields(pairs: list[tuple[str, object]]) -> dict[str, object]:
-    result = dict(pairs)
-    if len(result) != len(pairs):
-        raise ValueError("Duplicate metadata field")
-    return result
-
-
-def audit(manifest: Path, *, split: str) -> Audit:
+def audit(
+    manifest: Path,
+    *,
+    split: str,
+    expected: SplitReceipt | None = None,
+    require_receipt: bool = False,
+) -> Audit:
     """Reject unsafe metadata before opening clips. Apply exclusions once for both arms."""
     raw = read_bounded(manifest, 8_000_000)
+    source_sha256 = hashlib.sha256(raw).hexdigest()
+    if expected is not None and expected.source_sha256 != source_sha256:
+        raise ValueError("Manifest differs from reviewed split receipt")
     # Do not allow a repeated JSON key to override a partition or permission.
     fields = json.loads(raw, object_pairs_hook=_unique_fields)
     source: Development | Manifest
@@ -163,6 +166,8 @@ def audit(manifest: Path, *, split: str) -> Audit:
         "signlab-centering-development/1",
         "signlab-centering-popsign/1",
     ):
+        if require_receipt and expected is None:
+            raise ValueError("Development fitting requires the reviewed split receipt")
         source = Development.model_validate_json(raw)
     else:
         source = Manifest.model_validate_json(raw)
@@ -170,6 +175,8 @@ def audit(manifest: Path, *, split: str) -> Audit:
         raise ValueError("Unexpected split")
     base = _projection(source)
     _check_split(base)
+    reservations = source.reservations if isinstance(source, Development) else ()
+    check_reservations(base.samples, reservations)
 
     by_class = {
         label: {
@@ -184,14 +191,10 @@ def audit(manifest: Path, *, split: str) -> Audit:
     routes: dict[str, int] = {}
     for item, row in zip(source.samples, base.samples, strict=True):
         observations = _observations(read_local(manifest.parent, row.artifact_id), row.sha256)
-        if not np.isfinite(observations).all():
-            raise ValueError("Nonfinite hand landmarks")
-        # Cover re-encoded clips and duplicates among short or excluded inputs.
-        normalized = np.where(observations == 0, np.float32(0), observations)
-        fingerprint = hashlib.sha256(normalized.tobytes()).digest()
-        if fingerprint in seen:
+        identity = fingerprint(observations)
+        if identity in seen:
             raise ValueError("Duplicate observations")
-        seen.add(fingerprint)
+        seen.add(identity)
         counts = by_class[row.label][row.partition]
         counts["total"] += 1
         if len(observations) < MIN_OBSERVATIONS:
@@ -208,31 +211,47 @@ def audit(manifest: Path, *, split: str) -> Audit:
     v1 = base.model_copy(update={"samples": tuple(eligible)})
     _check_split(v1)  # The ten-frame rule may have emptied a validation class.
     v2 = v1.model_copy(update={"plan": "signlab-desktop-preprocessing/2"})
+    frozen = freeze(
+        base,
+        v1,
+        source_sha256=source_sha256,
+        origins={
+            s.artifact_id: s.origin if isinstance(s, ReviewedSample) else "synthetic"
+            for s in source.samples
+        },
+        reserved=reservations,
+    )
+    if expected is not None and expected != frozen:
+        raise ValueError("Audit differs from reviewed split receipt")
     receipt: dict[str, object] = {
         "format": "signlab-centering-receipt/1",
         "dataset_id": base.dataset_id,
         "split_id": base.split_id,
-        "source_sha256": hashlib.sha256(raw).hexdigest(),
+        "source_sha256": frozen.source_sha256,
         "split_sha256": _hash(
             [
                 (s.artifact_id, s.partition, s.signer_id, s.session_id, s.recording_id)
                 for s in base.samples
             ]
         ),
-        "eligible_sha256": _hash([s.model_dump() for s in eligible]),
+        "eligible_sha256": frozen.eligible_sha256,
+        "validation_sha256": frozen.validation_sha256,
+        "receipt_sha256": frozen.sha256,
+        "reserved_by_role": dict(frozen.reservations),
+        "scope": frozen.scope,
         "minimum_observations": MIN_OBSERVATIONS,
         "by_class": by_class,
         "eligible_groups": {
             p: {
                 key: len({getattr(s, key) for s in eligible if s.partition == p} - {None})
-                for key in _GROUPS
+                for key in GROUPS
             }
             for p in _PARTITIONS
         },
         "eligible_by_origin": origins,
         "eligible_by_route": routes,
     }
-    groups = {key: {getattr(s, key) for s in base.samples} - {None} for key in _GROUPS}
+    groups = {key: {getattr(s, key) for s in base.samples} - {None} for key in GROUPS}
     if isinstance(source, Development):
         receipt["review_id"] = source.review_id
         if source.format == "signlab-centering-popsign/1":
@@ -246,5 +265,5 @@ def audit(manifest: Path, *, split: str) -> Audit:
                 "license": "https://creativecommons.org/licenses/by/4.0/",
                 "permission_id": "popsign-cc-by-4",
             }
-        return Audit(v1, v2, receipt, "development", groups)
-    return Audit(v1, v2, receipt, "synthetic", groups)
+        return Audit(v1, v2, receipt, "development", groups, frozen, reservations)
+    return Audit(v1, v2, receipt, "synthetic", groups, frozen, reservations)

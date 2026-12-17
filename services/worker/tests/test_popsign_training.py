@@ -104,6 +104,18 @@ def test_verified_selection_yields_identical_hand_inputs_for_both_arms(
         assert row["signer_id"] == selection.sources[clip]["signer_id"]
         assert row["recording_id"] == selection.sources[clip]["recording_id"]
     result = audit(path, split=_SPLIT)
+    assert result.split.unknown_sessions == 10
+    assert result.split.grouping == _SPLIT
+    assert dict(result.split.counts) == {"train": 5, "validation": 5}
+    assert all(member.origin == "licensed" for member in result.split.members)
+    result.split.require_arm(result.v1)
+    result.split.require_arm(result.v2)
+    moved = tuple(
+        s.model_copy(update={"partition": "train" if s.partition == "validation" else "validation"})
+        for s in result.v2.samples
+    )
+    with pytest.raises(ValueError, match="frozen split"):
+        result.split.require_arm(result.v2.model_copy(update={"samples": moved}))
     assert result.mode == "development"
     assert result.v1.samples == result.v2.samples
     assert all(row.session_id is None for row in result.v1.samples)
@@ -215,6 +227,20 @@ def test_review_rejects_swapped_partitions(
     path.write_bytes(json.dumps(data).encode())
     monkeypatch.setattr(eligibility, "read_local", lambda *_: pytest.fail("Read before review"))
     with pytest.raises(ValueError, match="PopSign review does not match"):
+        audit(path, split=_SPLIT)
+
+
+def test_popsign_cannot_reuse_a_provider_clip_with_another_artifact(
+    selection: Selection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = selection.manifest()
+    data = json.loads(path.read_bytes())
+    data["samples"][1]["recording_id"] = data["samples"][0]["recording_id"]
+    version = (selection.root / "selected.receipt").read_text("ascii")
+    data["review_id"] = eligibility._hash([version, data["samples"]])
+    path.write_bytes(json.dumps(data).encode())
+    monkeypatch.setattr(eligibility, "read_local", lambda *_: pytest.fail("Read repeated clip"))
+    with pytest.raises(ValueError, match="Duplicate PopSign"):
         audit(path, split=_SPLIT)
 
 

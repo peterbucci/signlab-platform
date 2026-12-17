@@ -68,6 +68,8 @@ def test_one_eligibility_decision_with_or_without_pose(source: tuple[Path, dict[
     path.write_bytes(json.dumps(data).encode())
     result = audit(path, split="groups-1")
     assert result.mode == "development"
+    assert result.split.members[5].exclusion == "too-short"
+    assert dict(result.split.counts) == {"train": 14, "validation": 5, "too-short": 1}
     assert result.v1.samples == result.v2.samples
     assert Manifest.model_validate_json(result.v2.model_dump_json()) == result.v2
     assert [s.artifact_id for s in result.v1.samples] == [

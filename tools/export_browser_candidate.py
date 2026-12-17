@@ -65,6 +65,7 @@ def _verify(
     from signlab_worker.training.paired_metrics import RULE, summarize
     from signlab_worker.training.records import Settings, digest, provenance
     from signlab_worker.training.runner import split_order_sha256
+    from signlab_worker.training.splits import SplitReceipt
 
     selection_bytes = read_bounded(selection, 8_000_000)
     report = json.loads(selection_bytes, object_pairs_hook=_unique_fields)
@@ -80,6 +81,11 @@ def _verify(
     projection = read_bounded(study / "inputs/v2.json", 8_000_000)
     inputs = Manifest.model_validate_json(projection)
     _check_split(inputs)
+    split = SplitReceipt.verified(
+        read_bounded(study / "inputs/split.json", 8_000_000),
+        frozen["audit"]["receipt_sha256"],
+    )
+    split.require_arm(inputs)
     current = provenance(Settings.model_validate(run["settings"]))
     if (
         frozen["format"] != "signlab-centering-study/1"

@@ -18,6 +18,7 @@ from .training.paired_metrics import SEEDS, summarize
 from .training.paired_replay import Replay, compare_replay, evaluate_replay, load_replay
 from .training.records import Settings, create_directory, digest
 from .training.runner import _configure_cpu
+from .training.splits import SplitReceipt
 
 
 def _job(setting: Settings) -> str:
@@ -92,6 +93,13 @@ def rescore(
         if output.resolve().is_relative_to(source.resolve()):
             raise ValueError("Output must be separate from the study and inputs")
 
+    saved = json.loads(
+        read_bounded(study / "protocol.json", 1_000_000), object_pairs_hook=_unique_fields
+    )
+    receipt = SplitReceipt.verified(
+        read_bounded(study / "inputs/split.json", 8_000_000),
+        saved.get("audit", {}).get("receipt_sha256", ""),
+    )
     packet = load_replay(replay)
     if packet.purpose != "development":
         raise ValueError("A reviewed development replay is required")
@@ -106,6 +114,7 @@ def rescore(
             replay_path=replay,
             replay_review=replay_review,
             audit_only=True,
+            receipt=receipt,
         )
         protocol = check / "protocol.json"
         frozen = json.loads(protocol.read_bytes())
@@ -118,7 +127,12 @@ def rescore(
         # Only these fields may differ from a completed validation-only protocol.
         frozen["replay_sha256"] = frozen["review_sha256"] = None
         paired._save(protocol, frozen)
-        for name in ("protocol.json", "inputs/v1.json", "inputs/v2.json", "v2-recipe.json"):
+        for name in (
+            "protocol.json",
+            "inputs/v1.json",
+            "inputs/v2.json",
+            "v2-recipe.json",
+        ):
             if digest(check / name) != digest(study / name):
                 raise ValueError("Study does not match the audit")
         inputs = Manifest.model_validate_json((check / "inputs/v1.json").read_bytes())

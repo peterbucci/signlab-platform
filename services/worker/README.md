@@ -76,8 +76,9 @@ to verify and score the saved checkpoints without repeating the fits.
 
 ## Input boundary
 
-Create a private, development-only projection from an approved dataset. The example command
-writes a complete [input manifest](src/signlab_worker/training/inputs.py) to use as a template.
+Create a private [reviewed source manifest](../../docs/CENTERING.md#prepare-a-development-run-with-explicit-session-ids)
+from an approved dataset. The audit produces one [input manifest](src/signlab_worker/training/inputs.py)
+per feature plan in the format below. Only the exact generated fixture can train without a receipt.
 Only use observations cleared for training. Exclude sealed labels and records **before**
 producing the projection. The worker checks the supplied metadata. Permission and signer
 identity must be verified upstream.
@@ -103,15 +104,55 @@ has a distinct review format (`signlab-centering-popsign/1`) and training format
 verified provider signer together. Session IDs must remain null. Original source clips
 keep their recording IDs. Other imports and independent replay require explicit sessions.
 
-The standalone file reader expects one `<artifact_id>.npy` next to the manifest, with no
+The audit reads one `<artifact_id>.npy` next to the source manifest, with no
 links. Supply NPY v1/v2, float32, (N, 21, 3), unmirrored image XYZ, at least ten observations
 in capture order. Input hashes are checked before preprocessing. Cached features, object arrays,
 padding and implicit splits are unsupported. Keep the input manifest, raw sources and split
 version immutable. A new plan needs its own projection, even when raw clips stay the same.
 
+## Freeze a development split
+
+Run `compare --audit-only` on the reviewed projection before training. The
+[PopSign example](../../docs/CENTERING.md#reproduce-the-popsign-development-comparison)
+uses the same process as explicit-session imports. Keep the signed-off SHA-256 from
+`protocol.json` under `audit.receipt_sha256` separately from the files. The older
+`split_sha256` field covers source assignments only. All receipts and protocols stay private.
+
+- Preserve a globally stable parent `recording_id` across crops, detector variants,
+  re-extractions, the #75 primary-hand route, hand imports and feature plans. Distinct
+  clips need distinct artifact IDs. Resolve signer aliases before review. Reusing a
+  parent with conflicting provenance or group membership invalidates the whole audit.
+- Put known non-training sources in the optional root `reservations` array of the reviewed
+  source manifest. Each row has `role` (`detector-tuning`, `confirmation`, `sealed` or
+  `quarantine`), `signer_id`, `session_id`, `recording_id` and `sha256` of the reserved
+  artifact, or the diagnostic for confirmation. Use explicit groups for these rows.
+  No labels, results or file paths are accepted here. The audit checks all declared links
+  before excluding short clips and opens only development samples. Quarantined feedback
+  cannot enter a fit or qualification. The worker offers no final-test reader or release switch.
+  Missing reservations provide no evidence of separation from records outside this review.
+- Inspect `inputs/split.json` for opaque clip and parent IDs, licensed versus participant
+  origin, partition counts, exclusions, grouping rule and unknown session count. Use
+  validation alone for model selection. Never derive a session ID from a PopSign clip.
+  Each arm must pass `SplitReceipt.require_arm` on the ordered source projection before
+  transforming it. Keep these same eligible rows across each comparison in #66, #99,
+  #76 and #100. If coverage changes, review a new shared subset and refit every arm.
+  A digest detects edits after review. It cannot establish identity or permission.
+- Desktop v1 and v2 scale each clip independently. For a future plan that fits dataset
+  statistics, [normalize_training](src/signlab_worker/training/normalization.py) uses
+  only training frames for the mean and scale. Reuse those values on validation and
+  bind the private statistics digest to the dataset version.
+
+For one approved v2 fit, set `$source` to the directory containing the observations,
+`$audit` to the audit output and `$pin` to the saved receipt digest. From `services/worker`
+use absolute paths, the approved `$split` ID and a fresh output directory.
+
+```powershell
+uv run --locked --directory src python -m signlab_worker.training train --manifest "$audit\inputs\v2.json" --artifacts $source --receipt "$audit\inputs\split.json" --split-sha256 $pin --plan v2 --split $split --preset dense-459 --seed 42 --output $out
+```
+
 For an approved storage registry, invoke [`train`](src/signlab_worker/training/runner.py)
 in a **fresh** job process with validated `Settings`, the private projection path, an output
-directory, a cancellation callback and a `read(artifact_id) -> bytes` function. The caller
+directory, a verified `receipt`, a cancellation callback and a `read(artifact_id) -> bytes` function. The caller
 can verify the landmark kind, permitted use and size in the registry and call its verified
 reader directly. This avoids copying or renaming the original files. The CLI invokes this same
 function. No fitted statistics or cached tensors are needed for these per-clip transforms.
@@ -143,6 +184,7 @@ uv sync --locked
 uv run --locked ruff check src tests
 uv run --locked ruff format --check src tests
 uv run --locked mypy src tests
+uv run --locked pytest -q tests/test_splits.py tests/test_normalization.py tests/test_popsign_training.py
 uv run --locked pytest -q
 ```
 
