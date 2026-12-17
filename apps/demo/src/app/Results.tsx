@@ -127,10 +127,12 @@ export function Results({
   snapshot,
   previewOnly,
   comparing = [],
+  experimental = false,
 }: {
   snapshot: LiveRecognitionSnapshot | null;
   previewOnly: boolean;
   comparing?: readonly ModelId[];
+  experimental?: boolean;
 }) {
   const [gesture, setGesture] = useState<Gesture>("hello");
   const diagnostics = snapshot?.diagnostics;
@@ -160,7 +162,11 @@ export function Results({
           {snapshot?.phase === "failed" ? (
             <>
               <strong className="empty">Recognition stopped</strong>
-              <p>Retry setup, then start the camera again.</p>
+              <p>
+                {experimental
+                  ? "Switch back to the original models or retry setup."
+                  : "Retry setup, then start the camera again."}
+              </p>
             </>
           ) : snapshot?.phase === "loading" ? (
             <>
@@ -184,14 +190,31 @@ export function Results({
         {models.length > 0 && (
           <div className="comparison" aria-label="Same gesture comparison" role="group">
             {models.map((modelId, index) => {
-              const row = result?.comparisons?.[index];
+              // A single original has no peers. Its decision is the main result.
+              const row =
+                result?.comparisons?.[index] ??
+                (result?.bundle.id === modelId ? result : undefined);
               return (
                 <div key={modelId}>
-                  <span>{modelNames[modelId].split(" #")[0]}</span>
+                  <span>
+                    {modelNames[modelId].split(" #")[0]}
+                    {experimental && index === 0 && <small>Primary</small>}
+                  </span>
                   <b>{row ? comparisonLabel(row) : "Waiting"}</b>
                 </div>
               );
             })}
+            {experimental && (
+              <div className="experimental-result" aria-live="polite" aria-atomic="true">
+                <span>
+                  Dense + Attention v2
+                  <small>Experimental</small>
+                </span>
+                <b key={result?.requestId}>
+                  {result?.experimental ? comparisonLabel(result.experimental) : "Waiting"}
+                </b>
+              </div>
+            )}
             <p>
               Scores show how strongly a model favors a gesture. They can be high even for an
               incorrect prediction.

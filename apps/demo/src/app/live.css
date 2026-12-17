@@ -43,6 +43,23 @@
 .live-demo .comparison b {
   text-align: end;
 }
+.live-demo .comparison small {
+  display: block;
+  color: var(--ui-muted);
+  font-size: 0.8125rem;
+  margin-top: 2px;
+}
+.live-demo .experimental-result {
+  border-top: 1px solid var(--ui-border);
+  padding-top: 9px;
+}
+.live-demo .experimental-result small {
+  color: var(--ui-accent);
+  font-weight: 600;
+}
+.live-demo .experimental-toggle {
+  flex-basis: 100%;
+}
 .live-demo .model-picker {
   flex: 1 1 15rem;
 }

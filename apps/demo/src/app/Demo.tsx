@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import { installedModels, isDesktopModel, modelNames } from "../modelBundle/comparisonModels";
+import { experimentalAvailable } from "../modelBundle/experimental";
 import { Button, Disclosure, Notice } from "../ui/Controls";
 import { benchmarkTiming } from "../performance/benchmark";
 import { HandMark, Icon } from "./Icons";
@@ -18,6 +19,8 @@ export function Demo() {
   const busy = active || paused || pending;
   const ready = !!bundleStatus.active && !previewOnly;
   const showModels = !!bundleStatus.active && installedModels.length > 0;
+  const experimental = experimentalAvailable && demo.selection.experimental === true;
+  const experimentalFailed = experimental && snapshot?.phase === "failed";
   const mode = previewOnly ? "Preview only" : ready ? "Recognition" : "Verifying model";
   const message = paused
     ? "Camera paused"
@@ -117,13 +120,23 @@ export function Demo() {
             bundleStatus.source === "fallback" ||
             bundleStatus.cacheWarning) && (
             <Notice tone={demo.retryAvailable ? "error" : "info"} className="warning">
-              {snapshot?.failureCode === "live.recognition.inference.stalled"
-                ? "Recognition took too long. Retry setup and start the camera again."
-                : snapshot?.phase === "failed"
-                  ? "Recognition stopped. Check the model and tracking files, then retry setup."
-                  : bundleStatus.failureReason}
+              {experimentalFailed
+                ? "Recognition stopped during the experimental comparison. Check the local model and tracking files or switch back to the originals."
+                : snapshot?.failureCode === "live.recognition.inference.stalled"
+                  ? "Recognition took too long. Retry setup and start the camera again."
+                  : snapshot?.phase === "failed"
+                    ? "Recognition stopped. Check the model and tracking files, then retry setup."
+                    : bundleStatus.failureReason}
               {bundleStatus.source === "fallback" && " Using a previously verified model."}
               {bundleStatus.cacheWarning}
+              {experimentalFailed && (
+                <Button
+                  disabled={busy}
+                  onClick={() => demo.selectModels({ ...demo.selection, experimental: false })}
+                >
+                  Use original models
+                </Button>
+              )}
               {demo.retryAvailable && <Button onClick={demo.retrySetup}>Retry setup</Button>}
               {demo.rollbackAvailable && (
                 <Button onClick={() => void demo.restorePrevious()}>Restore previous model</Button>
@@ -162,14 +175,32 @@ export function Demo() {
                       demo.selectModels({ ...demo.selection, compare: event.target.checked })
                     }
                   />
-                  Compare on the same gesture
+                  {experimentalAvailable
+                    ? "Compare all original models"
+                    : "Compare on the same gesture"}
                 </label>
+                {experimentalAvailable && (
+                  <label className="ui-field compare-toggle experimental-toggle">
+                    <input
+                      type="checkbox"
+                      checked={experimental}
+                      disabled={busy}
+                      aria-describedby="model-hint"
+                      onChange={(event) =>
+                        demo.selectModels({ ...demo.selection, experimental: event.target.checked })
+                      }
+                    />
+                    Compare with Dense + Attention v2 (experimental)
+                  </label>
+                )}
                 <p id="model-hint">
                   {busy
                     ? "Stop the camera to change models."
-                    : demo.selection.compare
-                      ? "All installed models share one hand tracker and the same gesture."
-                      : "Original desktop model. One hand, 30 FPS target."}
+                    : experimentalAvailable
+                      ? "Select v2 to try the retrained model (seed 42) on the same gesture. Your original model stays primary."
+                      : demo.selection.compare
+                        ? "All installed models share one hand tracker and the same gesture."
+                        : "Original desktop model. One hand, 30 FPS target."}
                 </p>
               </div>
             </Disclosure>
@@ -178,13 +209,16 @@ export function Demo() {
         <Results
           snapshot={snapshot}
           previewOnly={previewOnly}
+          experimental={experimental}
           comparing={
             demo.selection.compare
               ? [
                   demo.selection.primary,
                   ...installedModels.filter((id) => id !== demo.selection.primary),
                 ]
-              : undefined
+              : experimental
+                ? [demo.selection.primary]
+                : undefined
           }
         />
       </div>

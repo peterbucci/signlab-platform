@@ -400,7 +400,7 @@ agreed on all nine pairs' counts, confusion matrices and gains and losses.
 The aggregate analysis export had no manually reviewed boundary pairs.
 This comparison scored the original automatic boundaries.
 
-Keep the original demo default. The next step is local ONNX export, browser
-parity and live timing under #67. Human boundary review, a matched tracker
+Keep the original demo default. See the [local browser comparison](BROWSER_CANDIDATE.md)
+for ONNX parity, timing and the decision under #67. Human boundary review, a matched tracker
 comparison and release qualification remain separate. The provider test
 partition stayed closed.

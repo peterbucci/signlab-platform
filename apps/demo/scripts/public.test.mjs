@@ -14,6 +14,11 @@ test("private modules and inline assets cannot enter the visitor build", async (
   for (const [file, injection, reason] of [
     [
       "public/main.tsx",
+      'void import("../modelBundle/experimental").then(console.log);',
+      /outside the visitor application/,
+    ],
+    [
+      "public/main.tsx",
       'void import("../app/Sessions").then(console.log);',
       /outside the visitor application/,
     ],
@@ -79,6 +84,10 @@ test("a public build rejects extra assets and private features in the entry chun
     "/accuracy",
     "/replay",
     "/api/jobs",
+    "/comparison/experimental.onnx",
+    "signlab-browser-candidate/1",
+    "SIGNLAB_EXPERIMENTAL_SHA256",
+    "dense-459-42-v2",
     "getUserMedia",
     "showDirectoryPicker",
     "data:application/octet-stream;base64,AA==",

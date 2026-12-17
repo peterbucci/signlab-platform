@@ -1,4 +1,8 @@
-import { installedModels, type ModelId } from "../modelBundle/comparisonModels";
+import {
+  installedModels,
+  type ModelId,
+  type ModelSelection,
+} from "../modelBundle/comparisonModels";
 import { createCandidateInferenceWorkerClient } from "./CandidateInferenceWorkerClient";
 import { exactJson, type CandidateLabel } from "./candidateDecision";
 import type {
@@ -57,9 +61,22 @@ export function replayPredictions(reply: CandidateInferenceResult): ReplayPredic
 // Finish all loopback reads and worker initialization before opening a private file.
 // One worker owns all engines. Each clip has a single outstanding request.
 export async function prepareReplayInference(signal: AbortSignal): Promise<ReplayInference> {
-  signal.throwIfAborted();
   const primary = installedModels[0];
   if (!primary) throw new Error("replay.models.missing");
+  const worker = await prepareReplayWorker(signal, { primary, compare: true });
+  return {
+    dispose: worker.dispose,
+    async predict(frames, preprocessing) {
+      return replayPredictions(await worker.predict(frames, preprocessing));
+    },
+  };
+}
+
+// The private parity runner needs every probability. Keep those responses out of
+// the historical guided report and use the same worker lifetime in both paths.
+export async function prepareReplayWorker(signal: AbortSignal, selection: ModelSelection) {
+  signal.throwIfAborted();
+  const { primary } = selection;
   let nextId = 0;
   let closed = false;
   let pending: ((reply: Reply | null) => void) | undefined;
@@ -100,22 +117,20 @@ export async function prepareReplayInference(signal: AbortSignal): Promise<Repla
   }
 
   signal.addEventListener("abort", dispose);
-  const ready = await request(() =>
-    worker.initialize({ id: primary, version: "1", selection: { primary, compare: true } }),
-  );
+  const ready = await request(() => worker.initialize({ id: primary, version: "1", selection }));
   if (closed || ready.type !== "ready") {
     dispose();
     throw new Error("replay.worker.unavailable");
   }
   return {
     dispose,
-    async predict(frames, preprocessing) {
+    async predict(frames: readonly ReplayFrame[], preprocessing: unknown) {
       if (!exactJson(preprocessing, liveDesktopPlan))
         throw new Error("comparison.preprocessing.invalid");
       const observations = frames.map(({ seq, timeUs, xyz }) => ({ seq, timeUs, xyz }));
       const result = await request(() => worker.replay(nextId++, observations, preprocessing));
       if (closed || result.type !== "result") throw new Error("replay.result.unavailable");
-      return replayPredictions(result);
+      return result;
     },
   };
 }

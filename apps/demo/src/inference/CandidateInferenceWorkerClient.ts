@@ -1,4 +1,5 @@
 import { loadSelectedModels, type InferenceBundle } from "../modelBundle/comparisonModels";
+import { loadExperimentalModel } from "../modelBundle/experimental";
 import {
   CANDIDATE_INFERENCE_PROTOCOL_VERSION,
   type CandidateInferenceInput,
@@ -57,6 +58,7 @@ export function createCandidateInferenceWorkerClient(
 export class CandidateInferenceWorkerClient {
   private readonly setup = new AbortController();
   private initialized = false;
+  private experimental = false;
   private ready = false;
   private closed = false;
   private closeTimer: ReturnType<typeof setTimeout> | undefined;
@@ -83,13 +85,19 @@ export class CandidateInferenceWorkerClient {
         bundle: { id: bundle.id, version: bundle.version },
       };
       if ("selection" in bundle) {
-        const models = await loadSelectedModels(bundle, this.setup.signal);
+        this.experimental = bundle.selection.experimental === true;
+        const [models, experimentalBuffer] = await Promise.all([
+          loadSelectedModels(bundle, this.setup.signal),
+          this.experimental ? loadExperimentalModel(this.setup.signal) : undefined,
+        ]);
         if (this.closed || this.closeTimer !== undefined) return;
         const [primary, ...peers] = models;
         if (!primary) throw new Error("candidate.inference.model.missing");
+        const transfer = models.map((model) => model.modelBuffer);
+        if (experimentalBuffer) transfer.push(experimentalBuffer);
         this.port.post(
-          { ...header, ...primary, peers },
-          models.map((model) => model.modelBuffer),
+          { ...header, ...primary, peers, ...(experimentalBuffer && { experimentalBuffer }) },
+          transfer,
         );
         return;
       }
@@ -163,6 +171,8 @@ export class CandidateInferenceWorkerClient {
     if (message.type === "ready") this.ready = true;
     else if (message.type === "result" || (message.type === "failure" && !message.fatal)) {
       if (message.requestId !== this.inFlightRequestId) return this.failTransport();
+      if (message.type === "result" && this.experimental !== !!message.experimental)
+        return this.failTransport();
       this.inFlightRequestId = null;
     }
     if ((message.type === "failure" && message.fatal) || message.type === "stopped")

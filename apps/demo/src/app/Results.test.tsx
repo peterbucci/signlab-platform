@@ -115,6 +115,44 @@ describe("recognition feedback", () => {
     expect(group).not.toHaveTextContent("#");
   });
 
+  it("keeps the primary prediction and speech independent of the experimental result", () => {
+    const api = speech();
+    const current = snapshot(1);
+    const paired: LiveRecognitionSnapshot = {
+      ...current,
+      stableResult: {
+        ...current.stableResult!,
+        bundle: { id: "desktop-dense", version: "1" },
+        experimental: {
+          decision: { kind: "target", label: "yes", confidence: 0.99 },
+          reason: "accepted_target",
+          rankedScores: [],
+          inferenceMs: 2,
+        },
+      },
+    };
+    const { rerender } = render(
+      <Results
+        snapshot={snapshot(0)}
+        previewOnly={false}
+        comparing={["desktop-dense"]}
+        experimental
+      />,
+    );
+    fireEvent.click(screen.getByRole("checkbox", { name: /Speak recognized/ }));
+    rerender(
+      <Results snapshot={paired} previewOnly={false} comparing={["desktop-dense"]} experimental />,
+    );
+    const group = screen.getByRole("group", { name: "Same gesture comparison" });
+    expect(group).toHaveTextContent("Dense + AttentionPrimaryThank you");
+    expect(group).toHaveTextContent("Dense + Attention v2ExperimentalYes");
+    expect(screen.getByRole("status")).toHaveTextContent("Thank you");
+    expect(api.speak).toHaveBeenCalledOnce();
+    expect(api.speak).toHaveBeenCalledWith(expect.objectContaining({ text: "Thank you" }));
+    rerender(<Results snapshot={paired} previewOnly={false} />);
+    expect(screen.queryByText("Experimental")).toBeNull();
+  });
+
   it("explains incomplete desktop input and shows every comparison without changing the primary", () => {
     const current = snapshot(1);
     const mixed: LiveRecognitionSnapshot = {
