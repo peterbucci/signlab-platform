@@ -13,7 +13,7 @@
     "format:check": "prettier --check .",
     "lint": "eslint . --max-warnings=0",
     "test": "vitest run",
-    "test:browser": "node browser/plans.mjs",
+    "test:browser": "node browser/plans.mjs && node browser/results.mjs",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

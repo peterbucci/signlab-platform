@@ -1,0 +1,734 @@
+{
+  "counts": {
+    "train": 2488,
+    "validation": 694
+  },
+  "families": {
+    "cnn-transformer-v1": {
+      "accuracy": 0.962536023054755,
+      "accuracy_sd": 0.006280834212594614,
+      "compute": [
+        {
+          "best_epoch": 14,
+          "cpu_seconds": 50.125,
+          "epochs": 22,
+          "peak_bytes": 453857280,
+          "seed": 42,
+          "size_bytes": 824786,
+          "training_seconds": 27.5032004,
+          "wall_seconds": 42.29599999999846
+        },
+        {
+          "best_epoch": 11,
+          "cpu_seconds": 87.546875,
+          "epochs": 19,
+          "peak_bytes": 456744960,
+          "seed": 43,
+          "size_bytes": 824786,
+          "training_seconds": 50.5930623,
+          "wall_seconds": 82.21800000000076
+        },
+        {
+          "best_epoch": 12,
+          "cpu_seconds": 79.25,
+          "epochs": 20,
+          "peak_bytes": 459517952,
+          "seed": 44,
+          "size_bytes": 824786,
+          "training_seconds": 47.2129822,
+          "wall_seconds": 69.875
+        }
+      ],
+      "correct": 2004,
+      "delta": -0.0024015369836695487,
+      "delta_sd": 0.006497478030004171,
+      "eligible": false,
+      "median_ms": 17.7295,
+      "omit_one_signer_delta": [
+        -0.007713498622589532,
+        0.0011074197120708748
+      ],
+      "p95_ms": 27.29,
+      "recall": [
+        0.947242206235012,
+        0.9836829836829837,
+        0.9315068493150684,
+        0.9797979797979798,
+        0.972636815920398
+      ],
+      "recall_guard": true,
+      "seeds": [
+        {
+          "accuracy": 0.9553314121037464,
+          "delta": 0.004322766570605188,
+          "gains": 22,
+          "losses": 19,
+          "seed": 42
+        },
+        {
+          "accuracy": 0.9668587896253602,
+          "delta": -0.002881844380403458,
+          "gains": 13,
+          "losses": 15,
+          "seed": 43
+        },
+        {
+          "accuracy": 0.9654178674351584,
+          "delta": -0.008645533141210375,
+          "gains": 6,
+          "losses": 12,
+          "seed": 44
+        }
+      ],
+      "trainable_parameters": 58181,
+      "wins": 1
+    },
+    "dense-459-v1": {
+      "accuracy": 0.9649375600384246,
+      "accuracy_sd": 0.012254899925238288,
+      "compute": [
+        {
+          "best_epoch": 13,
+          "cpu_seconds": 47.84375,
+          "epochs": 21,
+          "peak_bytes": 426188800,
+          "seed": 42,
+          "size_bytes": 465039,
+          "training_seconds": 23.469639,
+          "wall_seconds": 43.0630000000001
+        },
+        {
+          "best_epoch": 15,
+          "cpu_seconds": 68.546875,
+          "epochs": 23,
+          "peak_bytes": 425922560,
+          "seed": 43,
+          "size_bytes": 465039,
+          "training_seconds": 40.7784818,
+          "wall_seconds": 63.71799999999712
+        },
+        {
+          "best_epoch": 26,
+          "cpu_seconds": 77.28125,
+          "epochs": 30,
+          "peak_bytes": 425144320,
+          "seed": 44,
+          "size_bytes": 465039,
+          "training_seconds": 44.8374052,
+          "wall_seconds": 68.75
+        }
+      ],
+      "correct": 2009,
+      "delta": 0.0,
+      "delta_sd": 0.0,
+      "eligible": false,
+      "median_ms": 11.00055,
+      "omit_one_signer_delta": [
+        0.0,
+        0.0
+      ],
+      "p95_ms": 17.7834,
+      "recall": [
+        0.9616306954436451,
+        0.9883449883449883,
+        0.9178082191780822,
+        0.9823232323232324,
+        0.9776119402985075
+      ],
+      "recall_guard": true,
+      "seeds": [
+        {
+          "accuracy": 0.9510086455331412,
+          "delta": 0.0,
+          "gains": 0,
+          "losses": 0,
+          "seed": 42
+        },
+        {
+          "accuracy": 0.9697406340057637,
+          "delta": 0.0,
+          "gains": 0,
+          "losses": 0,
+          "seed": 43
+        },
+        {
+          "accuracy": 0.9740634005763689,
+          "delta": 0.0,
+          "gains": 0,
+          "losses": 0,
+          "seed": 44
+        }
+      ],
+      "trainable_parameters": 34054,
+      "wins": 0
+    },
+    "gru-v1": {
+      "accuracy": 0.9438040345821326,
+      "accuracy_sd": 0.0028818443804034533,
+      "compute": [
+        {
+          "best_epoch": 21,
+          "cpu_seconds": 126.21875,
+          "epochs": 29,
+          "peak_bytes": 427909120,
+          "seed": 42,
+          "size_bytes": 808684,
+          "training_seconds": 23.5560297,
+          "wall_seconds": 112.5779999999977
+        },
+        {
+          "best_epoch": 15,
+          "cpu_seconds": 119.59375,
+          "epochs": 23,
+          "peak_bytes": 426307584,
+          "seed": 43,
+          "size_bytes": 808684,
+          "training_seconds": 21.6324656,
+          "wall_seconds": 105.53099999999904
+        },
+        {
+          "best_epoch": 27,
+          "cpu_seconds": 212.546875,
+          "epochs": 30,
+          "peak_bytes": 429015040,
+          "seed": 44,
+          "size_bytes": 808684,
+          "training_seconds": 67.77167759999999,
+          "wall_seconds": 186.60899999999674
+        }
+      ],
+      "correct": 1965,
+      "delta": -0.021133525456292025,
+      "delta_sd": 0.014576360139763225,
+      "eligible": false,
+      "median_ms": 127.3677,
+      "omit_one_signer_delta": [
+        -0.02534435261707989,
+        -0.01564185544768069
+      ],
+      "p95_ms": 187.3972,
+      "recall": [
+        0.9424460431654677,
+        0.958041958041958,
+        0.8744292237442922,
+        0.9696969696969697,
+        0.9800995024875622
+      ],
+      "recall_guard": false,
+      "seeds": [
+        {
+          "accuracy": 0.946685878962536,
+          "delta": -0.004322766570605188,
+          "gains": 19,
+          "losses": 22,
+          "seed": 42
+        },
+        {
+          "accuracy": 0.9409221902017291,
+          "delta": -0.02881844380403458,
+          "gains": 9,
+          "losses": 29,
+          "seed": 43
+        },
+        {
+          "accuracy": 0.9438040345821326,
+          "delta": -0.03025936599423631,
+          "gains": 8,
+          "losses": 29,
+          "seed": 44
+        }
+      ],
+      "trainable_parameters": 64997,
+      "wins": 0
+    },
+    "lstm-417-v1": {
+      "accuracy": 0.9596541786743515,
+      "accuracy_sd": 0.005195318840726177,
+      "compute": [
+        {
+          "best_epoch": 8,
+          "cpu_seconds": 248.65625,
+          "epochs": 16,
+          "peak_bytes": 489951232,
+          "seed": 42,
+          "size_bytes": 3208014,
+          "training_seconds": 82.513689,
+          "wall_seconds": 196.04699999999866
+        },
+        {
+          "best_epoch": 15,
+          "cpu_seconds": 329.5625,
+          "epochs": 23,
+          "peak_bytes": 491507712,
+          "seed": 43,
+          "size_bytes": 3208014,
+          "training_seconds": 102.8907989,
+          "wall_seconds": 261.1409999999996
+        },
+        {
+          "best_epoch": 16,
+          "cpu_seconds": 341.96875,
+          "epochs": 24,
+          "peak_bytes": 490831872,
+          "seed": 44,
+          "size_bytes": 3208014,
+          "training_seconds": 130.2893097,
+          "wall_seconds": 257.4529999999977
+        }
+      ],
+      "correct": 1998,
+      "delta": -0.005283381364073006,
+      "delta_sd": 0.011192296059299753,
+      "eligible": false,
+      "median_ms": 186.27465,
+      "omit_one_signer_delta": [
+        -0.011019283746556474,
+        0.0016611295681063123
+      ],
+      "p95_ms": 270.7676,
+      "recall": [
+        0.9592326139088729,
+        0.9790209790209791,
+        0.910958904109589,
+        0.9722222222222222,
+        0.9800995024875622
+      ],
+      "recall_guard": true,
+      "seeds": [
+        {
+          "accuracy": 0.9582132564841499,
+          "delta": 0.007204610951008645,
+          "gains": 19,
+          "losses": 14,
+          "seed": 42
+        },
+        {
+          "accuracy": 0.9553314121037464,
+          "delta": -0.01440922190201729,
+          "gains": 9,
+          "losses": 19,
+          "seed": 43
+        },
+        {
+          "accuracy": 0.9654178674351584,
+          "delta": -0.008645533141210375,
+          "gains": 10,
+          "losses": 16,
+          "seed": 44
+        }
+      ],
+      "trainable_parameters": 262918,
+      "wins": 1
+    },
+    "mamba-v1": {
+      "accuracy": 0.9654178674351584,
+      "accuracy_sd": 0.005763688760806962,
+      "compute": [
+        {
+          "best_epoch": 19,
+          "cpu_seconds": 133.40625,
+          "epochs": 27,
+          "peak_bytes": 478224384,
+          "seed": 42,
+          "size_bytes": 372396,
+          "training_seconds": 76.3809214,
+          "wall_seconds": 108.46900000000096
+        },
+        {
+          "best_epoch": 15,
+          "cpu_seconds": 157.84375,
+          "epochs": 23,
+          "peak_bytes": 476274688,
+          "seed": 43,
+          "size_bytes": 372396,
+          "training_seconds": 99.3642844,
+          "wall_seconds": 129.81200000000172
+        },
+        {
+          "best_epoch": 26,
+          "cpu_seconds": 140.859375,
+          "epochs": 30,
+          "peak_bytes": 476811264,
+          "seed": 44,
+          "size_bytes": 372396,
+          "training_seconds": 87.52942089999999,
+          "wall_seconds": 109.9529999999977
+        }
+      ],
+      "correct": 2010,
+      "delta": 0.0004803073967339097,
+      "delta_sd": 0.012589185804112541,
+      "eligible": false,
+      "median_ms": 16.30775,
+      "omit_one_signer_delta": [
+        -0.004909983633387889,
+        0.0048543689320388345
+      ],
+      "p95_ms": 31.468,
+      "recall": [
+        0.9520383693045563,
+        0.9790209790209791,
+        0.9474885844748858,
+        0.9747474747474747,
+        0.9751243781094527
+      ],
+      "recall_guard": true,
+      "seeds": [
+        {
+          "accuracy": 0.9654178674351584,
+          "delta": 0.01440922190201729,
+          "gains": 25,
+          "losses": 15,
+          "seed": 42
+        },
+        {
+          "accuracy": 0.9596541786743515,
+          "delta": -0.010086455331412104,
+          "gains": 13,
+          "losses": 20,
+          "seed": 43
+        },
+        {
+          "accuracy": 0.9711815561959655,
+          "delta": -0.002881844380403458,
+          "gains": 13,
+          "losses": 15,
+          "seed": 44
+        }
+      ],
+      "trainable_parameters": 23957,
+      "wins": 1
+    },
+    "tcn-439-v1": {
+      "accuracy": 0.962536023054755,
+      "accuracy_sd": 0.0028818443804034533,
+      "compute": [
+        {
+          "best_epoch": 4,
+          "cpu_seconds": 108.40625,
+          "epochs": 12,
+          "peak_bytes": 452591616,
+          "seed": 42,
+          "size_bytes": 2458524,
+          "training_seconds": 48.3337964,
+          "wall_seconds": 83.34399999999914
+        },
+        {
+          "best_epoch": 11,
+          "cpu_seconds": 119.890625,
+          "epochs": 19,
+          "peak_bytes": 452628480,
+          "seed": 43,
+          "size_bytes": 2458524,
+          "training_seconds": 61.942335899999996,
+          "wall_seconds": 87.7029999999977
+        },
+        {
+          "best_epoch": 25,
+          "cpu_seconds": 202.875,
+          "epochs": 30,
+          "peak_bytes": 451039232,
+          "seed": 44,
+          "size_bytes": 2458524,
+          "training_seconds": 113.069621,
+          "wall_seconds": 139.11000000000058
+        }
+      ],
+      "correct": 2004,
+      "delta": -0.0024015369836695487,
+      "delta_sd": 0.01208428974583009,
+      "eligible": false,
+      "median_ms": 18.20115,
+      "omit_one_signer_delta": [
+        -0.007637752318603383,
+        0.0037756202804746495
+      ],
+      "p95_ms": 34.4179,
+      "recall": [
+        0.9520383693045563,
+        0.9766899766899767,
+        0.9452054794520548,
+        0.9747474747474747,
+        0.9651741293532339
+      ],
+      "recall_guard": true,
+      "seeds": [
+        {
+          "accuracy": 0.962536023054755,
+          "delta": 0.011527377521613832,
+          "gains": 23,
+          "losses": 15,
+          "seed": 42
+        },
+        {
+          "accuracy": 0.9596541786743515,
+          "delta": -0.010086455331412104,
+          "gains": 10,
+          "losses": 17,
+          "seed": 43
+        },
+        {
+          "accuracy": 0.9654178674351584,
+          "delta": -0.008645533141210375,
+          "gains": 9,
+          "losses": 15,
+          "seed": 44
+        }
+      ],
+      "trainable_parameters": 198021,
+      "wins": 1
+    },
+    "transformer-v1": {
+      "accuracy": 0.9620557156580212,
+      "accuracy_sd": 0.008193430407892438,
+      "compute": [
+        {
+          "best_epoch": 4,
+          "cpu_seconds": 34.296875,
+          "epochs": 12,
+          "peak_bytes": 454897664,
+          "seed": 42,
+          "size_bytes": 631134,
+          "training_seconds": 17.1322271,
+          "wall_seconds": 32.35900000000038
+        },
+        {
+          "best_epoch": 9,
+          "cpu_seconds": 78.4375,
+          "epochs": 17,
+          "peak_bytes": 453693440,
+          "seed": 43,
+          "size_bytes": 631134,
+          "training_seconds": 45.3751428,
+          "wall_seconds": 76.10900000000038
+        },
+        {
+          "best_epoch": 11,
+          "cpu_seconds": 60.75,
+          "epochs": 19,
+          "peak_bytes": 454459392,
+          "seed": 44,
+          "size_bytes": 631134,
+          "training_seconds": 32.7552009,
+          "wall_seconds": 58.31199999999808
+        }
+      ],
+      "correct": 2003,
+      "delta": -0.002881844380403458,
+      "delta_sd": 0.010086455331412104,
+      "eligible": false,
+      "median_ms": 14.5893,
+      "omit_one_signer_delta": [
+        -0.007162534435261708,
+        0.002696871628910464
+      ],
+      "p95_ms": 26.0766,
+      "recall": [
+        0.9448441247002398,
+        0.9696969696969697,
+        0.9406392694063926,
+        0.9671717171717171,
+        0.9900497512437811
+      ],
+      "recall_guard": true,
+      "seeds": [
+        {
+          "accuracy": 0.9553314121037464,
+          "delta": 0.004322766570605188,
+          "gains": 23,
+          "losses": 20,
+          "seed": 42
+        },
+        {
+          "accuracy": 0.9711815561959655,
+          "delta": 0.001440922190201729,
+          "gains": 14,
+          "losses": 13,
+          "seed": 43
+        },
+        {
+          "accuracy": 0.9596541786743515,
+          "delta": -0.01440922190201729,
+          "gains": 8,
+          "losses": 18,
+          "seed": 44
+        }
+      ],
+      "trainable_parameters": 42053,
+      "wins": 2
+    }
+  },
+  "format": "signlab-architecture-validation/1",
+  "labels": [
+    "hello",
+    "no",
+    "please",
+    "thank you",
+    "yes"
+  ],
+  "protocol_sha256": "c244405fa8c74871ef21eadcf329e704a427fe38ea9ee3c58907a0a8a51d0732",
+  "reference": "dense-459-v1",
+  "replay": {
+    "by_family": {
+      "cnn-transformer-v1": {
+        "42": {
+          "correct": 44,
+          "extra": 3,
+          "missed": 1,
+          "wrong": 5
+        },
+        "43": {
+          "correct": 40,
+          "extra": 3,
+          "missed": 1,
+          "wrong": 9
+        },
+        "44": {
+          "correct": 39,
+          "extra": 3,
+          "missed": 1,
+          "wrong": 10
+        }
+      },
+      "dense-459-v1": {
+        "42": {
+          "correct": 41,
+          "extra": 3,
+          "missed": 1,
+          "wrong": 8
+        },
+        "43": {
+          "correct": 36,
+          "extra": 3,
+          "missed": 1,
+          "wrong": 13
+        },
+        "44": {
+          "correct": 41,
+          "extra": 3,
+          "missed": 1,
+          "wrong": 8
+        }
+      },
+      "gru-v1": {
+        "42": {
+          "correct": 38,
+          "extra": 3,
+          "missed": 1,
+          "wrong": 11
+        },
+        "43": {
+          "correct": 41,
+          "extra": 3,
+          "missed": 1,
+          "wrong": 8
+        },
+        "44": {
+          "correct": 39,
+          "extra": 3,
+          "missed": 1,
+          "wrong": 10
+        }
+      },
+      "lstm-417-v1": {
+        "42": {
+          "correct": 42,
+          "extra": 3,
+          "missed": 1,
+          "wrong": 7
+        },
+        "43": {
+          "correct": 43,
+          "extra": 3,
+          "missed": 1,
+          "wrong": 6
+        },
+        "44": {
+          "correct": 41,
+          "extra": 3,
+          "missed": 1,
+          "wrong": 8
+        }
+      },
+      "mamba-v1": {
+        "42": {
+          "correct": 43,
+          "extra": 3,
+          "missed": 1,
+          "wrong": 6
+        },
+        "43": {
+          "correct": 47,
+          "extra": 3,
+          "missed": 1,
+          "wrong": 2
+        },
+        "44": {
+          "correct": 40,
+          "extra": 3,
+          "missed": 1,
+          "wrong": 9
+        }
+      },
+      "tcn-439-v1": {
+        "42": {
+          "correct": 42,
+          "extra": 3,
+          "missed": 1,
+          "wrong": 7
+        },
+        "43": {
+          "correct": 43,
+          "extra": 3,
+          "missed": 1,
+          "wrong": 6
+        },
+        "44": {
+          "correct": 44,
+          "extra": 3,
+          "missed": 1,
+          "wrong": 5
+        }
+      },
+      "transformer-v1": {
+        "42": {
+          "correct": 43,
+          "extra": 3,
+          "missed": 1,
+          "wrong": 6
+        },
+        "43": {
+          "correct": 38,
+          "extra": 3,
+          "missed": 1,
+          "wrong": 11
+        },
+        "44": {
+          "correct": 38,
+          "extra": 3,
+          "missed": 1,
+          "wrong": 11
+        }
+      }
+    },
+    "controls": {
+      "idle": {
+        "activated": 0,
+        "activations": 0,
+        "prompts": 5
+      },
+      "movement": {
+        "activated": 5,
+        "activations": 9,
+        "prompts": 5
+      }
+    },
+    "signs": 50
+  },
+  "scope": "development-only",
+  "shortlist": [
+    "dense-459-v1",
+    "mamba-v1",
+    "cnn-transformer-v1"
+  ]
+}

@@ -3,7 +3,7 @@
 A research workspace for five-gesture recognition, with a browser demo that processes video on the user's device. The conversion separates research jobs from the live camera loop so a slow training run cannot queue webcam requests.
 
 **Available now** · [A camera-free example and local recognition tools](apps/demo/README.md),
-the [local Studio feature editor](apps/studio/README.md) and a searchable offline archive of
+the [local Studio feature editor and results dashboard](apps/studio/README.md) and a searchable offline archive of
 464 historical runs. The research API and background job queue are planned.
 
 ## Try an example without a camera
@@ -19,6 +19,14 @@ The demo offers **Dense + Attention #459**, **TCN #439** and **LSTM #417**, in o
 Under **Evaluation**, choose [**Guided Recognition Test**](apps/demo/README.md#guided-accuracy-test) for 50 guided signs and ten no-sign checks. It compares all installed models on the same gestures. Uncheck **Advance automatically** at any time to pause after each prompt. Scores and optional hand coordinates stay in the tab unless you download them. Use [**Re-evaluate Saved Attempts**](apps/demo/README.md#replay-saved-gestures) to open a private diagnostic download.
 
 Follow the [setup and verification guide](apps/demo/README.md) to run either mode without a research API. See the [route and feature matrix](docs/ARCHITECTURE.md#browser-routes-and-data-flow) for how the public and local builds differ.
+
+## Compare the seven classifiers
+
+From `apps/studio`, run `npm ci` and `npm run dev` with the Node and npm versions above.
+Open [Results](http://127.0.0.1:5180/#results) to explore the 21 fresh runs in the
+[single-hand study](docs/ARCHITECTURE_RESULTS.md). Start with **Please** under **By sign**,
+then open **Confusion** to see how often each model predicted **Thank you** instead.
+The [Studio guide](apps/studio/README.md#compare-model-results) explains the views and data.
 
 ## Open an old experiment
 
