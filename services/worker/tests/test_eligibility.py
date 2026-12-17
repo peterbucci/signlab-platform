@@ -80,14 +80,19 @@ def test_one_eligibility_decision_with_or_without_pose(source: tuple[Path, dict[
     assert all(v not in encoded for v in ["signer-0", "clip-1", "session-1", "recording-1"])
     receipt = json.loads(encoded)
     assert receipt["source_sha256"] == hashlib.sha256(path.read_bytes()).hexdigest()
-    assert receipt["by_class"]["hello"]["train"] == dict(
-        total=3, eligible=2, too_short=1, eligible_without_pose=2
-    )
+    assert receipt["by_class"]["hello"]["train"] == {
+        "total": 3,
+        "eligible": 2,
+        "too_short": 1,
+        "eligible_without_pose": 2,
+    }
     assert receipt["eligible_by_route"] == {"raw-hand": 9, "primary-hand": 10}
     assert receipt["eligible_by_origin"] == {"licensed": 9, "participant": 10}
-    assert receipt["eligible_groups"]["validation"] == dict(
-        signer_id=1, session_id=1, recording_id=5
-    )
+    assert receipt["eligible_groups"]["validation"] == {
+        "signer_id": 1,
+        "session_id": 1,
+        "recording_id": 5,
+    }
 
 
 @pytest.mark.parametrize("field", ["signer_id", "session_id", "recording_id", "sha256"])

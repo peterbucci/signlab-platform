@@ -94,7 +94,7 @@ def _fit_one(
         )
     except (Cancelled, KeyboardInterrupt):
         raise SystemExit(130) from None
-    except Exception:
+    except Exception:  # noqa: BLE001 - redact all private errors at the child process boundary.
         # Validation or backend errors can contain paths, input values or participant metadata.
         raise SystemExit(1) from None
 

@@ -106,19 +106,35 @@ def test_identical_first_clip_exclusions_and_control_counts(tmp_path: Path) -> N
     data["missing"]["signs"] = 2
     data["attempts"].extend(
         [
-            dict(number=2, cue="yes", clips=[], truncated=False, excluded=False),
-            dict(
-                number=3,
-                cue="no",
-                clips=[clip(20, "no"), clip(40, "yes")],
-                truncated=False,
-                excluded=False,
-            ),
-            dict(number=4, cue="please", clips=[clip(60, "please")], truncated=True, excluded=True),
-            dict(number=5, cue="idle", clips=[clip(80, "hello")], truncated=False, excluded=True),
-            dict(
-                number=6, cue="movement", clips=[clip(100, "yes")], truncated=False, excluded=False
-            ),
+            {"number": 2, "cue": "yes", "clips": [], "truncated": False, "excluded": False},
+            {
+                "number": 3,
+                "cue": "no",
+                "clips": [clip(20, "no"), clip(40, "yes")],
+                "truncated": False,
+                "excluded": False,
+            },
+            {
+                "number": 4,
+                "cue": "please",
+                "clips": [clip(60, "please")],
+                "truncated": True,
+                "excluded": True,
+            },
+            {
+                "number": 5,
+                "cue": "idle",
+                "clips": [clip(80, "hello")],
+                "truncated": False,
+                "excluded": True,
+            },
+            {
+                "number": 6,
+                "cue": "movement",
+                "clips": [clip(100, "yes")],
+                "truncated": False,
+                "excluded": False,
+            },
         ]
     )
     source = load_replay(write(tmp_path, data))
@@ -157,13 +173,13 @@ def test_missed_signs_do_not_get_invented_predictions(tmp_path: Path) -> None:
 def test_complete_replay_requires_all_signs_and_controls(tmp_path: Path) -> None:
     data = packet()
     data["attempts"] = [
-        dict(
-            number=i + 1,
-            cue=cue,
-            clips=[clip(20 * i, cue)] if cue in LABELS else [],
-            truncated=False,
-            excluded=False,
-        )
+        {
+            "number": i + 1,
+            "cue": cue,
+            "clips": [clip(20 * i, cue)] if cue in LABELS else [],
+            "truncated": False,
+            "excluded": False,
+        }
         for i, cue in enumerate((*LABELS, "idle", "movement"))
     ]
     source = load_replay(write(tmp_path, data))
