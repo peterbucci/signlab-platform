@@ -157,6 +157,13 @@ def test_fail_closed_for_bad_or_insufficient_data(
         audit(path, split="groups-1")
 
 
+def test_rejects_non_object_manifest(tmp_path: Path) -> None:
+    source = tmp_path / "manifest.json"
+    source.write_bytes(b"[]")
+    with pytest.raises(ValueError):
+        audit(source, split="groups-1")
+
+
 def test_rejects_paths_as_ids(tmp_path: Path) -> None:
     with pytest.raises(ValueError):
         read_local(tmp_path, "../outside")

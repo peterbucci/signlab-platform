@@ -143,10 +143,8 @@ def audit(manifest: Path, *, split: str) -> Audit:
     raw = read_bounded(manifest, 8_000_000)
     # Do not allow a repeated JSON key to override a partition or permission.
     fields = json.loads(raw, object_pairs_hook=_unique_fields)
-    if not isinstance(fields, dict):
-        raise ValueError("Expected a training manifest")
     source: Development | Manifest
-    if fields.get("format") == "signlab-centering-development/1":
+    if isinstance(fields, dict) and fields.get("format") == "signlab-centering-development/1":
         source = Development.model_validate_json(raw)
     else:
         source = Manifest.model_validate_json(raw)
