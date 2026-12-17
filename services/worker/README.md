@@ -95,6 +95,12 @@ The worker rejects unknown fields, test partitions, duplicate IDs, duplicate fil
 byte-identical observations with different NPY encodings. Limits are 8 MB per manifest,
 10,000 samples and 2 MiB per artifact.
 
+The [PopSign development projection](../../docs/CENTERING.md#reproduce-the-popsign-development-comparison)
+has a distinct review format (`signlab-centering-popsign/1`) and training format
+(`signlab-desktop-popsign/1`). Its `popsign-signer-v1` split groups every clip from a
+verified provider signer together. Session IDs must remain null. Original source clips
+keep their recording IDs. Other imports and independent replay require explicit sessions.
+
 The standalone file reader expects one `<artifact_id>.npy` next to the manifest, with no
 links. Supply NPY v1/v2, float32, (N, 21, 3), unmirrored image XYZ, at least ten observations
 in capture order. Input hashes are checked before preprocessing. Cached features, object arrays,

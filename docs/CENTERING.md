@@ -16,9 +16,65 @@ separate reference. This experiment never replaces them or changes the live app.
 | [Tracker comparison #43](https://github.com/peterbucci/signlab-platform/pull/49) | Synthetic checks leave the effect of tracker differences on real signing unresolved. Replaying saved coordinates holds that input constant. |
 | [Historical audit](https://github.com/peterbucci/signlab/blob/c923c4ae82e87f558ca1196b4861b581de29fa13/docs/legacy-audit.md) | The 310 sequences lack verified signer, session and parent-recording links. Do not infer groups from filenames or reuse the historical split to select a model. |
 
-Only generated checks have been run for this study. A controlled run needs authorized development
-material, reviewed group assignments under #25 and independent replay. The original-video route
-also needs the audited #75 extraction. Keep sealed and qualification sets closed.
+The [PopSign selection](POPSIGN.md) supports a controlled development comparison under
+[#25](https://github.com/peterbucci/signlab-platform/issues/25). Independent replay remains
+necessary to nominate a browser candidate. Keep the provider test partition and any separate
+qualification sets closed.
+
+## Reproduce the PopSign development comparison
+
+The [PopSign ASL v1.0 data card](https://signdata.cc.gatech.edu/view/datasets/popsign_v1_0/)
+describes multiple sign clips cut from one person's recording session. Grouping all of
+a signer's work together keeps all of that person's sessions on one side of a split.
+The `popsign-signer-v1` rule applies only to this licensed development route. Require
+verified, disjoint provider signer IDs and preserve the publisher's train and validation
+assignments. Retain null session IDs. The recording key identifies the source clip.
+Original session boundaries and full parent recording IDs remain unknown. This study
+cannot measure within-signer changes across sessions.
+
+The original extraction receipts remain unchanged. A separate training review covers
+the operator-approved #75 selection under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+Georgia Institute of Technology and Deaf Professional Arts Network supplied the source
+videos. SignLab filtered the clips and selected each longest reliable primary hand.
+Pose coverage stays in the review. Only hand XYZ observations enter training.
+
+From the repository root, set `$root` to the reviewed private PopSign root and `$study`
+to a fresh private directory outside Git. Confirm the selection version before passing
+its digest. Use the worker environment described below.
+
+```powershell
+$env:PYTHONPATH = "$(Resolve-Path packages/storage/src);$(Resolve-Path services/worker/src)"
+$selection = Get-Content -Raw "$root\selected.receipt"
+$worker = @("run", "--project", "services/worker", "--locked", "python", "-m")
+uv @worker signlab_worker.training.popsign --root $root --approved-training-selection $selection --output "$study\input"
+$compare = @("compare", "--manifest", "$study\input\manifest.json", "--split", "popsign-signer-v1")
+uv @worker signlab_worker.training @compare --output "$study\audit" --audit-only
+```
+
+Check the audit before fitting. The projector verifies the selected index and checks
+membership across partitions without opening any test stream. The index references
+the [#75 inventory](https://github.com/peterbucci/signlab-platform/issues/75) that
+checked provider signers across all three partitions. The projector reads train and
+validation only. It binds the selection digest and the ordered, reviewed rows to the
+review ID. The audit checks signer and clip overlap, file digests and identical observations
+before filtering. The review digest detects changes. It cannot authenticate a data provider.
+The paired runner freezes the same inputs, rules, training settings and seeds before any fit.
+
+```powershell
+uv @worker signlab_worker.training @compare --output "$study\paired"
+```
+
+For the supplementary comparison, stage all three [original ONNX exports](../apps/demo/README.md)
+and run the following command in the same environment with ONNX Runtime available.
+
+```powershell
+uv run --project services/worker --locked --with onnxruntime==1.29.0 python tools/score_centering_originals.py --study $study
+```
+
+The original models use v1-live inputs on the same validation tracks. Their training
+data and training order differ from the new fits. Only the fresh v2 versus fresh
+v1-live pairs isolate centering. This comparison contains no idle or unrelated
+movement prompts and cannot establish live detection performance.
 
 ## Reproduce the synthetic checks
 
@@ -93,7 +149,7 @@ These were Windows CPU checks using Python 3.12.14, TensorFlow 2.21.0, NumPy 2.5
 Keras 3.15.1 and Pydantic 2.13.4. Keras and Pydantic differed from the worker lockfile.
 Use the locked commands above for new runs. Timings and scores can vary across environments.
 
-## Prepare a future development run
+## Prepare a development run with explicit session IDs
 
 Review permissions, provenance, identity, group membership and duplicate sources upstream.
 The worker checks the consistency of supplied records and hashes. It cannot verify who signed,

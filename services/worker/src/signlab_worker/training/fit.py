@@ -89,23 +89,27 @@ def _epoch(
     *,
     shuffle: np.random.Generator | None = None,
 ) -> tuple[float, float]:
-    # Explicit batches avoid unbounded tf.data thread pools. Keras accumulates metrics
-    # across batches until reset, including the correct weight for a short last batch.
+    # Keras versions differ in whether batch calls reset their metrics. Isolate each
+    # batch and count examples explicitly so a short final batch has its true weight.
     x, y = examples
     indices = np.arange(len(y))
     step = model.test_on_batch
     if shuffle is not None:
         shuffle.shuffle(indices)
         step = model.train_on_batch
-    model.reset_metrics()
+    total_loss = 0.0
+    correct = 0
     for start in range(0, len(y), BATCH_SIZE):
         check()
         batch = indices[start : start + BATCH_SIZE]
+        model.reset_metrics()
         metrics = step(x[batch], y[batch], return_dict=True)
         loss, accuracy = float(metrics["loss"]), float(metrics["accuracy"])
         if not np.isfinite([loss, accuracy]).all():
             raise FloatingPointError("Nonfinite epoch metrics")
-    return loss, accuracy
+        total_loss += loss * len(batch)
+        correct += round(accuracy * len(batch))
+    return total_loss / len(y), correct / len(y)
 
 
 def fit(

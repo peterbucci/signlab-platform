@@ -44,7 +44,7 @@ class Development(BaseModel):
 
     model_config = ConfigDict(strict=True, extra="forbid", frozen=True)
 
-    format: Literal["signlab-centering-development/1"]
+    format: Literal["signlab-centering-development/1", "signlab-centering-popsign/1"]
     dataset_id: Identifier
     split_id: Identifier
     review_id: Identifier
@@ -105,18 +105,33 @@ def _projection(source: Development | Manifest) -> Manifest:
         raise ValueError("Reserved dataset ID")
     if source.review_id.casefold() in _UNKNOWN:
         raise ValueError("Unverified review")
+    signer_only = source.format == "signlab-centering-popsign/1"
+    if signer_only:
+        selection = source.dataset_id.removeprefix("popsign-")
+        if source.review_id != _hash([selection, [s.model_dump() for s in source.samples]]):
+            raise ValueError("PopSign review does not match the selected clips")
     for row in source.samples:
+        if signer_only and (
+            row.origin != "licensed"
+            or row.permission_id != "popsign-cc-by-4"
+            or row.route != "primary-hand"
+            or row.source_manifest_sha256 != row.artifact_id
+        ):
+            raise ValueError("Invalid PopSign training review")
         if row.permission_id.casefold() in _UNKNOWN:
             raise ValueError("Unverified permission")
         if (row.route == "primary-hand") != (row.pose is not None):
             raise ValueError("Pose coverage belongs to the primary-hand projection only")
         for key in _GROUPS:
-            if getattr(row, key).casefold() in _UNKNOWN:
+            value = getattr(row, key)
+            if signer_only and key == "session_id" and value is None:
+                continue
+            if value is None or value.casefold() in _UNKNOWN:
                 raise ValueError("Unverified group")
 
     fields = set(Sample.model_fields)
     return Manifest(
-        format="signlab-desktop-training/1",
+        format="signlab-desktop-popsign/1" if signer_only else "signlab-desktop-training/1",
         dataset_id=source.dataset_id,
         split_id=source.split_id,
         plan="signlab-desktop-preprocessing/1",
@@ -144,7 +159,10 @@ def audit(manifest: Path, *, split: str) -> Audit:
     # Do not allow a repeated JSON key to override a partition or permission.
     fields = json.loads(raw, object_pairs_hook=_unique_fields)
     source: Development | Manifest
-    if isinstance(fields, dict) and fields.get("format") == "signlab-centering-development/1":
+    if isinstance(fields, dict) and fields.get("format") in (
+        "signlab-centering-development/1",
+        "signlab-centering-popsign/1",
+    ):
         source = Development.model_validate_json(raw)
     else:
         source = Manifest.model_validate_json(raw)
@@ -206,15 +224,27 @@ def audit(manifest: Path, *, split: str) -> Audit:
         "by_class": by_class,
         "eligible_groups": {
             p: {
-                key: len({getattr(s, key) for s in eligible if s.partition == p}) for key in _GROUPS
+                key: len({getattr(s, key) for s in eligible if s.partition == p} - {None})
+                for key in _GROUPS
             }
             for p in _PARTITIONS
         },
         "eligible_by_origin": origins,
         "eligible_by_route": routes,
     }
-    groups = {key: {getattr(s, key) for s in base.samples} for key in _GROUPS}
+    groups = {key: {getattr(s, key) for s in base.samples} - {None} for key in _GROUPS}
     if isinstance(source, Development):
         receipt["review_id"] = source.review_id
+        if source.format == "signlab-centering-popsign/1":
+            receipt["grouping"] = {
+                "rule": "popsign-signer-v1",
+                "unknown_session_clips": len(base.samples),
+                "recording_unit": "provider clip",
+                "parent_session_links": "unknown",
+                "basis": "Single-signer sessions grouped conservatively by provider signer.",
+                "scope": "development only, provider train and val",
+                "license": "https://creativecommons.org/licenses/by/4.0/",
+                "permission_id": "popsign-cc-by-4",
+            }
         return Audit(v1, v2, receipt, "development", groups)
     return Audit(v1, v2, receipt, "synthetic", groups)

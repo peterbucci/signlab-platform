@@ -1,6 +1,7 @@
 """Validate the entire development split before opening a single landmark artifact."""
 
 import hashlib
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from io import BytesIO
@@ -27,14 +28,14 @@ class Sample(BaseModel):
     label: str
     partition: Partition
     signer_id: Identifier
-    session_id: Identifier
+    session_id: Identifier | None
     recording_id: Identifier
 
 
 class Manifest(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid", frozen=True)
 
-    format: Literal["signlab-desktop-training/1"]
+    format: Literal["signlab-desktop-training/1", "signlab-desktop-popsign/1"]
     dataset_id: Identifier
     split_id: Identifier
     purpose: Literal["development"]
@@ -53,6 +54,22 @@ class Prepared:
 def _check_split(manifest: Manifest) -> None:
     if manifest.label_order != LABELS:
         raise ValueError("Unexpected label order")
+    signer_only = manifest.format == "signlab-desktop-popsign/1"
+    if signer_only:
+        if (
+            manifest.split_id != "popsign-signer-v1"
+            or not re.fullmatch(r"popsign-[0-9a-f]{64}", manifest.dataset_id)
+            or any(
+                s.session_id is not None
+                or not re.fullmatch(r"participant_[0-9a-f]{32}", s.signer_id)
+                or not re.fullmatch(r"[0-9a-f]{64}", s.recording_id)
+                or not re.fullmatch(r"[0-9a-f]{64}", s.artifact_id)
+                for s in manifest.samples
+            )
+        ):
+            raise ValueError("Invalid PopSign signer grouping")
+    elif any(s.session_id is None for s in manifest.samples):
+        raise ValueError("Explicit session groups required")
     for field in ("artifact_id", "sha256"):
         if len({getattr(row, field) for row in manifest.samples}) != len(manifest.samples):
             raise ValueError("Duplicate artifact or content")
@@ -61,6 +78,8 @@ def _check_split(manifest: Manifest) -> None:
     if any({s.label for s in rows} != set(LABELS) for rows in (train, validation)):
         raise ValueError("Each partition must have exactly the five supported classes")
     for group in ("signer_id", "session_id", "recording_id"):
+        if signer_only and group == "session_id":
+            continue
         used = {getattr(s, group) for s in train}
         if any(getattr(s, group) in used for s in validation):
             raise ValueError("Group appears in both partitions")
