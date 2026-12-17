@@ -27,6 +27,13 @@ function attempt(...args) {
   return { ...syntheticAttempt(...args), issues: ["private annotation"] };
 }
 
+function quiet(number, cue) {
+  const source = attempt(number, cue, 0);
+  const [frame] = attempt(number, cue).frames;
+  source.frames.push({ ...frame, state: "inactive", xyz: null, retained: false, motion: null });
+  return source;
+}
+
 function run(data, delta = 0) {
   const predict = async () =>
     predictions.map((p) => ({ ...p, score: p.score + delta, inferenceMs: 0.75 })).reverse();
@@ -35,7 +42,7 @@ function run(data, delta = 0) {
 
 test("pairs sparse original inputs by attempt and model, including extras, controls and misses", async () => {
   const file = diagnosticExport(
-    [attempt(6, "idle"), attempt(4, "thank_you", 2), attempt(5, "yes", 0)],
+    [attempt(6, "idle"), attempt(4, "thank_you", 2), quiet(5, "yes")],
     models,
   );
   file.session = { hello: 1, no: 1, please: 1, thank_you: 1, yes: 1, idle: 1, movement: 0 };
@@ -69,6 +76,24 @@ test("pairs sparse original inputs by attempt and model, including extras, contr
     inference_ms: 0.75,
   });
   assert.ok(!JSON.stringify(result).includes("private annotation"));
+});
+
+test("a prompt needs camera coverage even when it has no predictions", async () => {
+  for (const cue of ["idle", "movement", "hello"]) {
+    const empty = attempt(1, cue, 0);
+    const before = quiet(2, cue);
+    before.first++;
+    const after = quiet(3, cue);
+    after.first -= 2;
+    after.last = after.first;
+    const observed = quiet(4, cue);
+    const file = diagnosticExport([empty, before, after, observed], models);
+    const { attempts } = await run(file);
+    assert.deepEqual(
+      attempts.map((row) => row.excluded),
+      [true, true, true, false],
+    );
+  }
 });
 
 test("an incomplete first clip cannot be replaced by a later complete one", async () => {

@@ -210,6 +210,10 @@ node benchmark/pairedReplay.mjs --development="$session\diagnostic.json" --outpu
 Pop-Location
 ```
 
+Check that the camera sampled every prompt, including idle and movement. A frame
+with no detected hand counts. An attempt with frames only before or after the prompt
+is excluded and blocks nomination. Regenerate older paired files with this check.
+
 Check the source, permissions, disjoint IDs and both file digests. Save the review
 described above as `review.json` alongside the paired file. For a locked study run
 the following command from the repository root. For an existing study with a

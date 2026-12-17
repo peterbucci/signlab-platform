@@ -66,7 +66,10 @@ export async function pairedReplay(value, inference, signal) {
     }
     // Keep misses, unavailable first clips and controls in the denominator.
     // A valid extra never promotes a failed first clip into a scorable sign.
-    return { number, cue: label(cue), truncated, excluded, clips: inputs };
+    // Preparation and settling frames can surround a prompt with no camera callbacks.
+    // A frame with no detected hand is still an observation.
+    const observed = source.frames.some(({ seq }) => seq >= source.first && seq <= source.last);
+    return { number, cue: label(cue), truncated, excluded: excluded || !observed, clips: inputs };
   });
   return {
     format: "signlab-paired-replay/1",
