@@ -1,0 +1,877 @@
+{
+  "v1": {
+    "format": "signlab-feature-plan/1",
+    "primary": "longest",
+    "max_gap_us": 100000,
+    "max_age_us": 50000,
+    "groups": [
+      {
+        "kind": "desktop-v1",
+        "hand": "primary",
+        "points": [],
+        "reference": "image",
+        "scale": "none",
+        "axes": "xy",
+        "derivative": 0
+      }
+    ]
+  },
+  "A": {
+    "format": "signlab-feature-plan/1",
+    "primary": "longest",
+    "max_gap_us": 100000,
+    "max_age_us": 50000,
+    "groups": [
+      {
+        "kind": "desktop-v2",
+        "hand": "primary",
+        "points": [],
+        "reference": "image",
+        "scale": "none",
+        "axes": "xy",
+        "derivative": 0
+      }
+    ]
+  },
+  "A-image": {
+    "format": "signlab-feature-plan/1",
+    "primary": "longest",
+    "max_gap_us": 100000,
+    "max_age_us": 50000,
+    "groups": [
+      {
+        "kind": "desktop-v2",
+        "hand": "primary",
+        "points": [],
+        "reference": "image",
+        "scale": "none",
+        "axes": "xy",
+        "derivative": 0
+      },
+      {
+        "kind": "position",
+        "hand": "primary",
+        "points": [
+          "primary.0"
+        ],
+        "reference": "image",
+        "scale": "none",
+        "axes": "xy",
+        "derivative": 0
+      },
+      {
+        "kind": "position",
+        "hand": "primary",
+        "points": [
+          "primary.0"
+        ],
+        "reference": "image",
+        "scale": "none",
+        "axes": "xy",
+        "derivative": 1
+      }
+    ]
+  },
+  "A-body": {
+    "format": "signlab-feature-plan/1",
+    "primary": "longest",
+    "max_gap_us": 100000,
+    "max_age_us": 50000,
+    "groups": [
+      {
+        "kind": "desktop-v2",
+        "hand": "primary",
+        "points": [],
+        "reference": "image",
+        "scale": "none",
+        "axes": "xy",
+        "derivative": 0
+      },
+      {
+        "kind": "position",
+        "hand": "primary",
+        "points": [
+          "primary.0"
+        ],
+        "reference": "shoulders",
+        "scale": "shoulder-width",
+        "axes": "xy",
+        "derivative": 0
+      },
+      {
+        "kind": "position",
+        "hand": "primary",
+        "points": [
+          "primary.0"
+        ],
+        "reference": "shoulders",
+        "scale": "shoulder-width",
+        "axes": "xy",
+        "derivative": 1
+      }
+    ]
+  },
+  "A-arms": {
+    "format": "signlab-feature-plan/1",
+    "primary": "longest",
+    "max_gap_us": 100000,
+    "max_age_us": 50000,
+    "groups": [
+      {
+        "kind": "desktop-v2",
+        "hand": "primary",
+        "points": [],
+        "reference": "image",
+        "scale": "none",
+        "axes": "xy",
+        "derivative": 0
+      },
+      {
+        "kind": "position",
+        "hand": "primary",
+        "points": [
+          "primary.0"
+        ],
+        "reference": "shoulders",
+        "scale": "shoulder-width",
+        "axes": "xy",
+        "derivative": 0
+      },
+      {
+        "kind": "position",
+        "hand": "primary",
+        "points": [
+          "primary.0"
+        ],
+        "reference": "shoulders",
+        "scale": "shoulder-width",
+        "axes": "xy",
+        "derivative": 1
+      },
+      {
+        "kind": "position",
+        "hand": "primary",
+        "points": [
+          "pose.11",
+          "pose.12",
+          "pose.13",
+          "pose.14"
+        ],
+        "reference": "shoulders",
+        "scale": "shoulder-width",
+        "axes": "xy",
+        "derivative": 0
+      },
+      {
+        "kind": "position",
+        "hand": "primary",
+        "points": [
+          "pose.11",
+          "pose.12",
+          "pose.13",
+          "pose.14"
+        ],
+        "reference": "shoulders",
+        "scale": "shoulder-width",
+        "axes": "xy",
+        "derivative": 1
+      }
+    ]
+  },
+  "B": {
+    "format": "signlab-feature-plan/1",
+    "primary": "longest",
+    "max_gap_us": 100000,
+    "max_age_us": 50000,
+    "groups": [
+      {
+        "kind": "desktop-v2",
+        "hand": "primary",
+        "points": [],
+        "reference": "image",
+        "scale": "none",
+        "axes": "xy",
+        "derivative": 0
+      },
+      {
+        "kind": "desktop-v2",
+        "hand": "secondary",
+        "points": [],
+        "reference": "image",
+        "scale": "none",
+        "axes": "xy",
+        "derivative": 0
+      }
+    ]
+  },
+  "C": {
+    "format": "signlab-feature-plan/1",
+    "primary": "longest",
+    "max_gap_us": 100000,
+    "max_age_us": 50000,
+    "groups": [
+      {
+        "kind": "desktop-v2",
+        "hand": "primary",
+        "points": [],
+        "reference": "image",
+        "scale": "none",
+        "axes": "xy",
+        "derivative": 0
+      },
+      {
+        "kind": "position",
+        "hand": "primary",
+        "points": [
+          "primary.0"
+        ],
+        "reference": "shoulders",
+        "scale": "shoulder-width",
+        "axes": "xy",
+        "derivative": 0
+      },
+      {
+        "kind": "position",
+        "hand": "primary",
+        "points": [
+          "primary.0"
+        ],
+        "reference": "shoulders",
+        "scale": "shoulder-width",
+        "axes": "xy",
+        "derivative": 1
+      },
+      {
+        "kind": "position",
+        "hand": "primary",
+        "points": [
+          "pose.11",
+          "pose.12",
+          "pose.13",
+          "pose.14"
+        ],
+        "reference": "shoulders",
+        "scale": "shoulder-width",
+        "axes": "xy",
+        "derivative": 0
+      },
+      {
+        "kind": "position",
+        "hand": "primary",
+        "points": [
+          "pose.11",
+          "pose.12",
+          "pose.13",
+          "pose.14"
+        ],
+        "reference": "shoulders",
+        "scale": "shoulder-width",
+        "axes": "xy",
+        "derivative": 1
+      },
+      {
+        "kind": "desktop-v2",
+        "hand": "secondary",
+        "points": [],
+        "reference": "image",
+        "scale": "none",
+        "axes": "xy",
+        "derivative": 0
+      },
+      {
+        "kind": "position",
+        "hand": "primary",
+        "points": [
+          "secondary.0"
+        ],
+        "reference": "shoulders",
+        "scale": "shoulder-width",
+        "axes": "xy",
+        "derivative": 0
+      },
+      {
+        "kind": "position",
+        "hand": "primary",
+        "points": [
+          "secondary.0"
+        ],
+        "reference": "shoulders",
+        "scale": "shoulder-width",
+        "axes": "xy",
+        "derivative": 1
+      }
+    ]
+  },
+  "D": {
+    "format": "signlab-feature-plan/1",
+    "primary": "longest",
+    "max_gap_us": 100000,
+    "max_age_us": 50000,
+    "groups": [
+      {
+        "kind": "desktop-v2",
+        "hand": "primary",
+        "points": [],
+        "reference": "image",
+        "scale": "none",
+        "axes": "xy",
+        "derivative": 0
+      },
+      {
+        "kind": "position",
+        "hand": "primary",
+        "points": [
+          "primary.0"
+        ],
+        "reference": "shoulders",
+        "scale": "shoulder-width",
+        "axes": "xy",
+        "derivative": 0
+      },
+      {
+        "kind": "position",
+        "hand": "primary",
+        "points": [
+          "primary.0"
+        ],
+        "reference": "shoulders",
+        "scale": "shoulder-width",
+        "axes": "xy",
+        "derivative": 1
+      },
+      {
+        "kind": "position",
+        "hand": "primary",
+        "points": [
+          "pose.11",
+          "pose.12",
+          "pose.13",
+          "pose.14"
+        ],
+        "reference": "shoulders",
+        "scale": "shoulder-width",
+        "axes": "xy",
+        "derivative": 0
+      },
+      {
+        "kind": "position",
+        "hand": "primary",
+        "points": [
+          "pose.11",
+          "pose.12",
+          "pose.13",
+          "pose.14"
+        ],
+        "reference": "shoulders",
+        "scale": "shoulder-width",
+        "axes": "xy",
+        "derivative": 1
+      },
+      {
+        "kind": "desktop-v2",
+        "hand": "secondary",
+        "points": [],
+        "reference": "image",
+        "scale": "none",
+        "axes": "xy",
+        "derivative": 0
+      },
+      {
+        "kind": "position",
+        "hand": "primary",
+        "points": [
+          "secondary.0"
+        ],
+        "reference": "shoulders",
+        "scale": "shoulder-width",
+        "axes": "xy",
+        "derivative": 0
+      },
+      {
+        "kind": "position",
+        "hand": "primary",
+        "points": [
+          "secondary.0"
+        ],
+        "reference": "shoulders",
+        "scale": "shoulder-width",
+        "axes": "xy",
+        "derivative": 1
+      },
+      {
+        "kind": "position",
+        "hand": "primary",
+        "points": [
+          "primary.0",
+          "secondary.0"
+        ],
+        "reference": "pose.0",
+        "scale": "shoulder-width",
+        "axes": "xy",
+        "derivative": 0
+      },
+      {
+        "kind": "position",
+        "hand": "primary",
+        "points": [
+          "primary.0",
+          "secondary.0"
+        ],
+        "reference": "pose.9",
+        "scale": "shoulder-width",
+        "axes": "xy",
+        "derivative": 0
+      },
+      {
+        "kind": "position",
+        "hand": "primary",
+        "points": [
+          "primary.0",
+          "secondary.0"
+        ],
+        "reference": "pose.10",
+        "scale": "shoulder-width",
+        "axes": "xy",
+        "derivative": 0
+      }
+    ]
+  },
+  "C-distance": {
+    "format": "signlab-feature-plan/1",
+    "primary": "longest",
+    "max_gap_us": 100000,
+    "max_age_us": 50000,
+    "groups": [
+      {
+        "kind": "desktop-v2",
+        "hand": "primary",
+        "points": [],
+        "reference": "image",
+        "scale": "none",
+        "axes": "xy",
+        "derivative": 0
+      },
+      {
+        "kind": "position",
+        "hand": "primary",
+        "points": [
+          "primary.0"
+        ],
+        "reference": "shoulders",
+        "scale": "shoulder-width",
+        "axes": "xy",
+        "derivative": 0
+      },
+      {
+        "kind": "position",
+        "hand": "primary",
+        "points": [
+          "primary.0"
+        ],
+        "reference": "shoulders",
+        "scale": "shoulder-width",
+        "axes": "xy",
+        "derivative": 1
+      },
+      {
+        "kind": "position",
+        "hand": "primary",
+        "points": [
+          "pose.11",
+          "pose.12",
+          "pose.13",
+          "pose.14"
+        ],
+        "reference": "shoulders",
+        "scale": "shoulder-width",
+        "axes": "xy",
+        "derivative": 0
+      },
+      {
+        "kind": "position",
+        "hand": "primary",
+        "points": [
+          "pose.11",
+          "pose.12",
+          "pose.13",
+          "pose.14"
+        ],
+        "reference": "shoulders",
+        "scale": "shoulder-width",
+        "axes": "xy",
+        "derivative": 1
+      },
+      {
+        "kind": "desktop-v2",
+        "hand": "secondary",
+        "points": [],
+        "reference": "image",
+        "scale": "none",
+        "axes": "xy",
+        "derivative": 0
+      },
+      {
+        "kind": "position",
+        "hand": "primary",
+        "points": [
+          "secondary.0"
+        ],
+        "reference": "shoulders",
+        "scale": "shoulder-width",
+        "axes": "xy",
+        "derivative": 0
+      },
+      {
+        "kind": "position",
+        "hand": "primary",
+        "points": [
+          "secondary.0"
+        ],
+        "reference": "shoulders",
+        "scale": "shoulder-width",
+        "axes": "xy",
+        "derivative": 1
+      },
+      {
+        "kind": "distance",
+        "hand": "primary",
+        "points": [
+          "primary.0",
+          "secondary.0"
+        ],
+        "reference": "image",
+        "scale": "shoulder-width",
+        "axes": "xy",
+        "derivative": 0
+      },
+      {
+        "kind": "distance",
+        "hand": "primary",
+        "points": [
+          "primary.0",
+          "secondary.0"
+        ],
+        "reference": "image",
+        "scale": "shoulder-width",
+        "axes": "xy",
+        "derivative": 1
+      }
+    ]
+  },
+  "C-torso": {
+    "format": "signlab-feature-plan/1",
+    "primary": "longest",
+    "max_gap_us": 100000,
+    "max_age_us": 50000,
+    "groups": [
+      {
+        "kind": "desktop-v2",
+        "hand": "primary",
+        "points": [],
+        "reference": "image",
+        "scale": "none",
+        "axes": "xy",
+        "derivative": 0
+      },
+      {
+        "kind": "position",
+        "hand": "primary",
+        "points": [
+          "primary.0"
+        ],
+        "reference": "shoulders",
+        "scale": "shoulder-width",
+        "axes": "xy",
+        "derivative": 0
+      },
+      {
+        "kind": "position",
+        "hand": "primary",
+        "points": [
+          "primary.0"
+        ],
+        "reference": "shoulders",
+        "scale": "shoulder-width",
+        "axes": "xy",
+        "derivative": 1
+      },
+      {
+        "kind": "position",
+        "hand": "primary",
+        "points": [
+          "pose.11",
+          "pose.12",
+          "pose.13",
+          "pose.14"
+        ],
+        "reference": "shoulders",
+        "scale": "shoulder-width",
+        "axes": "xy",
+        "derivative": 0
+      },
+      {
+        "kind": "position",
+        "hand": "primary",
+        "points": [
+          "pose.11",
+          "pose.12",
+          "pose.13",
+          "pose.14"
+        ],
+        "reference": "shoulders",
+        "scale": "shoulder-width",
+        "axes": "xy",
+        "derivative": 1
+      },
+      {
+        "kind": "desktop-v2",
+        "hand": "secondary",
+        "points": [],
+        "reference": "image",
+        "scale": "none",
+        "axes": "xy",
+        "derivative": 0
+      },
+      {
+        "kind": "position",
+        "hand": "primary",
+        "points": [
+          "secondary.0"
+        ],
+        "reference": "shoulders",
+        "scale": "shoulder-width",
+        "axes": "xy",
+        "derivative": 0
+      },
+      {
+        "kind": "position",
+        "hand": "primary",
+        "points": [
+          "secondary.0"
+        ],
+        "reference": "shoulders",
+        "scale": "shoulder-width",
+        "axes": "xy",
+        "derivative": 1
+      },
+      {
+        "kind": "position",
+        "hand": "primary",
+        "points": [
+          "pose.11",
+          "pose.12",
+          "pose.23",
+          "pose.24"
+        ],
+        "reference": "torso",
+        "scale": "shoulder-width",
+        "axes": "xy",
+        "derivative": 0
+      },
+      {
+        "kind": "position",
+        "hand": "primary",
+        "points": [
+          "pose.11",
+          "pose.12",
+          "pose.23",
+          "pose.24"
+        ],
+        "reference": "torso",
+        "scale": "shoulder-width",
+        "axes": "xy",
+        "derivative": 1
+      }
+    ]
+  },
+  "A-forearm-left": {
+    "format": "signlab-feature-plan/1",
+    "primary": "left",
+    "max_gap_us": 100000,
+    "max_age_us": 50000,
+    "groups": [
+      {
+        "kind": "desktop-v2",
+        "hand": "primary",
+        "points": [],
+        "reference": "image",
+        "scale": "none",
+        "axes": "xy",
+        "derivative": 0
+      },
+      {
+        "kind": "position",
+        "hand": "primary",
+        "points": [
+          "primary.0"
+        ],
+        "reference": "shoulders",
+        "scale": "shoulder-width",
+        "axes": "xy",
+        "derivative": 0
+      },
+      {
+        "kind": "position",
+        "hand": "primary",
+        "points": [
+          "primary.0"
+        ],
+        "reference": "shoulders",
+        "scale": "shoulder-width",
+        "axes": "xy",
+        "derivative": 1
+      },
+      {
+        "kind": "position",
+        "hand": "primary",
+        "points": [
+          "pose.11",
+          "pose.12",
+          "pose.13",
+          "pose.14"
+        ],
+        "reference": "shoulders",
+        "scale": "shoulder-width",
+        "axes": "xy",
+        "derivative": 0
+      },
+      {
+        "kind": "position",
+        "hand": "primary",
+        "points": [
+          "pose.11",
+          "pose.12",
+          "pose.13",
+          "pose.14"
+        ],
+        "reference": "shoulders",
+        "scale": "shoulder-width",
+        "axes": "xy",
+        "derivative": 1
+      },
+      {
+        "kind": "orientation",
+        "hand": "primary",
+        "points": [
+          "pose.13",
+          "pose.15",
+          "primary.0",
+          "primary.9"
+        ],
+        "reference": "image",
+        "scale": "none",
+        "axes": "xy",
+        "derivative": 0
+      },
+      {
+        "kind": "orientation",
+        "hand": "primary",
+        "points": [
+          "pose.13",
+          "pose.15",
+          "primary.0",
+          "primary.9"
+        ],
+        "reference": "image",
+        "scale": "none",
+        "axes": "xy",
+        "derivative": 1
+      }
+    ]
+  },
+  "A-forearm-right": {
+    "format": "signlab-feature-plan/1",
+    "primary": "right",
+    "max_gap_us": 100000,
+    "max_age_us": 50000,
+    "groups": [
+      {
+        "kind": "desktop-v2",
+        "hand": "primary",
+        "points": [],
+        "reference": "image",
+        "scale": "none",
+        "axes": "xy",
+        "derivative": 0
+      },
+      {
+        "kind": "position",
+        "hand": "primary",
+        "points": [
+          "primary.0"
+        ],
+        "reference": "shoulders",
+        "scale": "shoulder-width",
+        "axes": "xy",
+        "derivative": 0
+      },
+      {
+        "kind": "position",
+        "hand": "primary",
+        "points": [
+          "primary.0"
+        ],
+        "reference": "shoulders",
+        "scale": "shoulder-width",
+        "axes": "xy",
+        "derivative": 1
+      },
+      {
+        "kind": "position",
+        "hand": "primary",
+        "points": [
+          "pose.11",
+          "pose.12",
+          "pose.13",
+          "pose.14"
+        ],
+        "reference": "shoulders",
+        "scale": "shoulder-width",
+        "axes": "xy",
+        "derivative": 0
+      },
+      {
+        "kind": "position",
+        "hand": "primary",
+        "points": [
+          "pose.11",
+          "pose.12",
+          "pose.13",
+          "pose.14"
+        ],
+        "reference": "shoulders",
+        "scale": "shoulder-width",
+        "axes": "xy",
+        "derivative": 1
+      },
+      {
+        "kind": "orientation",
+        "hand": "primary",
+        "points": [
+          "pose.14",
+          "pose.16",
+          "primary.0",
+          "primary.9"
+        ],
+        "reference": "image",
+        "scale": "none",
+        "axes": "xy",
+        "derivative": 0
+      },
+      {
+        "kind": "orientation",
+        "hand": "primary",
+        "points": [
+          "pose.14",
+          "pose.16",
+          "primary.0",
+          "primary.9"
+        ],
+        "reference": "image",
+        "scale": "none",
+        "axes": "xy",
+        "derivative": 1
+      }
+    ]
+  }
+}

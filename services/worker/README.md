@@ -5,6 +5,12 @@ one local CPU process. The worker uses the [shared desktop features](../../packa
 and fixed Keras graphs. No camera, original checkout, model download, database, web server or
 UI is required. The resulting weights stay private and never change the browser catalog.
 
+## Preview and reuse features
+
+Use the [feature plan guide](../../docs/FEATURE_PLANS.md) to edit a recipe in Studio, preview
+an authorized clip and cache the reviewed split for reuse across classifiers. The guide includes
+a synthetic round trip and the worker interface for consuming a verified batch.
+
 ## Extract synchronized hands and pose
 
 See the [video extraction guide](../../docs/EXTRACTION.md) for the read-only inventory,
