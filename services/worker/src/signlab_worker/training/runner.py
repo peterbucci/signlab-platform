@@ -1,17 +1,30 @@
 """One process per request. CLI and future queue adapters call train()."""
 
+from __future__ import annotations
+
 import hashlib
+import json
 import os
 from collections.abc import Callable
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import monotonic
+from typing import TYPE_CHECKING
 
 from .records import Settings, create_directory, persist, provenance
+
+if TYPE_CHECKING:
+    from .paired_replay import Replay
 
 
 class Cancelled(Exception):
     """Cooperative cancellation at a safe boundary."""
+
+
+def split_order_sha256(raw: bytes) -> str:
+    """Bind labels, raw digests, groups, partitions and row order across feature plans."""
+    ordered = json.dumps(json.loads(raw)["samples"], sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(ordered.encode("utf-8")).hexdigest()
 
 
 def _configure_cpu(threads: int) -> None:
@@ -36,6 +49,7 @@ def train(
     read: Callable[[str], bytes],
     output: Path,
     cancelled: Callable[[], bool],
+    replay: Replay | None = None,
 ) -> None:
     """Read a private manifest and resolve only its approved raw development artifacts."""
     started = monotonic()
@@ -78,6 +92,7 @@ def train(
         )
         record.update(
             dataset_id=data.dataset_id,
+            split_order_sha256=split_order_sha256(raw),
             label_order=LABELS,
             train_count=len(data.train[1]),
             validation_count=len(data.validation[1]),
@@ -101,7 +116,7 @@ def train(
             )
             checkpoint = Path(staging) / "best.keras"
             try:
-                selected = fit(settings, data, checkpoint, check, report_epoch)
+                selected = fit(settings, data, checkpoint, check, report_epoch, replay=replay)
             except OpError as error:
                 raise RuntimeError("TensorFlow training failed") from error
             stage = "checkpoint"

@@ -61,7 +61,9 @@ This worker requires an explicit development split and interpolates before smoot
 both v1-live and v2. Historical training used TensorFlow 2.20 and Keras 3.13.0. The current
 lockfile controls the new runtime. Do not expect identical historical weights or treat
 these runs as evidence for a gain from wrist centering. That comparison belongs to
-[the paired experiment](https://github.com/peterbucci/signlab-platform/issues/66).
+[the paired experiment](../../docs/CENTERING.md). Run `compare --audit-only` to check
+eligibility and freeze the protocol. Run `compare` with a new output directory for all nine
+matched pairs and optional independent replay.
 
 ## Input boundary
 
@@ -109,7 +111,9 @@ A running native operation must finish before cancellation can take effect.
 
 The worker reserves a new directory, atomically updates `run.json` after each epoch and
 stages the best checkpoint privately. It reloads the checkpoint in safe mode and compares
-predictions on up to 32 validation examples before publishing `best.keras`. Accept only
+predictions on up to 32 validation examples, then checks first-maximum accuracy over the
+entire validation split before publishing `best.keras`. Per-clip predictions and timings in
+the run record are private. Accept only
 `status = succeeded` and verify the recorded checkpoint hash before reuse. Failed or cancelled
 attempts have a separate terminal record. A hard kill can leave an incomplete attempt.
 Never reuse that directory. Keep the entire directory private.

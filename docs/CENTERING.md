@@ -1,0 +1,130 @@
+# Does correcting wrist centering improve recognition?
+
+[S41 / #66](https://github.com/peterbucci/signlab-platform/issues/66) compares fresh fits of
+Dense + Attention #459, TCN #439 and LSTM #417 on the same five signs. The hypothesis is that
+subtracting wrist XYZ from **each** landmark (v2) improves validation accuracy over the legacy
+flattened-coordinate calculation (v1-live). Both paths resample by observation index first.
+Historical training smoothed before resampling. Treat the untouched original models as a
+separate reference. This experiment never replaces them or changes the live app.
+
+## Evidence before training
+
+| Review | Consequence for this experiment |
+| --- | --- |
+| [Clip review #58](https://github.com/peterbucci/signlab-platform/pull/72) | The synthetic workflow exercises blind pairing. Human boundary judgments are still missing. |
+| [Detector benchmark #73](https://github.com/peterbucci/signlab-platform/pull/80) | No alternative met all checks across both sessions. A longer pause helped one session and increased waiting time. Freeze `signlab-desktop-detection/1`. Keep fresh #74 trials separate. |
+| [Tracker comparison #43](https://github.com/peterbucci/signlab-platform/pull/49) | Synthetic checks leave the effect of tracker differences on real signing unresolved. Replaying saved coordinates holds that input constant. |
+| [Historical audit](https://github.com/peterbucci/signlab/blob/c923c4ae82e87f558ca1196b4861b581de29fa13/docs/legacy-audit.md) | The 310 sequences lack verified signer, session and parent-recording links. Do not infer groups from filenames or reuse the historical split to select a model. |
+
+Only generated checks have been run for this study. A controlled run needs authorized development
+material, reviewed group assignments under #25 and independent replay. The original-video route
+also needs the audited #75 extraction. Keep sealed and qualification sets closed.
+
+## Reproduce the synthetic checks
+
+From the repository root in PowerShell, use Python 3.12, uv and a new private directory
+outside any checkout. The first four commands prepare an exact copy of the #65 example.
+
+```powershell
+$root = Join-Path $env:LOCALAPPDATA ("SignLab\paired-" + [guid]::NewGuid())
+Set-Location services/worker
+uv sync --locked
+uv run --locked --directory src python -m signlab_worker.training example --plan v1 --output "$root\input"
+uv run --locked --directory src python -m signlab_worker.training compare --manifest "$root\input\manifest.json" --split groups-1 --output "$root\audit" --audit-only
+```
+
+For validation alone, skip the next block and omit `--replay` from the fit command.
+To include the three originals, install the verified local [desktop exports](../apps/demo/README.md)
+and use Node 24. The CLI accepts `--comparison-root=<directory>` for an alternate export location.
+It loads the models in offline Chromium, checks the stored labels and scores within 0.00001
+and writes a new private file. No webcam, server or tracker is involved.
+
+```powershell
+Push-Location ../../apps/demo
+npm ci
+npx playwright install chromium
+New-Item -ItemType Directory "$root\replay"
+node benchmark/pairedReplay.mjs --synthetic --output="$root\replay\paired.json"
+Pop-Location
+```
+
+Run the full grid from `services/worker`. Each invocation needs a fresh output directory.
+The command freezes the protocol again before it starts the first fit.
+
+```powershell
+uv run --locked --directory src python -m signlab_worker.training compare --manifest "$root\input\manifest.json" --split groups-1 --replay "$root\replay\paired.json" --output "$root\paired"
+Get-Content -Raw "$root\paired\results.json"
+```
+
+The fixture supplies 3 training clips and 1 validation clip per sign. All 20 qualify.
+Three simulated training signers and sessions are disjoint from the fourth used for validation.
+Each clip has a distinct parent. The seven replay prompts deliberately repeat one artificial
+motion under all five sign names, idle and unrelated movement. Each classifier should score
+one sign correctly and trigger on both controls. Those outcomes test the counting logic.
+**No synthetic result can nominate a model or establish accuracy on real people.**
+
+## Prepare a future development run
+
+Review permissions, provenance, identity, group membership and duplicate sources upstream.
+The worker checks the consistency of supplied records and hashes. It cannot verify who signed,
+resolve aliases, establish consent or authenticate the upstream review. Never relabel the
+synthetic example as participant data.
+
+Use the [worker input contract](../services/worker/README.md#input-boundary) for the
+`<artifact_id>.npy` files and ordered `samples`. Use one **raw** primary hand in capture
+order, float32 with shape N x 21 x 3. Supply the following changes to the manifest.
+
+| Scope | Required fields |
+| --- | --- |
+| Root | `format` = `signlab-centering-development/1`, `purpose` = `development`, immutable `dataset_id`, `split_id`, `review_id`, `label_order`, `samples`. Omit `plan`. |
+| Each clip | `artifact_id`, `sha256`, `label`, `partition` (train or validation), globally scoped `signer_id`, `session_id`, parent `recording_id`. |
+| Source review per clip | `source_manifest_sha256`, `origin` (licensed or participant), `permission_id`, `permitted_use` = `training`. Use lowercase SHA-256 hex. |
+| Hand source per clip | For #75 use `route` = `primary-hand` with `pose` = `present` or `missing`. For the separate hand import use `route` = `raw-hand` and omit `pose`. |
+
+Reject unknown purposes, duplicate IDs, file hashes or identical observation arrays, and
+overlapping signers, sessions or parent recordings before excluding short clips. At least ten
+observations are required in both arms. All five signs must remain on both sides of the split.
+Missing pose does not disqualify a hand track. Neither pose nor a second hand enters the features.
+
+For independent replay use a single approved development session with all original models,
+all five signs and both controls. From `apps/demo`, replace `--synthetic` above with
+`--development="$root\replay\diagnostic.json"` for the original guided diagnostic v2 file.
+The diagnostic **format** is v2 and the original **feature plan** is v1. The bridge uses
+[#64 replay](../apps/demo/README.md#replay-saved-gestures) and keeps the exact frame membership.
+Supply a separate reviewed JSON object with the following fields.
+
+- `format` = `signlab-centering-replay-review/1`, `purpose` = `development`, `review_id`.
+- `diagnostic_sha256` for the exact input file and `sidecar_sha256` for the paired replay file.
+- `signer_id`, `session_id` and `recording_id` disjoint from the entire source inventory.
+
+Pass the real manifest and split ID, `--replay` and `--replay-review "$root\replay\review.json"`
+to both audit and fit. Review the frozen settings and receipts before interpreting scores.
+Use a new directory for any retry. Never publish landmarks, individual predictions, group IDs,
+review files, model weights, local paths or raw run records.
+
+## Read the private results
+
+- `protocol.json` records the hypothesis, metrics, selection rule, software and input hashes,
+  split counts, exclusions by sign, eligible clips without pose, detector and planned jobs.
+  `inputs/` contains the two ordered projections. `v2-recipe.json` saves settings for #76.
+  Refit on matched coverage if its usable inputs change.
+- Each family runs seeds **42, 43 and 44**, alternating which version runs first. Each job starts
+  in a fresh CPU process with 30 x 126 position and velocity features, Adam at 0.0003, batches
+  of 32 and patience 8. The limit is 2 epochs for synthetic checks and 30 for development.
+  The earliest best validation epoch wins. Verify matching initial weights and ordered split
+  digests, safe reload, validation accuracy and the digest of each private `best.keras`.
+- `results.json` preserves failed pairs, per-seed outcomes, means and sample standard deviations.
+  Confusion rows are true labels and columns are predictions in `label_order`. Training time
+  includes epoch validation and checkpoint writes. Inference measures single-clip calls.
+  Browser WASM and Keras CPU timings cannot establish a relative live speedup.
+- Replay compares first visible decisions on identical prompts. Count later sign predictions as
+  extras, absent predictions as misses and control activations individually. Separate incomplete
+  evidence from misses. With fixed boundaries and a first-maximum classifier, activation counts
+  are shared by design. This comparison cannot measure new detection behavior.
+
+For each family require three valid pairs, positive mean validation gain, no seed losing accuracy
+and no drop in mean recall for any sign. Each seed also needs complete independent replay with
+at least as many gains as regressions against **both** its fresh v1 partner and the original,
+and no increases in misses, extras, idle or movement activations. Only then consider the
+preselected seed 42 for local browser testing under #67. Otherwise retain the originals.
+No outcome here authorizes deployment.
