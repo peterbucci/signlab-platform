@@ -6,6 +6,7 @@ import hashlib
 import json
 import multiprocessing
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict
@@ -78,6 +79,7 @@ def _fit_one(
     output: Path,
     replay_path: Path | None,
     replay_sha256: str | None,
+    shared_initial: Path,
 ) -> None:
     """Spawn target. Keep input details, native libraries and exceptions out of the parent."""
     try:
@@ -91,6 +93,7 @@ def _fit_one(
             read=lambda key: read_local(source, key),
             cancelled=lambda: False,
             replay=replay,
+            shared_initial=shared_initial,
         )
     except (Cancelled, KeyboardInterrupt):
         raise SystemExit(130) from None
@@ -105,12 +108,13 @@ def _launch(
     root: Path,
     replay_path: Path | None,
     replay_sha256: str | None,
+    shared_initial: Path,
 ) -> bool:
     manifest = root / "inputs" / f"{settings.plan}.json"
     output = root / f"{settings.preset}-{settings.seed}-{settings.plan}"
     child = multiprocessing.get_context("spawn").Process(
         target=_fit_one,
-        args=(settings, source, manifest, output, replay_path, replay_sha256),
+        args=(settings, source, manifest, output, replay_path, replay_sha256, shared_initial),
     )
     child.start()
     try:
@@ -153,7 +157,10 @@ def _measure(
 ) -> dict[str, Any]:
     a = _verified_checkpoint(root, runs["v1"], frozen)
     b = _verified_checkpoint(root, runs["v2"], frozen)
-    if a["initial_weights_sha256"] != b["initial_weights_sha256"]:
+    first = a if next(iter(runs)) == "v1" else b
+    if not (
+        a["initial_weights_sha256"] == b["initial_weights_sha256"] == first["seeded_weights_sha256"]
+    ):
         raise ValueError("Different starting weights")
     score: dict[str, Any] = {
         "v1": validation(truth, a),
@@ -230,7 +237,7 @@ def compare(
             "batch_size": 32,
             "patience": 8,
             "best": "earliest maximum validation accuracy",
-            "initialization": "fresh seeded Keras graph",
+            "initialization": "fresh seeded graphs sharing the first arm's untrained tensors",
         },
         "references": [43, 58, 73],
         "label_order": LABELS,
@@ -280,13 +287,20 @@ def compare(
             pair = grid[offset : offset + 2]
             preset, seed = pair[0].preset, pair[0].seed
             row: dict[str, Any] = {"seed": seed, "status": "failed"}
-            failures = [
-                s.plan
-                for s in pair
-                if not _launch(
-                    s, manifest.parent.resolve(), root, replay_path, frozen["replay_sha256"]
-                )
-            ]
+            with TemporaryDirectory(dir=root) as temporary:
+                initial = Path(temporary) / "initial.bin"
+                failures = [
+                    s.plan
+                    for s in pair
+                    if not _launch(
+                        s,
+                        manifest.parent.resolve(),
+                        root,
+                        replay_path,
+                        frozen["replay_sha256"],
+                        initial,
+                    )
+                ]
             if failures:
                 row["failed_plans"] = failures
             else:

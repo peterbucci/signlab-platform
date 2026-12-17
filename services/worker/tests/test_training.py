@@ -81,7 +81,6 @@ def test_train_reload_and_seeded_repeat(tmp_path: Path, preset: str) -> None:
     )
     probabilities = []
     histories = []
-    initial_weights = []
     for attempt in ("first", "repeat"):
         output = tmp_path / attempt
         result = run(manifest, output, preset)
@@ -102,7 +101,7 @@ def test_train_reload_and_seeded_repeat(tmp_path: Path, preset: str) -> None:
         checkpoint = details["checkpoint"]
         assert "replay" not in checkpoint
         assert len(checkpoint["initial_weights_sha256"]) == 64
-        initial_weights.append(checkpoint["initial_weights_sha256"])
+        assert checkpoint["initial_weights_sha256"] == checkpoint["seeded_weights_sha256"]
         assert 0 < checkpoint["training_ms"] <= details["duration_ms"] + 1
         assert checkpoint["epoch"] == best["epoch"] == details["best_epoch"]
         assert checkpoint["sha256"] == digest(output / "best.keras")
@@ -120,7 +119,28 @@ def test_train_reload_and_seeded_repeat(tmp_path: Path, preset: str) -> None:
         )
     np.testing.assert_allclose(probabilities[0], probabilities[1], atol=1e-6, rtol=0)
     np.testing.assert_allclose(histories[0], histories[1], atol=1e-6, rtol=0)
-    assert initial_weights[0] == initial_weights[1]
+
+
+def test_shared_initialization_uses_only_untrained_tensors(tmp_path: Path) -> None:
+    import keras
+
+    from signlab_worker.training.fit import _initial_weights_sha256, _share_initial_weights
+    from signlab_worker.training.graphs import build_model
+
+    keras.utils.set_random_seed(44)
+    first = build_model("lstm-417")
+    frozen = _initial_weights_sha256(first)
+    path = tmp_path / "initial.bin"
+    _share_initial_weights(first, path)
+    first.set_weights([np.zeros_like(tensor) for tensor in first.get_weights()])
+    second = build_model("lstm-417")
+    assert _initial_weights_sha256(second) != frozen
+    _share_initial_weights(second, path)
+    assert _initial_weights_sha256(second) == frozen
+    assert _initial_weights_sha256(first) != frozen
+    path.write_bytes(b"short")
+    with pytest.raises(ValueError, match="Incomplete initialization"):
+        _share_initial_weights(second, path)
 
 
 def test_split_receipt_binds_the_order_and_labels_across_plans(tmp_path: Path) -> None:

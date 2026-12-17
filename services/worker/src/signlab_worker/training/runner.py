@@ -50,6 +50,7 @@ def train(
     output: Path,
     cancelled: Callable[[], bool],
     replay: Replay | None = None,
+    shared_initial: Path | None = None,
 ) -> None:
     """Read a private manifest and resolve only its approved raw development artifacts."""
     started = monotonic()
@@ -116,7 +117,15 @@ def train(
             )
             checkpoint = Path(staging) / "best.keras"
             try:
-                selected = fit(settings, data, checkpoint, check, report_epoch, replay=replay)
+                selected = fit(
+                    settings,
+                    data,
+                    checkpoint,
+                    check,
+                    report_epoch,
+                    replay=replay,
+                    shared_initial=shared_initial,
+                )
             except OpError as error:
                 raise RuntimeError("TensorFlow training failed") from error
             stage = "checkpoint"

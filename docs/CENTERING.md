@@ -65,7 +65,7 @@ one sign correctly and trigger on both controls. Those outcomes test the countin
 
 ### Observed synthetic results
 
-Both local passes completed all 18 jobs. All nine pairs matched on starting weights and
+The first two local passes completed all 18 jobs each. All nine pairs matched on starting weights and
 ordered split hashes. Reloaded validation confusion matrices and per-sign replay counts
 repeated exactly across passes. Each cell below is the count correct out of five validation
 examples for v1-live / v2. The last column is the mean paired change in percentage points
@@ -81,6 +81,13 @@ All original and freshly trained models produced the expected 1/5 replay score, 
 and extras and one activation per control. In all nine comparisons, gains equaled regressions
 against both baselines. One validation example moving in a single seed accounts for the
 entire mean TCN difference. Keep the original models. No family qualifies for browser testing.
+
+A third pass rejected the seed 44 LSTM pair. Both jobs completed, but their freshly initialized
+weight hashes differed despite matching seeds. That pair was excluded from comparison and the
+pass was marked incomplete. The worker now copies the first graph's **untrained** tensors to
+the second graph and verifies both starting hashes against the first seeded graph. The copy
+exists only for the duration of that pair. Each fit starts with a fresh optimizer and a fresh
+random stream seeded identically. No trained weights cross between the jobs.
 
 These were Windows CPU checks using Python 3.12.14, TensorFlow 2.21.0, NumPy 2.5.2,
 Keras 3.15.1 and Pydantic 2.13.4. Keras and Pydantic differed from the worker lockfile.

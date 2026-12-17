@@ -59,6 +59,8 @@ def test_fresh_dense_pair_matches_initialization_and_validation(
     assert paired.compare(source, split="groups-1", output=root)
     a, b = (load(root / f"dense-459-42-{plan}" / "run.json") for plan in ("v1", "v2"))
     assert a["checkpoint"]["initial_weights_sha256"] == b["checkpoint"]["initial_weights_sha256"]
+    assert a["checkpoint"]["initial_weights_sha256"] == a["checkpoint"]["seeded_weights_sha256"]
+    assert not list(root.rglob("initial.bin"))
     assert a["split_order_sha256"] == b["split_order_sha256"]
     assert a["plan_sha256"] != b["plan_sha256"]
     results = load(root / "results.json")
@@ -68,6 +70,16 @@ def test_fresh_dense_pair_matches_initialization_and_validation(
     assert summary["paired_count"] == 1
     assert sum(summary["seeds"][0]["change"].values()) == 5
     assert "validation_predictions" not in json.dumps(results)
+    settings = {
+        item["settings"]["plan"]: Settings.model_validate(item["settings"]) for item in (a, b)
+    }
+    record = root / "dense-459-42-v2" / "run.json"
+    original = record.read_bytes()
+    b["checkpoint"]["initial_weights_sha256"] = "f" * 64
+    record.write_text(json.dumps(b), encoding="utf-8")
+    with pytest.raises(ValueError, match="Different starting weights"):
+        paired._measure(root, settings, list(range(5)), load(root / "protocol.json"), None)
+    record.write_bytes(original)
     (root / "dense-459-42-v2" / "best.keras").write_bytes(b"corrupt")
     with pytest.raises(ValueError, match="Checkpoint changed"):
         paired._verified_checkpoint(

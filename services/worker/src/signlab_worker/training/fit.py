@@ -14,6 +14,7 @@ import tensorflow as tf
 
 from signlab_worker.desktop_preprocessing import FloatArray
 
+from .eligibility import read_bounded
 from .graphs import build_model
 from .inputs import LABELS, Examples, Prepared
 from .records import Settings, digest
@@ -34,6 +35,29 @@ def _initial_weights_sha256(model: keras.Model) -> str:
         fingerprint.update(f"{array.dtype.str}:{array.shape}\n".encode("ascii"))
         fingerprint.update(array.tobytes())
     return fingerprint.hexdigest()
+
+
+def _share_initial_weights(model: keras.Model, path: Path) -> None:
+    """Copy only fresh tensors between sequential jobs in a private temporary directory."""
+    tensors = model.get_weights()
+    if not path.exists():
+        # No checkpoint, labels, optimizer state or fitted tensors cross this boundary.
+        with path.open("xb") as stream:
+            for tensor in tensors:
+                stream.write(tensor.tobytes())
+        return
+
+    # Use only the second fresh graph's shapes and dtypes. Never deserialize a model here.
+    expected = sum(tensor.nbytes for tensor in tensors)
+    raw = read_bounded(path, expected)
+    if len(raw) != expected:
+        raise ValueError("Incomplete initialization")
+    offset = 0
+    for tensor in tensors:
+        values = np.frombuffer(raw, dtype=tensor.dtype, count=tensor.size, offset=offset)
+        tensor[...] = values.reshape(tensor.shape)
+        offset += tensor.nbytes
+    model.set_weights(tensors)
 
 
 def score_clips(
@@ -92,6 +116,7 @@ def fit(
     report_epoch: Callable[[dict[str, float], int], None],
     *,
     replay: Replay | None = None,
+    shared_initial: Path | None = None,
 ) -> dict[str, object]:
     tf.config.threading.set_intra_op_parallelism_threads(settings.threads)
     tf.config.threading.set_inter_op_parallelism_threads(1)
@@ -99,6 +124,9 @@ def fit(
     keras.utils.set_random_seed(settings.seed)
     rng = np.random.default_rng(settings.seed)
     model = build_model(settings.preset)
+    seeded_weights = _initial_weights_sha256(model)
+    if shared_initial is not None:
+        _share_initial_weights(model, shared_initial)
     initial_weights = _initial_weights_sha256(model)
     model.compile(
         optimizer=keras.optimizers.Adam(learning_rate=LEARNING_RATE),
@@ -149,6 +177,7 @@ def fit(
         "parameters": model.count_params(),
         "epoch": best_epoch,
         "val_accuracy": best_accuracy,
+        "seeded_weights_sha256": seeded_weights,
         "initial_weights_sha256": initial_weights,
         "training_ms": training_ms,
         "validation_predictions": predictions,
