@@ -6,7 +6,7 @@ to the exact `format` value in its plan. A change in transform semantics needs a
 | Plan | Wrist subtraction | Intended use |
 | --- | --- | --- |
 | [v1](desktop-pos-vel-30-v1.json) | Historical blockwise subtraction in both normalization steps | Live and replay inputs for Dense + Attention 459, TCN 439 and LSTM 417 |
-| [v2](desktop-pos-vel-30-v2.json) | Subtract the wrist vector once, matching X, Y and Z for every joint | Offline experiments and future models trained with v2 |
+| [v2](desktop-pos-vel-30-v2.json) | Subtract the wrist vector once, matching X, Y and Z for every joint | Offline experiments and the [opt-in retrained Dense comparison](../../../docs/BROWSER_CANDIDATE.md) |
 
 ## Why two versions exist
 
@@ -19,7 +19,7 @@ V1 preserves these calculations so the original exports can still serve as refer
 The original training pipeline also centered, scaled and smoothed before selecting 30 samples
 by nearest index. The original live controller interpolated to 30 samples first, which made
 the later selection a no-op. V1 reproduces that **live** path. Both implementations of v2
-use the same interpolation-first order. This lets a future experiment hold timing constant
+use the same interpolation-first order. This lets the paired experiment hold timing constant
 while comparing the two centering methods. Rebuild training features from raw observations.
 Applying v2 to saved v1 features or pairing v2 with the old weights invalidates the comparison.
 

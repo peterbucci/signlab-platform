@@ -1,8 +1,10 @@
 import * as ort from "onnxruntime-web/wasm";
 
+import correctedPlan from "../../../../packages/contracts/desktop/desktop-pos-vel-30-v2.json";
 import decisionPolicy from "../../resources/popsign-constructed-calibration-policy-v1.json";
 import featurePlan from "../../resources/hand-local-64-1.default.json";
 import { isDesktopModel, verifyDesktopModel, type ModelId } from "../modelBundle/comparisonModels";
+import { verifyExperimentalModel } from "../modelBundle/experimental";
 import {
   exactJson,
   scoreDesktop,
@@ -12,6 +14,7 @@ import {
 import {
   CANDIDATE_INFERENCE_PROTOCOL_VERSION,
   type CandidateInferenceFailureCode,
+  type CandidateInferenceResult,
   type CandidateInferenceWorkerInput,
   type CandidateInferenceWorkerOutput,
   type ClassifyCandidate,
@@ -28,19 +31,26 @@ import {
 } from "./desktopPreprocessing";
 
 // Only the independent reference fixture uses a 64-step, six-class tensor.
-type EngineId = ModelId | "reference";
+type EngineId = ModelId | "reference" | "experimental";
 const referenceContract = { steps: 64, width: 126, classes: 6 };
 const desktopContract = { steps: 30, width: 126, classes: 5 };
 
-function features(desktop: boolean, message: ClassifyCandidate | ReplayCandidate) {
+function features(
+  desktop: boolean,
+  message: ClassifyCandidate | ReplayCandidate,
+  version: "v1" | "v2",
+) {
   if (message.type === "replay") {
     if (!desktop) throw new Error("comparison.preprocessing.invalid");
-    return preprocessDesktopReplay(message.frames, message.preprocessing, LIVE_DESKTOP_VERSION);
+    // Replay declares the original capture plan. The trial always reprocesses
+    // those same raw observations under its own independently verified plan.
+    const plan = version === "v2" ? correctedPlan : message.preprocessing;
+    return preprocessDesktopReplay(message.frames, plan, version);
   }
   const { frames, sourceMirrorState, quality } = message.input;
   if (!desktop) return preprocessCandidate(frames, sourceMirrorState, quality, featurePlan).values;
   if (sourceMirrorState !== "not_mirrored") throw new Error("desktop.mirror.invalid");
-  return desktopRejection(frames) ?? preprocessDesktop(frames, LIVE_DESKTOP_VERSION);
+  return desktopRejection(frames) ?? preprocessDesktop(frames, version);
 }
 
 export interface CandidateInferenceEngine {
@@ -160,7 +170,12 @@ export class CandidateInferenceSession {
     try {
       const primary = message.modelId;
       if (primary === undefined) {
-        if (!message.featurePlanBuffer || !message.decisionPolicyBuffer) throw new Error();
+        if (
+          message.experimentalBuffer !== undefined ||
+          !message.featurePlanBuffer ||
+          !message.decisionPolicyBuffer
+        )
+          throw new Error();
         requireExactJson(message.featurePlanBuffer, featurePlan);
         requireExactJson(message.decisionPolicyBuffer, decisionPolicy);
       } else if (
@@ -182,14 +197,13 @@ export class CandidateInferenceSession {
           if (!isDesktopModel(modelId)) throw new Error();
           await verifyDesktopModel(modelId, modelBuffer, liveDesktopPlan.format);
         }
-        if (this.stopped) return;
-        const engine = await this.createEngine(modelBuffer, modelId);
-        if (this.stopped) {
-          await engine.close();
-          return;
-        }
-        this.engines.set(modelId, engine);
+        if (!(await this.openEngine(modelId, modelBuffer))) return;
       }
+      if (message.experimentalBuffer !== undefined) {
+        await verifyExperimentalModel(message.experimentalBuffer);
+        if (!(await this.openEngine("experimental", message.experimentalBuffer))) return;
+      }
+      if (this.stopped) return;
       this.bundle = Object.freeze({ ...message.bundle });
       this.post({
         type: "ready",
@@ -206,6 +220,17 @@ export class CandidateInferenceSession {
     }
   }
 
+  private async openEngine(id: EngineId, buffer: ArrayBuffer): Promise<boolean> {
+    if (this.stopped) return false;
+    const engine = await this.createEngine(buffer, id);
+    if (this.stopped) {
+      await engine.close();
+      return false;
+    }
+    this.engines.set(id, engine);
+    return true;
+  }
+
   private async classify(message: ClassifyCandidate | ReplayCandidate): Promise<void> {
     if (!safeId(message.requestId) || this.engines.size === 0 || !this.bundle || this.stopped) {
       this.fail("candidate.inference.protocol.invalid", message.requestId, true);
@@ -218,12 +243,14 @@ export class CandidateInferenceSession {
     this.busy = true;
     const started = this.now();
     try {
-      // All original classifiers share the same one-hand transform. Compute
-      // the tensor once, then feed identical values to each selected engine.
+      // Only the pinned originals share a tensor. The v2 shape is identical
+      // but its centering differs. Prepare both before running either engine.
       const desktop = !this.engines.has("reference");
-      let tensor;
+      const trial = this.engines.has("experimental");
+      let original, corrected;
       try {
-        tensor = features(desktop, message);
+        original = features(desktop, message, LIVE_DESKTOP_VERSION);
+        if (trial) corrected = features(desktop, message, "v2");
       } catch {
         this.fail("candidate.inference.input.invalid", message.requestId, false);
         return;
@@ -232,10 +259,16 @@ export class CandidateInferenceSession {
       const preprocessingMs = elapsed(started, preprocessed);
       const comparisons = [];
       let scored: ScoredCandidateDecision | undefined;
+      let experimental: CandidateInferenceResult["experimental"];
       let inferenceMs = 0,
         decisionMs = 0;
       let cursor = preprocessed;
       for (const [modelId, engine] of this.engines) {
+        const tensor = modelId === "experimental" ? corrected : original;
+        if (tensor === undefined) {
+          this.fail("candidate.inference.input.invalid", message.requestId, false);
+          return;
+        }
         let probabilities: unknown;
         try {
           if (typeof tensor !== "string") probabilities = await engine.run(tensor);
@@ -263,9 +296,10 @@ export class CandidateInferenceSession {
           this.fail("candidate.inference.output.invalid", message.requestId, false);
           return;
         }
-        scored ??= result;
         const durationMs = elapsed(cursor, inferred);
-        if (this.engines.size > 1 && modelId !== "reference")
+        if (modelId === "experimental") experimental = { ...result, inferenceMs: durationMs };
+        else scored ??= result;
+        if (isDesktopModel(modelId) && this.engines.size > (trial ? 2 : 1))
           comparisons.push({
             modelId,
             decision: result.decision,
@@ -282,6 +316,7 @@ export class CandidateInferenceSession {
         protocolVersion: CANDIDATE_INFERENCE_PROTOCOL_VERSION,
         requestId: message.requestId,
         ...scored,
+        ...(experimental && { experimental }),
         ...(comparisons.length && { comparisons }),
         bundle: this.bundle,
         backend: CANDIDATE_BROWSER_RUNTIME.backend,

@@ -10,7 +10,7 @@ import { installedModels, type ModelId } from "../modelBundle/comparisonModels";
 import type { CandidateInferenceWorkerInput } from "./candidateInferenceProtocol";
 import { CandidateInferenceSession } from "./candidateInferenceSession";
 import { liveDesktopPlan } from "./desktopPreprocessing";
-import { prepareReplayInference } from "./replayInference";
+import { prepareReplayInference, prepareReplayWorker } from "./replayInference";
 
 const frames = Array.from({ length: 10 }, (_, i) => ({
   seq: 20 + i * 2,
@@ -63,6 +63,20 @@ afterEach(() => {
 });
 
 describe("offline desktop replay", () => {
+  it("passes through all scores for the requested parity model without loading peers", async () => {
+    const { fetch, controller, close } = setup("desktop-dense", "desktop-lstm");
+    const worker = await prepareReplayWorker(controller.signal, {
+      primary: "desktop-dense",
+      compare: false,
+    });
+    const result = await worker.predict(frames, liveDesktopPlan);
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(result.rankedScores.map((row) => row.confidence)).toEqual([0.4, 0.4, 0.2, 0, 0]);
+    expect(result.experimental).toBeUndefined();
+    worker.dispose();
+    expect(close).toHaveBeenCalledOnce();
+  });
+
   it("loads once, shares each tensor and reports per-engine times and first maxima", async () => {
     const { fetch, run, close, start } = setup("desktop-dense", "desktop-tcn", "desktop-lstm");
     const worker = await start();

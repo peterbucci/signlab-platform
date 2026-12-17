@@ -24,6 +24,8 @@ export const installedModels = Object.keys(catalog)
 export interface ModelSelection {
   readonly primary: ModelId;
   readonly compare: boolean;
+  /** Local side-by-side trial. Never a primary or part of the original catalog. */
+  readonly experimental?: boolean;
 }
 
 export interface DesktopBundle {

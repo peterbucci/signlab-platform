@@ -7,9 +7,11 @@ import { parseArgs } from "node:util";
 
 import { loadHandTask, loadComparisons, sha256 } from "./assets.mjs";
 import { staticFiles } from "./checkRelease.mjs";
+import { loadExperiment } from "./experimental.mjs";
 
 const appRoot = fileURLToPath(new URL("../", import.meta.url));
 const host = "127.0.0.1";
+const experimentRoute = "/comparison/experimental.onnx";
 const types = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
@@ -94,9 +96,17 @@ export async function buildSnapshot(
   benchmark = false,
   profile = false,
   comparisons = [],
+  { candidateRoot, candidateSha256 } = {},
 ) {
   if (Object.keys(process.env).some((key) => key.toUpperCase().startsWith("VITE_SIGNLAB_"))) {
     throw new Error("demo.environment.invalid");
+  }
+  let experiment;
+  if (candidateRoot !== undefined || candidateSha256 !== undefined) {
+    if (!candidateRoot || !candidateSha256 || !recognition || !comparisons.length) {
+      throw new Error("demo.candidate.setup");
+    }
+    experiment = await loadExperiment(resolve(appRoot, candidateRoot), candidateSha256);
   }
   const { default: react } = await import("@vitejs/plugin-react");
   const root = await mkdtemp(join(tmpdir(), "signlab-demo-"));
@@ -125,12 +135,18 @@ export async function buildSnapshot(
       build: { outDir: root, emptyOutDir: false },
       define: {
         "import.meta.env.SIGNLAB_COMPARISONS": JSON.stringify(recognition ? comparisons : []),
+        "import.meta.env.SIGNLAB_EXPERIMENTAL_SHA256": JSON.stringify(experiment?.sha256 ?? ""),
+        "import.meta.env.SIGNLAB_EXPERIMENTAL_BYTES": JSON.stringify(
+          String(experiment?.model.length ?? 0),
+        ),
         "import.meta.env.SIGNLAB_HAND_ONLY": JSON.stringify(recognition),
         "import.meta.env.SIGNLAB_PROFILE": JSON.stringify(benchmark && profile),
         "import.meta.env.SIGNLAB_BENCHMARK": JSON.stringify(benchmark),
       },
     });
-    return await staticFiles(root, { local: true });
+    const files = await staticFiles(root, { local: true });
+    if (experiment) files.set(experimentRoute, experiment.model);
+    return files;
   } finally {
     // The staged build is disposable. Model bytes never enter the temporary directory,
     // normal dist or browser scripts. Nothing on disk needs cleanup after startup.
@@ -141,6 +157,8 @@ export async function buildSnapshot(
 export async function startLocal({
   taskRoot = process.env.SIGNLAB_TASK_ROOT,
   comparisonRoot = process.env.SIGNLAB_COMPARISON_ROOT,
+  candidateRoot,
+  candidateSha256,
   benchmark = false,
   profile = false,
   port = 0,
@@ -160,10 +178,20 @@ export async function startLocal({
   const recognition = assets.size > 0;
   const comparisons = recognition ? [...models.keys()] : [];
   const { build } = await import("vite");
-  const files = await buildSnapshot(build, recognition, benchmark, profile, comparisons);
+  const files = await buildSnapshot(build, recognition, benchmark, profile, comparisons, {
+    candidateRoot,
+    candidateSha256,
+  });
   // Identify the exact benchmark build separately from its private inputs.
   const buildSha256 = benchmark
-    ? sha256(JSON.stringify([...files.keys()].sort().map((url) => [url, sha256(files.get(url))])))
+    ? sha256(
+        JSON.stringify(
+          [...files.keys()]
+            .filter((url) => url !== experimentRoute)
+            .sort()
+            .map((url) => [url, sha256(files.get(url))]),
+        ),
+      )
     : undefined;
   for (const [route, bytes] of assets) files.set(route, bytes);
   for (const id of comparisons) files.set(`/comparison/${id}.onnx`, models.get(id));
@@ -175,6 +203,8 @@ async function main() {
     options: {
       "task-root": { type: "string" },
       "comparison-root": { type: "string" },
+      "candidate-root": { type: "string" },
+      "candidate-sha256": { type: "string" },
       port: { type: "string", default: "4176" },
     },
   });
@@ -189,10 +219,14 @@ async function main() {
   app = await startLocal({
     taskRoot: values["task-root"],
     comparisonRoot: values["comparison-root"],
+    candidateRoot: values["candidate-root"],
+    candidateSha256: values["candidate-sha256"],
     port: Number(values.port),
   });
   if (interrupted) return app.close();
   const mode = app.recognition ? "Verified local model" : "Preview only (local assets missing)";
+  if (app.paths.includes(experimentRoute))
+    console.log("Experimental comparison available in Live Recognition.");
   console.log(`${mode} — ${app.origin}/\nPress Ctrl+C to stop.`);
 }
 

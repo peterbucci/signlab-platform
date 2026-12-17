@@ -1,0 +1,14 @@
+{
+  "format": "signlab-browser-candidate/1",
+  "id": "dense-459-42-v2",
+  "requiredStreams": ["primary-hand"],
+  "recipe": "pos_vel_handscale_smooth_30f_v2",
+  "timingPolicy": "signlab-desktop-detection/1",
+  "preprocessing": "signlab-desktop-preprocessing/2",
+  "planSha256": "65b7a7b297473bd8225e3d3ec28f695fcd1654b8a73e9bdcab86894e83db57d1",
+  "input": { "name": "input", "dtype": "float32", "shape": [1, 30, 126] },
+  "output": { "name": "probabilities", "dtype": "float32", "shape": [1, 5] },
+  "labels": ["hello", "no", "please", "thank_you", "yes"],
+  "decisionPolicy": "first-maximum/1",
+  "file": "candidate.onnx"
+}

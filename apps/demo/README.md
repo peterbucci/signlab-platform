@@ -107,8 +107,8 @@ Only four original runs had scored desktop attempts. GRU #354 scored 45/100 live
 53/62 on clips. The shortlist prioritizes live results. The historical registry called #459 `mamba`,
 but its saved graph uses dense layers and attention.
 
-Open **Model settings** while the camera is stopped. **Compare on the same gesture** runs all
-installed classifiers on one shared tensor. The primary controls the headline and optional speech.
+Open **Model settings** while the camera is stopped. **Compare on the same gesture** runs the
+installed originals on one shared v1 tensor. The primary controls the headline and optional speech.
 Leave comparison off for the least work per prediction. Only the selected models load on camera
 start. **Live Recognition** saves no video or gesture history.
 
@@ -120,12 +120,29 @@ enters a five-frame cooldown. Each model ranks five labels and returns the highe
 motion is ambiguous. Browser MediaPipe Tasks and the original Python Hands tracker can produce
 different landmarks. The actual frame rate depends on the device.
 
+### Try the retrained model locally
+
+Dense + Attention v2 (seed 42) is an optional comparison in **Live Recognition**. Follow the
+[private export and verification steps](../../docs/BROWSER_CANDIDATE.md) to obtain a reviewed bundle
+and its manifest SHA-256. From `apps/demo`, supply both values at startup.
+
+```powershell
+node scripts/local.mjs --candidate-root="$bundle" --candidate-sha256="$pin"
+```
+
+Open **Model settings** and check **Compare with Dense + Attention v2 (experimental)**. Start the
+camera. Compare the primary and experimental guesses for the same gesture under **Last prediction**.
+**Compare all original models** independently adds the other originals. Stop the camera and clear
+the v2 checkbox to return to the originals. If setup fails in the browser, choose **Use original
+models**, then start the camera again. If the launcher refuses the private files, run `npm run demo`
+without the two flags. The guided test and saved-attempt tools keep their original models.
+
 ### Preprocessing compatibility
 
 The three installed models use the original v1 transform. The worker checks the required plan for
 every model before loading it, including peers in comparison mode. Each diagnostics download
-identifies the plan used for its clips. The corrected v2 transform is available for offline tests
-and future training. It has the same input shape but requires new weights.
+identifies the plan used for its clips. The experimental model has the same input shape but requires
+corrected v2 features. The worker computes both tensors separately from the raw frames.
 
 See the [shared desktop plans](../../packages/contracts/desktop/README.md) for the transform order
 and Python checks. Run `npm test -- desktopPreprocessing` in this directory to check both versions

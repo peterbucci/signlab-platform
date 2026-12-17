@@ -1,11 +1,14 @@
 /// <reference types="node" />
 // @vitest-environment node
 
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
+import correctedPlan from "../../../../packages/contracts/desktop/desktop-pos-vel-30-v2.json";
 import decisionPolicy from "../../resources/popsign-constructed-calibration-policy-v1.json";
 import featurePlan from "../../resources/hand-local-64-1.default.json";
 import fixture from "../../fixtures/candidate-runtime-goldens-v1.json";
+import * as originals from "../modelBundle/comparisonModels";
+import * as trial from "../modelBundle/experimental";
 import {
   CANDIDATE_INFERENCE_PROTOCOL_VERSION,
   type CandidateInferenceFailure,
@@ -21,6 +24,8 @@ import {
   createCandidateInferenceEngine,
   type CandidateInferenceEngine,
 } from "./candidateInferenceSession";
+import type { CandidateFrame } from "./candidatePreprocessing";
+import { liveDesktopPlan, preprocessDesktop } from "./desktopPreprocessing";
 import { createRuntimeProbe } from "./runtimeProbe";
 
 const bundle = { id: "candidate-fixture", version: "1" } as const;
@@ -61,6 +66,139 @@ const expectedTensorQ = () => {
   };
   return expected.valuesQ.flat().concat(Array((64 - expected.nonPaddingFrameCount) * 126).fill(0));
 };
+
+describe("single-hand experimental comparison", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  const frames = Array.from({ length: 12 }, (_, index): CandidateFrame => {
+    const sample = input.frames[(index % 2) * 2]!;
+    return {
+      ...sample,
+      relativeTimestampUs: index * 33_333,
+      hands: [sample.hands[0], input.frames[1]!.hands[1]],
+    };
+  });
+  const replay = {
+    type: "replay",
+    protocolVersion: CANDIDATE_INFERENCE_PROTOCOL_VERSION,
+    requestId: 2,
+    preprocessing: liveDesktopPlan,
+    frames: frames.map((frame, seq) => ({
+      seq,
+      timeUs: frame.relativeTimestampUs,
+      xyz: frame.hands[0].imageLandmarks!.flatMap(({ x, y, z }) => [x, y, z]),
+    })),
+  } as const;
+  const setup = {
+    type: "initialize",
+    protocolVersion: CANDIDATE_INFERENCE_PROTOCOL_VERSION,
+    bundle: { id: "desktop-dense", version: "1" },
+    modelId: "desktop-dense",
+    modelBuffer: new ArrayBuffer(1),
+    experimentalBuffer: new ArrayBuffer(2),
+  } as const;
+  const stop = { type: "stop", protocolVersion: CANDIDATE_INFERENCE_PROTOCOL_VERSION } as const;
+
+  function harness() {
+    vi.spyOn(originals, "verifyDesktopModel").mockResolvedValue(undefined);
+    const verify = vi.spyOn(trial, "verifyExperimentalModel").mockResolvedValue(undefined);
+    const engine = (outputs: number[]) => ({
+      run: vi.fn<(values: Float32Array) => Promise<number[]>>().mockResolvedValue(outputs),
+      close: vi.fn(),
+    });
+    const primary = engine([1, 0, 0, 0, 0]);
+    const peer = engine([0, 1, 0, 0, 0]);
+    const candidate = engine([0, 0, 0, 0.5, 0.5]);
+    const results: CandidateInferenceWorkerOutput[] = [];
+    const session = new CandidateInferenceSession(
+      (_, id) =>
+        Promise.resolve(id === "experimental" ? candidate : id === "desktop-tcn" ? peer : primary),
+      (event) => results.push(event),
+    );
+    return { primary, candidate, peer, results, session, verify };
+  }
+
+  it("runs each transform from the same live and replay observations and keeps v1 primary", async () => {
+    const { primary, candidate, peer, results, session, verify } = harness();
+    await session.handle({
+      ...setup,
+      peers: [{ modelId: "desktop-tcn", modelBuffer: new ArrayBuffer(1) }],
+    });
+    expect(verify).toHaveBeenCalledExactlyOnceWith(setup.experimentalBuffer);
+    await session.handle(classify(1, { ...input, frames }));
+    await session.handle(replay);
+    const v1 = preprocessDesktop(frames, "v1");
+    const v2 = preprocessDesktop(frames, "v2");
+    expect(v1).not.toEqual(v2);
+    for (const i of [0, 1]) {
+      expect(primary.run.mock.calls[i]?.[0]).toEqual(v1);
+      expect(peer.run.mock.calls[i]?.[0]).toBe(primary.run.mock.calls[i]?.[0]);
+      expect(candidate.run.mock.calls[i]?.[0]).toEqual(v2);
+      const reply = results[i + 1];
+      expect(reply).toMatchObject({
+        type: "result",
+        decision: { label: "hello" },
+        comparisons: [{ modelId: "desktop-dense" }, { modelId: "desktop-tcn" }],
+        experimental: { decision: { label: "thank_you", confidence: 0.5 } },
+      });
+      if (reply?.type !== "result") throw new Error();
+      expect(reply.experimental?.rankedScores).toHaveLength(5);
+    }
+    await session.handle(stop);
+    await session.handle(stop);
+    for (const owner of [primary, peer, candidate]) expect(owner.close).toHaveBeenCalledOnce();
+  });
+
+  it("rejects a same-shape replay plan swap and abstains on two hands for both models", async () => {
+    const { primary, candidate, results, session } = harness();
+    await session.handle(setup);
+    await session.handle({ ...replay, preprocessing: correctedPlan });
+    expect(results.at(-1)).toMatchObject({
+      type: "failure",
+      code: "candidate.inference.input.invalid",
+    });
+    await session.handle(classify(3));
+    expect(results.at(-1)).toMatchObject({
+      type: "result",
+      reason: "multiple_hands",
+      experimental: { reason: "multiple_hands" },
+    });
+    expect(results.at(-1)).not.toHaveProperty("comparisons");
+    expect(primary.run).not.toHaveBeenCalled();
+    expect(candidate.run).not.toHaveBeenCalled();
+    await session.handle(stop);
+  });
+
+  it("closes original engines on verification failure without publishing a fallback result", async () => {
+    const { primary, candidate, results, session, verify } = harness();
+    verify.mockRejectedValueOnce(new Error("private details"));
+    await session.handle(setup);
+    expect(results).toMatchObject([
+      { type: "failure", code: "candidate.inference.initialization.failed", fatal: true },
+    ]);
+    expect(primary.close).toHaveBeenCalledOnce();
+    expect(candidate.close).not.toHaveBeenCalled();
+  });
+
+  it("rejects trial bytes on a standalone reference fixture", async () => {
+    const { results, session, verify } = harness();
+    await session.handle({ ...initialize(), experimentalBuffer: setup.experimentalBuffer });
+    expect(results).toMatchObject([{ type: "failure", fatal: true }]);
+    expect(verify).not.toHaveBeenCalled();
+  });
+
+  it("never publishes partial results if the trial returns invalid probabilities", async () => {
+    const { candidate, results, session } = harness();
+    candidate.run.mockResolvedValueOnce([1, 0, 0, 0, 1]);
+    await session.handle(setup);
+    await session.handle(replay);
+    expect(results).toMatchObject([
+      { type: "ready" },
+      { type: "failure", code: "candidate.inference.output.invalid" },
+    ]);
+    await session.handle(stop);
+  });
+});
 
 describe("candidate inference session", () => {
   it("pins the browser release to one WASM thread", () => {

@@ -1,4 +1,5 @@
 import { installedModels, isDesktopModel } from "../modelBundle/comparisonModels";
+import { experimentalAvailable } from "../modelBundle/experimental";
 import type {
   CandidateInferenceWorkerInput,
   CandidateInferenceWorkerOutput,
@@ -17,7 +18,11 @@ interface CandidateInferenceWorkerScope {
 const workerScope = self as unknown as CandidateInferenceWorkerScope;
 const session = new CandidateInferenceSession(
   async (bytes, id) => {
-    if (!isDesktopModel(id) || !installedModels.includes(id))
+    if (
+      id === "experimental"
+        ? !experimentalAvailable
+        : !isDesktopModel(id) || !installedModels.includes(id)
+    )
       throw new Error("desktop.model.unavailable");
     return createCandidateInferenceEngine(bytes, id);
   },
