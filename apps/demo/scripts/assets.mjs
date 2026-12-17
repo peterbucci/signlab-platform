@@ -6,7 +6,9 @@ import { join } from "node:path";
 
 const readJson = async (file) => JSON.parse(await readFile(new URL(file, import.meta.url), "utf8"));
 export const budgets = await readJson("../benchmark/budgets.v1.json");
-export const { tasks } = await readJson("../resources/mediapipe-tasks-1.0.1.lock.json");
+export const { tasks } = await readJson(
+  "../../../packages/contracts/landmarks/mediapipe-tasks-1.0.1.lock.json",
+);
 export const comparisonModels = await readJson("../resources/comparison-models-v1.json");
 export const sha256 = (bytes) => `sha256:${createHash("sha256").update(bytes).digest("hex")}`;
 export const candidatePrefix = "/models/candidate/";
