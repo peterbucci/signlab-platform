@@ -28,6 +28,14 @@ def no_reads(artifact_id: str) -> bytes:
     pytest.fail("Invalid metadata must be rejected before the first artifact read")
 
 
+def test_duplicate_partition_key_is_not_an_override(manifest: Manifest) -> None:
+    raw = json.dumps(manifest).replace('"partition":', '"partition":"sealed","partition":', 1)
+    with pytest.raises(ValueError, match="Duplicate metadata"):
+        prepare(
+            raw.encode(), plan="v2", split="groups-1", read=no_reads, check_cancelled=lambda: None
+        )
+
+
 def load(
     metadata: Manifest, read: Callable[[str], bytes] = no_reads, plan: DesktopVersion = "v2"
 ) -> Prepared:
@@ -84,7 +92,16 @@ def test_incompatible_request_never_reads_artifacts(
 
 @pytest.mark.parametrize(
     ("field", "value"),
-    [("partition", "test"), ("partition", "sealed"), ("label", "idle"), ("artifact_id", "../a")],
+    [
+        ("partition", "test"),
+        ("partition", "sealed"),
+        ("label", "idle"),
+        ("artifact_id", "../a"),
+        ("signer_id", "Unknown"),
+        ("session_id", "unassigned"),
+        ("recording_id", "NONE"),
+        ("artifact_id", "missing"),
+    ],
 )
 def test_preflights_even_the_last_row(manifest: Manifest, field: str, value: str) -> None:
     manifest["samples"][-1][field] = value

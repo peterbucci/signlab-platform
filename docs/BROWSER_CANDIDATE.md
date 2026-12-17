@@ -68,6 +68,11 @@ annotations of gesture end, other devices and concurrent training remain unmeasu
 
 ## Reproduce locally
 
+The reported #66 study predates the split receipt. Reproduce that export with
+[the original #97 code](https://github.com/peterbucci/signlab-platform/tree/43bea7941331d0eb5a504e005046e160cb62b162)
+and the recorded worker environment. New studies also verify the pinned `inputs/split.json`
+and v2 replay review. Keep historical protocols and source hashes intact.
+
 Keep inputs, outputs and the manifest pin private. Start from the repository root in
 PowerShell with the [completed study and reviewed replay](CENTERING.md), the original Dense
 export and [hand tracker](../apps/demo/README.md#enable-local-recognition). Set `$study`

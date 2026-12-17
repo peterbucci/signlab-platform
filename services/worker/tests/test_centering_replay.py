@@ -28,6 +28,7 @@ def _fake_fit(setting: Settings, source: Path, root: Path, *args: object) -> boo
             "settings": setting.model_dump(),
             "status": "succeeded",
             "manifest_sha256": protocol["projections"][setting.plan],
+            "receipt_sha256": protocol["audit"]["receipt_sha256"],
             "split_order_sha256": protocol["audit"]["eligible_sha256"],
             "dataset_id": protocol["audit"]["dataset_id"],
             "label_order": LABELS,
@@ -81,7 +82,8 @@ def _session(directory: Path, *, missing: bool = False) -> None:
     paired._save(
         directory / "review.json",
         {
-            "format": "signlab-centering-replay-review/1",
+            "format": "signlab-centering-replay-review/2",
+            "role": "fresh-confirmation",
             "purpose": "development",
             "review_id": "review-2",
             "diagnostic_sha256": "a" * 64,
@@ -112,7 +114,8 @@ def grid(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     paired._save(manifest, data)
     study = tmp_path / "study"
     monkeypatch.setattr(paired, "_launch", _fake_fit)
-    assert paired.compare(manifest, split="groups-1", output=study)
+    receipt = eligibility.audit(manifest, split="groups-1").split
+    assert paired.compare(manifest, split="groups-1", output=study, receipt=receipt)
     monkeypatch.setattr(paired, "_launch", lambda *args: pytest.fail("unexpected fit"))
     folder = tmp_path / "session"
     folder.mkdir()
@@ -169,6 +172,7 @@ def test_replay_preserves_validation(
     [
         "protocol.json",
         "inputs/v2.json",
+        "inputs/split.json",
         "v2-recipe.json",
         "results",
         "best.keras",

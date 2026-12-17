@@ -15,6 +15,7 @@ from .records import Settings, create_directory, persist, provenance
 
 if TYPE_CHECKING:
     from .paired_replay import Replay
+    from .splits import SplitReceipt
 
 
 class Cancelled(Exception):
@@ -51,6 +52,8 @@ def train(
     cancelled: Callable[[], bool],
     replay: Replay | None = None,
     shared_initial: Path | None = None,
+    receipt: SplitReceipt | None = None,
+    expected_projection: str | None = None,
 ) -> None:
     """Read a private manifest and resolve only its approved raw development artifacts."""
     started = monotonic()
@@ -81,13 +84,21 @@ def train(
         persist(directory, record)
         check()
         stage = "inputs"
-        from .inputs import LABELS, prepare
+        from .eligibility import _projection, read_bounded
+        from .inputs import LABELS, Manifest, prepare
 
-        with manifest.open("rb") as handle:
-            raw = handle.read(8_000_001)
-        if len(raw) > 8_000_000:
-            raise ValueError("Manifest exceeds size limit")
-        record["manifest_sha256"] = hashlib.sha256(raw).hexdigest()
+        raw = read_bounded(manifest, 8_000_000)
+        actual = hashlib.sha256(raw).hexdigest()
+        if expected_projection is not None and actual != expected_projection:
+            raise ValueError("Changed projection before training")
+        projection = Manifest.model_validate_json(raw)
+        if receipt is None:
+            # The only standalone input without a reviewed split is the exact fixture.
+            _projection(projection)
+        else:
+            receipt.require_arm(projection)
+            record["receipt_sha256"] = receipt.sha256
+        record["manifest_sha256"] = actual
         data = prepare(
             raw, plan=settings.plan, split=settings.split, read=read, check_cancelled=check
         )

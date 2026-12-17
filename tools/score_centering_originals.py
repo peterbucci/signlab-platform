@@ -80,6 +80,7 @@ def score(study: Path, exports: Path) -> dict[str, dict[str, object]]:
         or reviewed.mode != "development"
         or reviewed.v1.format != "signlab-desktop-popsign/1"
         or frozen["audit"] != reviewed.receipt
+        or read_bounded(audit_dir / "inputs/split.json", 8_000_000) != reviewed.split.canonical()
         or frozen["label_order"] != list(LABELS)
         or frozen["projections"]["v1"] != sha256(projection).hexdigest()
         or split_order_sha256(projection) != reviewed.receipt["eligible_sha256"]

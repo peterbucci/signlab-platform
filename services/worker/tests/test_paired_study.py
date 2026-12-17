@@ -136,7 +136,8 @@ def test_replay_review_binds_disjoint_groups_and_bytes(tmp_path: Path) -> None:
     replay._sha256 = "b" * 64
     path = tmp_path / "review.json"
     review = {
-        "format": "signlab-centering-replay-review/1",
+        "format": "signlab-centering-replay-review/2",
+        "role": "fresh-confirmation",
         "purpose": "development",
         "review_id": "review-1",
         "diagnostic_sha256": "a" * 64,
@@ -156,6 +157,8 @@ def test_replay_review_binds_disjoint_groups_and_bytes(tmp_path: Path) -> None:
         {"signer_id": "unknown"},
         {"review_id": "unknown"},
         {"purpose": "sealed"},
+        {"role": "detector-tuning"},
+        {"role": "sealed"},
         {"diagnostic_sha256": "e" * 64},
         {"sidecar_sha256": "e" * 64},
     ]:

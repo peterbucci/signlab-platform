@@ -13,13 +13,14 @@ from pydantic import BaseModel, ConfigDict
 
 from signlab_worker.desktop_preprocessing import DesktopVersion
 
-from .eligibility import _UNKNOWN, Audit, _unique_fields, audit, read_bounded, read_local
+from .eligibility import Audit, _unique_fields, audit, read_bounded, read_local
 from .graphs import PRESETS
-from .inputs import LABELS, Identifier
+from .inputs import LABELS, UNKNOWN, Identifier
 from .paired_metrics import RULE, SEEDS, changes, summarize, validation
 from .paired_replay import Replay, compare_replay, load_replay
 from .records import ROOT, Settings, create_directory, digest, provenance
 from .runner import Cancelled, train
+from .splits import GROUPS, SplitReceipt
 
 DETECTOR = ROOT / "apps/demo/resources/desktop-detection-v1.json"
 
@@ -28,8 +29,9 @@ class ReplayReview(BaseModel):
     """Independent provenance for one approved, single-session diagnostic export."""
 
     model_config = ConfigDict(strict=True, extra="forbid", frozen=True)
-    format: Literal["signlab-centering-replay-review/1"]
+    format: Literal["signlab-centering-replay-review/2"]
     purpose: Literal["development"]
+    role: Literal["fresh-confirmation"]
     review_id: Identifier
     diagnostic_sha256: str
     sidecar_sha256: str
@@ -55,12 +57,25 @@ def _review(data: Audit, replay: Replay | None, path: Path | None) -> str | None
         or review.sidecar_sha256 != replay.sha256
     ):
         raise ValueError("Wrong replay source")
-    if review.review_id.casefold() in _UNKNOWN:
+    if review.review_id.casefold() in UNKNOWN:
         raise ValueError("Unverified replay review")
     for key, groups in data.groups.items():
         group = getattr(review, key)
-        if group in groups or group.casefold() in _UNKNOWN:
+        if group in groups or group.casefold() in UNKNOWN:
             raise ValueError("Replay group not independent")
+    confirmations = [r for r in data.reservations if r.role == "confirmation"]
+    for row in data.reservations:
+        if row.role != "confirmation" and (
+            row.sha256 in (review.diagnostic_sha256, review.sidecar_sha256)
+            or any(getattr(row, k) == getattr(review, k) for k in GROUPS)
+        ):
+            raise ValueError("Replay overlaps a reserved source")
+    if confirmations and not any(
+        row.sha256 == review.diagnostic_sha256
+        and all(getattr(row, k) == getattr(review, k) for k in GROUPS)
+        for row in confirmations
+    ):
+        raise ValueError("Replay differs from reserved confirmation")
     return hashlib.sha256(raw).hexdigest()
 
 
@@ -80,6 +95,8 @@ def _fit_one(
     replay_path: Path | None,
     replay_sha256: str | None,
     shared_initial: Path,
+    receipt_sha256: str,
+    projection_sha256: str,
 ) -> None:
     """Spawn target. Keep input details, native libraries and exceptions out of the parent."""
     try:
@@ -94,6 +111,10 @@ def _fit_one(
             cancelled=lambda: False,
             replay=replay,
             shared_initial=shared_initial,
+            receipt=SplitReceipt.verified(
+                read_bounded(manifest.parent / "split.json", 8_000_000), receipt_sha256
+            ),
+            expected_projection=projection_sha256,
         )
     except (Cancelled, KeyboardInterrupt):
         raise SystemExit(130) from None
@@ -109,12 +130,24 @@ def _launch(
     replay_path: Path | None,
     replay_sha256: str | None,
     shared_initial: Path,
+    receipt_sha256: str,
+    projection_sha256: str,
 ) -> bool:
     manifest = root / "inputs" / f"{settings.plan}.json"
     output = root / f"{settings.preset}-{settings.seed}-{settings.plan}"
     child = multiprocessing.get_context("spawn").Process(
         target=_fit_one,
-        args=(settings, source, manifest, output, replay_path, replay_sha256, shared_initial),
+        args=(
+            settings,
+            source,
+            manifest,
+            output,
+            replay_path,
+            replay_sha256,
+            shared_initial,
+            receipt_sha256,
+            projection_sha256,
+        ),
     )
     child.start()
     try:
@@ -136,6 +169,7 @@ def _verified_checkpoint(root: Path, settings: Settings, frozen: dict[str, Any])
         "settings": settings.model_dump(),
         "status": "succeeded",
         "manifest_sha256": frozen["projections"][settings.plan],
+        "receipt_sha256": frozen["audit"]["receipt_sha256"],
         "split_order_sha256": frozen["audit"]["eligible_sha256"],
         "dataset_id": frozen["audit"]["dataset_id"],
         "label_order": list(LABELS),
@@ -180,17 +214,19 @@ def compare(
     replay_path: Path | None = None,
     replay_review: Path | None = None,
     audit_only: bool = False,
+    receipt: SplitReceipt | None = None,
 ) -> bool:
     """Run the full preregistered grid. A failed arm cannot silently drop its paired seed."""
     for source in (manifest, replay_path, replay_review):
         if source and output.resolve().is_relative_to(source.resolve().parent):
             raise ValueError("Output must be separate from inputs")
-    data = audit(manifest, split=split)
+    data = audit(manifest, split=split, expected=receipt, require_receipt=not audit_only)
     replay = load_replay(replay_path) if replay_path else None
     review_hash = _review(data, replay, replay_review)
     root = create_directory(output)
     inputs = root / "inputs"
     inputs.mkdir(mode=0o700)
+    (inputs / "split.json").write_bytes(data.split.canonical())
     synthetic = data.mode == "synthetic"
     epochs = 2 if synthetic else 30
     plans: tuple[DesktopVersion, DesktopVersion] = ("v1", "v2")
@@ -203,6 +239,7 @@ def compare(
     baseline: dict[str, dict[str, object]] = {}
     projections: dict[str, str] = {}
     for spec, setting in zip((data.v1, data.v2), grid[:2], strict=True):
+        data.split.require_arm(spec)
         path = inputs / f"{setting.plan}.json"
         _save(path, spec.model_dump())
         projections[setting.plan] = digest(path)
@@ -299,6 +336,8 @@ def compare(
                         replay_path,
                         frozen["replay_sha256"],
                         initial,
+                        data.split.sha256,
+                        projections[s.plan],
                     )
                 ]
             if failures:

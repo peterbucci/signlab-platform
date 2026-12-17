@@ -1,6 +1,7 @@
 """Validate the entire development split before opening a single landmark artifact."""
 
 import hashlib
+import json
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -18,6 +19,22 @@ Identifier = Annotated[str, Field(pattern=r"^[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$")]
 Partition = Literal["train", "validation"]
 Examples = tuple[FloatArray, NDArray[np.int64]]
 MAX_ARTIFACT_BYTES = 2 * 1024 * 1024
+UNKNOWN = {"unknown", "unassigned", "none", "null", "missing"}
+
+
+def unique_fields(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    result = dict(pairs)
+    if len(result) != len(pairs):
+        raise ValueError("Duplicate metadata field")
+    return result
+
+
+def fingerprint(observations: FloatArray) -> bytes:
+    """Compare values across different NPY encodings, including signed zeros."""
+    if not np.isfinite(observations).all():
+        raise ValueError("Nonfinite hand landmarks")
+    canonical = np.where(observations == 0, np.float32(0), observations)
+    return hashlib.sha256(canonical.tobytes()).digest()
 
 
 class Sample(BaseModel):
@@ -70,6 +87,18 @@ def _check_split(manifest: Manifest) -> None:
             raise ValueError("Invalid PopSign signer grouping")
     elif any(s.session_id is None for s in manifest.samples):
         raise ValueError("Explicit session groups required")
+    if any(key.casefold() in UNKNOWN for key in (manifest.dataset_id, manifest.split_id)):
+        raise ValueError("Unassigned dataset or split")
+    parents: dict[str, tuple[str, str | None]] = {}
+    for row in manifest.samples:
+        keys = (row.signer_id, row.session_id, row.recording_id, row.artifact_id)
+        if any(key is not None and key.casefold() in UNKNOWN for key in keys):
+            raise ValueError("Unverified group or artifact")
+        identity = (row.signer_id, row.session_id)
+        if signer_only and row.recording_id in parents:
+            raise ValueError("Duplicate PopSign recording")
+        if parents.setdefault(row.recording_id, identity) != identity:
+            raise ValueError("Group mismatch for parent recording")
     for field in ("artifact_id", "sha256"):
         if len({getattr(row, field) for row in manifest.samples}) != len(manifest.samples):
             raise ValueError("Duplicate artifact or content")
@@ -112,6 +141,7 @@ def prepare(
     check_cancelled: Callable[[], None],
 ) -> Prepared:
     """Consume verified raw observations only. No cache, padding or implicit split fallback."""
+    json.loads(manifest, object_pairs_hook=unique_fields)
     spec = Manifest.model_validate_json(manifest)
     if spec.plan != f"signlab-desktop-preprocessing/{plan[1:]}" or spec.split_id != split:
         raise ValueError("Unexpected plan or split")
@@ -125,11 +155,10 @@ def prepare(
         for i, sample in enumerate(rows):
             check_cancelled()
             raw = _observations(read(sample.artifact_id), sample.sha256)
-            # Headers and memory order can differ even when the observations are identical.
-            fingerprint = hashlib.sha256(raw.tobytes()).digest()
-            if fingerprint in observed:
+            identity = fingerprint(raw)
+            if identity in observed:
                 raise ValueError("Duplicate observations")
-            observed.add(fingerprint)
+            observed.add(identity)
             features[i] = preprocess_desktop(raw, version=plan)
             targets[i] = LABELS.index(sample.label)
         return features, targets

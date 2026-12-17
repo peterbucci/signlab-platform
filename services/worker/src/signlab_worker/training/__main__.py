@@ -20,6 +20,7 @@ def main() -> int:
         command.add_argument("--plan", required=True, choices=("v1", "v2"))
         command.add_argument("--output", type=Path, required=True, help="new private directory")
     run.add_argument("--manifest", required=True, type=Path)
+    run.add_argument("--artifacts", type=Path, help="directory of approved hand observations")
     run.add_argument("--split", required=True)
     run.add_argument("--preset", required=True, choices=PRESETS)
     run.add_argument("--seed", required=True, type=int)
@@ -33,6 +34,11 @@ def main() -> int:
     pair.add_argument("--output", required=True, type=Path)
     pair.add_argument("--replay", type=Path, help="private development replay from #64")
     pair.add_argument("--replay-review", type=Path, help="independent replay group receipt")
+    for command in (pair, run):
+        command.add_argument(
+            "--receipt", type=Path, help="private split.json from compare --audit-only"
+        )
+        command.add_argument("--split-sha256", help="SHA-256 of the reviewed split.json")
     pair.add_argument(
         "--audit-only", action="store_true", help="verify and freeze inputs without fitting"
     )
@@ -51,8 +57,18 @@ def main() -> int:
             print("Synthetic manifest created.")
             return 0
 
+        _configure_cpu(1 if args.command == "compare" else args.threads)
+        from .eligibility import read_bounded, read_local
+        from .splits import SplitReceipt
+
+        if (args.receipt is None) != (args.split_sha256 is None):
+            raise ValueError("Receipt and digest required together")
+        receipt = None
+        if args.receipt is not None:
+            receipt = SplitReceipt.verified(
+                read_bounded(args.receipt, 8_000_000), args.split_sha256
+            )
         if args.command == "compare":
-            _configure_cpu(1)
             from .paired import compare
 
             complete = compare(
@@ -62,6 +78,7 @@ def main() -> int:
                 replay_path=args.replay,
                 replay_review=args.replay_review,
                 audit_only=args.audit_only,
+                receipt=receipt,
             )
             if not complete:
                 print("Paired study incomplete. Check private run records.", file=sys.stderr)
@@ -84,14 +101,15 @@ def main() -> int:
         )
         signal.signal(signal.SIGINT, stop)
         signal.signal(signal.SIGTERM, stop)
-        _configure_cpu(settings.threads)
-        from .eligibility import read_local
-
-        manifest = args.manifest.resolve()
+        manifest = args.manifest.absolute()
+        artifacts = args.artifacts or manifest.parent
+        if args.output.resolve().is_relative_to(artifacts.resolve()):
+            raise ValueError("Output would modify the artifact directory")
         train(
             settings,
             manifest=manifest,
-            read=lambda key: read_local(manifest.parent, key),
+            read=lambda key: read_local(artifacts, key),
+            receipt=receipt,
             output=args.output,
             cancelled=lambda: stopping,
         )
