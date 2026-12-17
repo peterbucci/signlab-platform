@@ -63,6 +63,29 @@ motion under all five sign names, idle and unrelated movement. Each classifier s
 one sign correctly and trigger on both controls. Those outcomes test the counting logic.
 **No synthetic result can nominate a model or establish accuracy on real people.**
 
+### Observed synthetic results
+
+Both local passes completed all 18 jobs. All nine pairs matched on starting weights and
+ordered split hashes. Reloaded validation confusion matrices and per-sign replay counts
+repeated exactly across passes. Each cell below is the count correct out of five validation
+examples for v1-live / v2. The last column is the mean paired change in percentage points
+with the sample standard deviation across seeds.
+
+| Family | Seed 42 | Seed 43 | Seed 44 | Change in percentage points |
+| --- | --- | --- | --- | --- |
+| Dense + Attention | 1 / 1 | 2 / 1 | 1 / 1 | -6.7 ± 11.5 |
+| TCN | 2 / 2 | 1 / 2 | 2 / 2 | +6.7 ± 11.5 |
+| LSTM | 2 / 1 | 2 / 1 | 0 / 1 | -6.7 ± 23.1 |
+
+All original and freshly trained models produced the expected 1/5 replay score, zero misses
+and extras and one activation per control. In all nine comparisons, gains equaled regressions
+against both baselines. One validation example moving in a single seed accounts for the
+entire mean TCN difference. Keep the original models. No family qualifies for browser testing.
+
+These were Windows CPU checks using Python 3.12.14, TensorFlow 2.21.0, NumPy 2.5.2,
+Keras 3.15.1 and Pydantic 2.13.4. Keras and Pydantic differed from the worker lockfile.
+Use the locked commands above for new runs. Timings and scores can vary across environments.
+
 ## Prepare a future development run
 
 Review permissions, provenance, identity, group membership and duplicate sources upstream.
