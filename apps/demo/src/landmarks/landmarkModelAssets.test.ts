@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import landmarkerConfig from "../../resources/mediapipe-extraction-config-1.default.json";
-import taskLock from "../../resources/mediapipe-tasks-1.0.1.lock.json";
+import taskLock from "../../../../packages/contracts/landmarks/mediapipe-tasks-1.0.1.lock.json";
 import { loadLandmarkModelAssets, type LandmarkModelAssetEnvironment } from "./landmarkModelAssets";
 
 const HAND_SIZE = landmarkerConfig.hand_task_asset.size_bytes;

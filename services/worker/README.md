@@ -5,6 +5,13 @@ one local CPU process. The worker uses the [shared desktop features](../../packa
 and fixed Keras graphs. No camera, original checkout, model download, database, web server or
 UI is required. The resulting weights stay private and never change the browser catalog.
 
+## Extract synchronized hands and pose
+
+See the [video extraction guide](../../docs/EXTRACTION.md) for the read-only inventory,
+a five-video synthetic example, the sample and full commands, and private stream reuse.
+Use `uv sync --locked --extra extraction` and `uv run --locked --extra extraction pytest -q -k extraction`
+from this directory. Pre-extracted single-hand inputs still follow the training path below.
+
 ## Try a synthetic run
 
 Use Python 3.12 and uv 0.12.6 from `services/worker`. The first sync downloads TensorFlow and

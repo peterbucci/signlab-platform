@@ -9,11 +9,17 @@ dependencies = [
     "tensorflow==2.21.0",
 ]
 
+[project.optional-dependencies]
+extraction = [
+    "av==18.1.0",
+    "mediapipe==1.0.1",
+]
+
 [dependency-groups]
 dev = ["mypy==1.20.2", "pytest==9.1.1", "ruff==0.16.5"]
 
 [tool.pytest.ini_options]
-pythonpath = ["src"]
+pythonpath = ["src", "../../packages/storage/src"]
 testpaths = ["tests"]
 
 [tool.ruff]
@@ -21,9 +27,9 @@ line-length = 100
 
 [tool.mypy]
 strict = true
-mypy_path = "src"
+mypy_path = ["src", "../../packages/storage/src"]
 explicit_package_bases = true
 
 [[tool.mypy.overrides]]
-module = ["keras.*", "tensorflow.*"]
+module = ["av.*", "keras.*", "mediapipe.*", "tensorflow.*"]
 ignore_missing_imports = true
