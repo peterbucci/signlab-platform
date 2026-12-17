@@ -92,6 +92,7 @@ function atSizes(exercise) {
     // of 200% desktop zoom. Pinch zoom would leave the layout viewport unchanged.
     for (const [width, height, deviceScaleFactor] of [
       [320, 800, 1],
+      [568, 320, 1],
       [768, 1024, 1],
       [1280, 960, 1],
       [640, 480, 2],
@@ -159,10 +160,16 @@ async function camera(page, stage) {
     actions.evaluate((el) => {
       const rect = el.getBoundingClientRect();
       const preview = document.querySelector(".live-demo .view").getBoundingClientRect();
-      return rect.top >= preview.bottom - 1 ? rect.top + scrollY : -1;
+      const separate = rect.top >= preview.bottom - 1 || rect.left >= preview.right - 1;
+      const primary = el.querySelector("button:last-child").getBoundingClientRect();
+      return separate && primary.bottom + scrollY <= innerHeight ? primary.top + scrollY : -1;
     });
 
   stage("idle");
+  check(
+    await button.evaluate((el) => el.getBoundingClientRect().bottom <= innerHeight),
+    "demo.layout.startBelowFold",
+  );
   await tabTo(page, page.getByRole("button", { name: "Mirror", exact: true }), 8);
   await tabTo(page, button);
   const initial = await actionTop();

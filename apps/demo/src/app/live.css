@@ -211,3 +211,66 @@
     min-height: 9.75rem;
   }
 }
+
+/* A short landscape screen has room next to the image for a control column. */
+@media (min-width: 520px) and (max-height: 500px) {
+  .bar {
+    height: 54px;
+  }
+  .live-demo {
+    padding-top: 10px;
+  }
+  .live-demo .heading {
+    margin-bottom: 10px;
+    gap: 2px 8px;
+  }
+  .live-demo h1 {
+    font-size: 1.5rem;
+  }
+  .live-demo .intro {
+    font-size: 0.875rem;
+    margin-top: 0;
+  }
+  .live-demo .camera {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 154px;
+    align-items: stretch;
+  }
+  .live-demo .camera > :not(.view, .camera-actions) {
+    grid-column: 1 / -1;
+  }
+  .live-demo .view {
+    min-block-size: max(184px, 100dvh - 148px);
+    max-height: none;
+    aspect-ratio: auto;
+    border-radius: var(--ui-radius) 0 0 var(--ui-radius);
+  }
+  .live-demo .hand {
+    width: 88px;
+  }
+  .camera-actions {
+    display: grid;
+    grid-template-columns: 1fr;
+    grid-template-rows: auto repeat(3, minmax(44px, auto));
+    align-content: center;
+    gap: 6px;
+    padding: 8px;
+    border-radius: 0 var(--ui-radius) var(--ui-radius) 0;
+    border: 1px solid var(--ui-border);
+    border-left: none;
+  }
+  .camera-actions .indicator {
+    margin: 0;
+    justify-content: center;
+  }
+  .camera-actions .ui-action:last-child {
+    /* Reserve the third row for Pause so Stop stays where Start was. */
+    grid-row: 4;
+  }
+  .camera-actions .ui-action {
+    width: 100%;
+    min-width: 0;
+    padding-inline: 6px;
+    font-size: 0.875rem;
+  }
+}
