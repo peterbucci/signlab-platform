@@ -6,6 +6,7 @@ import os
 from contextlib import nullcontext
 from fractions import Fraction
 from importlib.util import find_spec
+from io import BytesIO
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -31,6 +32,7 @@ def test_native_video() -> None:
     raw = runtime.synthetic_video()
     assert len(clips) == 5 and raw in clips
     identity = runtime.decoder_identity()
+    assert identity["schema"] == "signlab-mp4-rgb/2"
     assert identity["av"] == "18.1.0"
     assert json.loads(json.dumps(identity)) == identity
     rows = list(runtime.decode(raw))
@@ -46,6 +48,41 @@ def test_native_video() -> None:
     unknown = raw.replace(b"esds", b"zzzz").replace(b"mp4v", b"zzzz")
     with pytest.raises(ValueError):
         list(runtime.decode(unknown))
+
+
+@pytest.mark.parametrize("groups", [1, 2])
+def test_native_mp4_edit_list_uses_only_presented_frames(groups: int) -> None:
+    _require(find_spec("av") is not None)
+    av = runtime._av()
+    raw = runtime.synthetic_video()
+    edited = BytesIO()
+    # Remux one or two keyframe groups. Shift the final group back 80 ms, trimming
+    # its first two frames and, when present, the entire preceding group.
+    with av.open(edited, mode="w", format="mp4") as target:
+        for i in range(groups):
+            with av.open(BytesIO(raw)) as source:
+                track = source.streams.video[0]
+                if i == 0:
+                    output = target.add_stream_from_template(track)
+                shift = round(Fraction(80 + (groups - 1 - i) * 480, 1000) / track.time_base)
+                for packet in source.demux(track):
+                    if packet.size:
+                        packet.dts -= shift
+                        packet.pts -= shift
+                        packet.stream = output
+                        target.mux(packet)
+    with av.open(BytesIO(edited.getvalue())) as source:
+        track = source.streams.video[0]
+        packets = [packet for packet in source.demux(track) if packet.size]
+        assert track.frames == 12 * groups
+        assert len(packets) == 12
+        assert sum(p.is_discard for p in packets) == 2
+    rows = list(runtime.decode(edited.getvalue()))
+    original = list(runtime.decode(raw))[2:]
+    assert len(rows) == len(original) == 10
+    for (stamp, rgb), (before, pixels) in zip(rows, original, strict=True):
+        assert stamp == FrameStamp(before.index - 2, before.time_us - 80_000)
+        np.testing.assert_array_equal(rgb, pixels)
 
 
 def test_native_hands_and_pose() -> None:
@@ -77,7 +114,12 @@ def test_decode_uses_pts_or_rejects_incomplete_timeline(monkeypatch: pytest.Monk
         to_ndarray=lambda **kwargs: rgb,
     )
     track = SimpleNamespace(frames=1, codec_context=SimpleNamespace())
-    source = SimpleNamespace(streams=SimpleNamespace(video=[track]), decode=lambda stream: [frame])
+    # The frame is buffered until the final empty demux packet flushes the codec.
+    packet = SimpleNamespace(size=50, is_discard=False, is_corrupt=False, decode=list)
+    flush = SimpleNamespace(size=0, is_discard=False, is_corrupt=False, decode=lambda: [frame])
+    source = SimpleNamespace(
+        streams=SimpleNamespace(video=[track]), demux=lambda stream: [packet, flush]
+    )
     av = SimpleNamespace(
         open=lambda *args, **kwargs: nullcontext(source), error=SimpleNamespace(FFmpegError=OSError)
     )
@@ -88,6 +130,15 @@ def test_decode_uses_pts_or_rejects_incomplete_timeline(monkeypatch: pytest.Monk
     track.frames = 2
     with pytest.raises(ValueError, match="incomplete video"):
         list(runtime.decode(b"synthetic"))
+    track.frames = 1
+    packet.is_corrupt = True
+    with pytest.raises(ValueError, match="Corrupt video packet"):
+        list(runtime.decode(b"synthetic"))
+    packet.is_corrupt = False
+    packet.is_discard = True
+    with pytest.raises(ValueError, match="incomplete video"):
+        list(runtime.decode(b"synthetic"))
+    packet.is_discard = False
     frame.pts = None
     with pytest.raises(ValueError, match="timestamp"):
         list(runtime.decode(b"synthetic"))

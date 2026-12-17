@@ -32,7 +32,7 @@ def _av() -> Any:
 def decoder_identity() -> dict[str, object]:
     av = _av()
     return {
-        "schema": "signlab-mp4-rgb/1",
+        "schema": "signlab-mp4-rgb/2",
         "av": av.__version__,
         "libraries": {name: list(v) for name, v in av.library_versions.items()},
         "numpy": np.__version__,
@@ -41,6 +41,7 @@ def decoder_identity() -> dict[str, object]:
             "format": "mov",
             "channels": "rgb24",
             "timestamp": "native-pts-nearest-us",
+            "edits": "decode-discard-preroll-check-presented-count",
             "orientation": "display-quarter-turns-no-mirroring",
             "threads": 1,
         },
@@ -56,35 +57,76 @@ def decode(raw: bytes) -> Iterator[tuple[FrameStamp, RGB]]:
         raise ValueError("Cannot decode video") from error
 
 
-def _frames(av: Any, raw: bytes) -> Iterator[tuple[FrameStamp, RGB]]:
+def _open_mp4(av: Any, raw: bytes, *, ignore_edits: bool = False) -> Any:
     options = {
         "protocol_whitelist": "data",
         "enable_drefs": "0",
         "use_absolute_path": "0",
         "err_detect": "explode",
     }
-    with av.open(BytesIO(raw), mode="r", format="mov", options=options) as source:
+    if ignore_edits:
+        options["ignore_editlist"] = "1"
+    return av.open(BytesIO(raw), mode="r", format="mov", options=options)
+
+
+def _check_original_packets(av: Any, raw: bytes, expected: int) -> None:
+    # A cut can omit entire groups of pictures before the first required keyframe.
+    # Verify the original sample count without decoding a second time.
+    with _open_mp4(av, raw, ignore_edits=True) as source:
+        (track,) = source.streams.video
+        packets = 0
+        for packet in source.demux(track):
+            if packet.is_corrupt or packet.is_discard:
+                raise ValueError("Invalid original video packet")
+            if packet.size:
+                packets += 1
+        if packets != expected or track.frames != expected:
+            raise ValueError("Empty or incomplete video")
+
+
+def _presented_frames(av: Any, raw: bytes) -> Iterator[Any]:
+    """Decode dependencies but present only the frames selected by the MP4 edit list."""
+    with _open_mp4(av, raw) as source:
         if len(source.streams.video) != 1:
             raise ValueError("Expected one video track")
         track = source.streams.video[0]
         if track.codec_context is None:
             raise ValueError("Unsupported video codec")
         track.codec_context.thread_count = 1
-        count = 0
-        for frame in source.decode(track):
-            if frame.is_corrupt or frame.pts is None or not frame.time_base or frame.time_base < 0:
-                raise ValueError("Missing native timestamp or corrupt frame")
-            if frame.rotation % 90:
-                raise ValueError("Unsupported source rotation")
-            stamp = FrameStamp(count, round(frame.pts * frame.time_base * 1_000_000))
-            rgb = np.ascontiguousarray(
-                np.rot90(frame.to_ndarray(format="rgb24"), frame.rotation // 90), dtype=np.uint8
-            )
-            rgb.flags.writeable = False
-            yield stamp, rgb
-            count += 1
-        if not count or (track.frames and track.frames != count):
+        packets = discarded = presented = 0
+        for packet in source.demux(track):
+            if packet.is_corrupt:
+                raise ValueError("Corrupt video packet")
+            if packet.size:
+                packets += 1
+                discarded += int(packet.is_discard)
+            # Discard packets supply references. The empty flush packet releases
+            # delayed frames. Both must reach the codec.
+            for frame in packet.decode():
+                presented += 1
+                yield frame
+        if (
+            not presented
+            or presented != packets - discarded
+            or (track.frames and packets > track.frames)
+        ):
             raise ValueError("Empty or incomplete video")
+        if packets < track.frames:
+            _check_original_packets(av, raw, track.frames)
+
+
+def _frames(av: Any, raw: bytes) -> Iterator[tuple[FrameStamp, RGB]]:
+    for count, frame in enumerate(_presented_frames(av, raw)):
+        if frame.is_corrupt or frame.pts is None or not frame.time_base or frame.time_base < 0:
+            raise ValueError("Missing native timestamp or corrupt frame")
+        if frame.rotation % 90:
+            raise ValueError("Unsupported source rotation")
+        stamp = FrameStamp(count, round(frame.pts * frame.time_base * 1_000_000))
+        rgb = np.ascontiguousarray(
+            np.rot90(frame.to_ndarray(format="rgb24"), frame.rotation // 90), dtype=np.uint8
+        )
+        rgb.flags.writeable = False
+        yield stamp, rgb
 
 
 def synthetic_video(tint: int = 0) -> bytes:

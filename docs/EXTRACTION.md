@@ -143,15 +143,75 @@ Requesting two hands explicitly fails without simultaneous observations. Two raw
 126 coordinates, while a desktop plan has 63 positions and 63 velocities. Never substitute
 one for the other. Interpolation, centering, motion features and subsets belong to #24.
 
+## Process PopSign without keeping the videos
+
+The [five-sign report](POPSIGN.md) records the licensed replacement collection, quality
+review, retained coverage, costs and limitations. The selection reads only cached assets.
+
+The [PopSign runner](../tools/popsign_landmarks.py) uses the official
+[PopSign ASL v1.0](https://signdata.cc.gatech.edu/view/datasets/popsign_v1_0/)
+game archives for the five target signs. Georgia Institute of Technology and Deaf
+Professional Arts Network provide the original recordings under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The retained data is a
+transformation into synchronized hand and pose landmarks. Preserve that attribution
+and the record of changes. Keep all source metadata, logs, landmarks and IDs private.
+
+Stage the two pinned tasks and install the extraction extra as above. From the repo
+root, supply an empty private directory outside Git for the first run. Use the same
+directory to resume. The optional download step accesses only the publisher's HTTPS
+archive endpoints. The extractor itself works offline.
+
+```powershell
+$env:PYTHONPATH = "$(Resolve-Path packages/storage/src);$(Resolve-Path services/worker/src)"
+$root = Join-Path $env:LOCALAPPDATA "SignLab\PopSign"
+uv run --project services/worker --locked --extra extraction python tools/popsign_landmarks.py --root $root --workers 4 --download
+```
+
+For one archive, add `--only val-hello`. For offline work, omit `--download` and put a
+previously downloaded original in `incoming/val-hello.tar` beneath the private root.
+The runner leaves manually supplied files in place. It cleans up its own downloads
+only after checking the archive fingerprint, expected count and retained streams.
+It reads each MP4 in memory and keeps at least 4 GiB in reserve. Interrupted jobs
+can reuse complete streams. A damaged receipt or changed extraction settings block reuse.
+
+The [published split counts](https://papers.nips.cc/paper_files/paper/2023/file/00dada608b8db212ea7d9d92b24c68de-Supplemental-Datasets_and_Benchmarks.pdf)
+sum to 4,339 clips in 15 archives. The Georgia Tech game archives match every
+per-sign total. They contain 91 fewer training clips and 91 more test clips than
+the paper lists. Two TAR readers agreed on each differing count. The worker
+accepts these counts only with the corresponding archive SHA-256 in `popsign.py`.
+Check a changed release against its source before updating these values.
+
+| Sign | Training | Validation | Test | Total |
+| --- | ---: | ---: | ---: | ---: |
+| Hello | 552 | 157 | 151 | 860 |
+| No | 571 | 157 | 153 | 881 |
+| Please | 569 | 159 | 155 | 883 |
+| Thank you | 557 | 152 | 155 | 864 |
+| Yes | 549 | 144 | 158 | 851 |
+| **Total** | **2,798** | **769** | **772** | **4,339** |
+
+The runner preserves the source labels
+(`thankyou` maps to `thank you`), signer links and train, validation and test partitions.
+Session IDs stay unknown. Labels are publisher annotations. Extraction does not verify
+the intended gesture variant or establish evaluation eligibility. Keep test data out
+of tuning and model selection.
+
+Each completed archive has a `<split>-<label>.receipt` and the complete run has
+`collection.receipt`. Use the receipt text as the index version with
+`read_index(LocalStore(root / "store"), version, "signlab-popsign-archive/1")`.
+Pass a version from its `clips` mapping to `popsign_clip.reopen(store, clip_version)`
+for source metadata and both verified streams, even after temporary media is gone.
+The archive URL, hash and opaque member key let a reviewer reacquire the same clip later.
+
 ## Verification and limitations
 
-Run `uv run --locked --extra extraction pytest -q -k extraction` in `services/worker`.
+Run `uv run --locked --extra extraction pytest -q -k "extraction or popsign"` in `services/worker`.
 Set `SIGNLAB_REQUIRE_NATIVE=1` to require both pinned tasks. Without assets the synthetic
 tracker tests still exercise crossings, swaps, missing pose, reappearance, time resets,
 permission failures, cache invalidation and atomic retries.
 
-The reference inventory is **310 MP4s**. No original MP4s or registered source records were
-found in the project locations checked. The following results use **only generated examples**.
+The [historical inventory](POPSIGN.md#historical-inventory) stays separate from PopSign.
+The following results use **only generated examples**.
 The five labels are placeholders. Each file was unique and decodable. The local hand-only
 run used PyAV 18.1.0 and MediaPipe 1.0.1 on Windows. The first clip includes runtime startup.
 
@@ -167,4 +227,4 @@ Intervals alternated between 33 and 47 ms. As expected, there were no hand detec
 colored blocks. The next pass reused all five streams without decoding or tracking. A separate
 generated MP4 with deterministic test trackers exercised the full 225-coordinate layout.
 Changing only the pose identity produced 12 new pose calls and zero hand calls.
-Original video visibility, eligibility, time and storage remain unmeasured.
+No historical recording was used to estimate PopSign visibility or cost.
