@@ -19,7 +19,7 @@ extraction = [
 dev = ["mypy==1.20.2", "pytest==9.1.1", "ruff==0.16.5"]
 
 [tool.pytest.ini_options]
-pythonpath = ["src", "../../packages/storage/src"]
+pythonpath = ["src", "../../packages/storage/src", "../../packages/contracts/src"]
 testpaths = ["tests"]
 
 [tool.ruff]
@@ -27,7 +27,7 @@ line-length = 100
 
 [tool.mypy]
 strict = true
-mypy_path = ["src", "../../packages/storage/src"]
+mypy_path = ["src", "../../packages/storage/src", "../../packages/contracts/src"]
 explicit_package_bases = true
 
 [[tool.mypy.overrides]]

@@ -2,7 +2,9 @@
 
 A research workspace for five-gesture recognition, with a browser demo that processes video on the user's device. The conversion separates research jobs from the live camera loop so a slow training run cannot queue webcam requests.
 
-**Available now** · [A camera-free example and local recognition tools](apps/demo/README.md) alongside a searchable offline archive of 464 historical runs. React Studio, FastAPI and background training jobs are planned.
+**Available now** · [A camera-free example and local recognition tools](apps/demo/README.md),
+the [local Studio feature editor](apps/studio/README.md) and a searchable offline archive of
+464 historical runs. The research API and background job queue are planned.
 
 ## Try an example without a camera
 
@@ -35,6 +37,13 @@ python -B -m unittest discover -s tests
 ```
 
 The archive preserves 457 completed runs, six failures and one entry still marked running at capture. Archived availability means a file was observed during the audit. It does not mean private files are bundled. Earlier experiments reused a clip-level split, so keep these scores separate from claims about new signers. See [evidence and source mapping](docs/MIGRATION.md).
+
+## Choose the landmarks a model receives
+
+From `apps/studio`, run `npm ci` and `npm run dev`. Open [Studio](http://127.0.0.1:5180) to
+compare a wrist-centered hand with a version that also tracks wrist position relative to
+the shoulders. The [feature plan guide](docs/FEATURE_PLANS.md) shows how to preview and
+reuse a verified batch across classifiers.
 
 ## Train a desktop model locally
 

@@ -108,6 +108,32 @@ trusted backup. The store never repairs it by replacing the version.
 experiment ID and optionally a verified model artifact (`--model-id`). Use
 `store.read_link(key)` to verify that record. Later runs leave previous manifests intact.
 
+## Reusing feature batches
+
+For worker feature plans, import `FeatureSpec`, `lookup` and `publish` from
+`signlab_storage.feature_cache`. These use the same provider and publication rules as
+desktop datasets. A `signlab-feature-batch/1` manifest records the following inputs.
+
+- `sources` contains each registered landmark ID once, in first-use order. The cache
+  verifies the bytes and includes the full artifact provenance in the version.
+- `plan_sha256` and `code_sha256` identify the complete plan and its implementation.
+- Supply `identity_sha256` for jobs whose output depends on ordered sample membership
+  or the assignment of streams to samples.
+- Supply `split_sha256` for split-dependent plans. Fitted transforms require both
+  the split digest and `statistics_sha256` for the exact training parameters.
+
+Model choice and run IDs stay outside the key. Pass a lazy producer to `publish` so a
+classifier change can reuse verified bytes. Raise on cancellation or failure. The cache
+checks the sources again before commit and reports damage on reuse.
+
+Sources must have a known origin (`licensed`, `participant` or `synthetic`), a permission
+ID and explicit `training` use. Flagged, quarantined and rejected inputs are blocked. An
+extraction-only permission for a processed stream does not authorize training. Verify
+training permission independently and register the approved landmark export first.
+For reviewed imports, pass `expected_sha256` to `LocalStore.register` as a mapping
+from each relative path to its approved digest. A missing or mismatched pin stops the
+batch before any new source records are written.
+
 ## Operating boundaries
 
 - Use a trusted, single-operator filesystem, read-only sources and private OS permissions.

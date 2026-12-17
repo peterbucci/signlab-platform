@@ -3,7 +3,7 @@
 import hashlib
 import json
 import os
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import asdict
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -90,8 +90,14 @@ class LocalStore:
 
     @storage_errors()
     def register(
-        self, name: str, sources: Iterable[Source], *, dry_run: bool = False
+        self,
+        name: str,
+        sources: Iterable[Source],
+        *,
+        dry_run: bool = False,
+        expected_sha256: Mapping[str, str] | None = None,
     ) -> list[Registration]:
+        """Check any supplied pins by relative path before persisting the batch."""
         root = self._root(name)
         known = {artifact.id: artifact.sha256 for _, _, artifact in self._sources()}
         hashes = set(known.values())
@@ -101,6 +107,8 @@ class LocalStore:
             if source.kind not in ("recording", "landmarks", "model"):
                 raise StorageError("invalid_kind")
             sha, size = fingerprint(source_path(root, source.relative_path))
+            if expected_sha256 is not None and expected_sha256.get(source.relative_path) != sha:
+                raise StorageError("changed")
             metadata = asdict(source)
             relative = metadata.pop("relative_path")
             metadata.update(sha256=sha, size_bytes=size)

@@ -38,7 +38,9 @@ def _resample(observations: FloatArray, length: int) -> FloatArray:
     return np.stack(samples, axis=1, dtype=np.float32)
 
 
-def _normalize(rows: FloatArray, version: DesktopVersion, plan: _Plan) -> FloatArray:
+def _center_and_scale(
+    rows: FloatArray, version: DesktopVersion, plan: _Plan
+) -> tuple[FloatArray, FloatArray]:
     reference = plan["reference_landmark"]
     if version == "v1":
         # Historical live checkpoints expect blockwise repetition in BOTH transforms.
@@ -51,8 +53,7 @@ def _normalize(rows: FloatArray, version: DesktopVersion, plan: _Plan) -> FloatA
         vector = relative[:, reference, :]
         centered = relative.reshape(-1, 63)
     scale = np.linalg.norm(vector, axis=1, keepdims=True)
-    centered /= np.maximum(scale, np.float32(plan["minimum_hand_scale"]))
-    return centered
+    return centered, np.maximum(scale, np.float32(plan["minimum_hand_scale"]))
 
 
 def preprocess_desktop(observations: FloatArray, *, version: DesktopVersion) -> FloatArray:
@@ -61,6 +62,19 @@ def preprocess_desktop(observations: FloatArray, *, version: DesktopVersion) -> 
     Select a compatible plan explicitly. Omit missing observations before calling.
     Both versions resample by observed index before centering and smoothing.
     """
+    return _transform(observations, version, None)
+
+
+def _transform(
+    observations: FloatArray,
+    version: DesktopVersion,
+    snapshots: list[tuple[str, FloatArray]] | None,
+) -> FloatArray:
+    def capture(stage: str, values: FloatArray) -> None:
+        # Training keeps no snapshots. Preview must survive later in-place operations.
+        if snapshots is not None:
+            snapshots.append((stage, values.copy()))
+
     plan = _PLANS.get(version)
     if plan is None or plan["format"] != f"signlab-desktop-preprocessing/{version[1:]}":
         raise ValueError("Unsupported desktop preprocessing version")
@@ -74,15 +88,22 @@ def preprocess_desktop(observations: FloatArray, *, version: DesktopVersion) -> 
     try:
         with np.errstate(over="raise", invalid="raise"):
             rows = _resample(observations, plan["sequence_length"])
-            positions = _normalize(rows, version, plan)
+            capture("resample", rows)
+            positions, scale = _center_and_scale(rows, version, plan)
+            capture("center", positions)
+            positions /= scale
+            capture("scale", positions)
             padded = np.pad(positions, ((1, 1), (0, 0)), mode="edge")
-            smoothed = (padded[:-2] + padded[1:-1] + padded[2:]) / 3
+            smoothed = (padded[:-2] + padded[1:-1] + padded[2:]) / np.float32(3)
+            capture("smooth", smoothed)
             # Central differences with one-sided endpoints, per resampled frame.
             velocity = np.gradient(smoothed, axis=0)
             features = np.concatenate((smoothed, velocity), axis=1, dtype=np.float32)
+            capture("append-velocity", features)
             divisor = features.std(axis=0) + np.float32(plan["zscore_epsilon"])
             features -= features.mean(axis=0)
             features /= divisor
+            capture("standardize", features)
             return features
     except FloatingPointError as error:
         raise ValueError("Nonfinite desktop features") from error

@@ -1,0 +1,141 @@
+{
+  "$defs": {
+    "Group": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "desktop-v1",
+            "desktop-v2",
+            "position",
+            "distance",
+            "orientation"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "hand": {
+          "default": "primary",
+          "enum": [
+            "primary",
+            "secondary"
+          ],
+          "title": "Hand",
+          "type": "string"
+        },
+        "points": {
+          "default": [],
+          "items": {
+            "pattern": "^(?:(?:primary|secondary)\\.(?:[0-9]|1[0-9]|20)|pose\\.(?:[0-9]|[12][0-9]|3[0-2]))$",
+            "type": "string"
+          },
+          "maxItems": 75,
+          "title": "Points",
+          "type": "array"
+        },
+        "reference": {
+          "anyOf": [
+            {
+              "enum": [
+                "image",
+                "primary-wrist",
+                "secondary-wrist",
+                "shoulders",
+                "torso"
+              ],
+              "type": "string"
+            },
+            {
+              "pattern": "^(?:(?:primary|secondary)\\.(?:[0-9]|1[0-9]|20)|pose\\.(?:[0-9]|[12][0-9]|3[0-2]))$",
+              "type": "string"
+            }
+          ],
+          "default": "image",
+          "title": "Reference"
+        },
+        "scale": {
+          "default": "none",
+          "enum": [
+            "none",
+            "primary-hand",
+            "secondary-hand",
+            "shoulder-width"
+          ],
+          "title": "Scale",
+          "type": "string"
+        },
+        "axes": {
+          "default": "xy",
+          "enum": [
+            "xy",
+            "xyz"
+          ],
+          "title": "Axes",
+          "type": "string"
+        },
+        "derivative": {
+          "default": 0,
+          "enum": [
+            0,
+            1,
+            2
+          ],
+          "title": "Derivative",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "title": "Group",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "format": {
+      "const": "signlab-feature-plan/1",
+      "default": "signlab-feature-plan/1",
+      "title": "Format",
+      "type": "string"
+    },
+    "primary": {
+      "default": "longest",
+      "enum": [
+        "longest",
+        "left",
+        "right"
+      ],
+      "title": "Primary",
+      "type": "string"
+    },
+    "max_gap_us": {
+      "default": 100000,
+      "maximum": 100000,
+      "minimum": 1,
+      "title": "Max Gap Us",
+      "type": "integer"
+    },
+    "max_age_us": {
+      "default": 50000,
+      "maximum": 100000,
+      "minimum": 0,
+      "title": "Max Age Us",
+      "type": "integer"
+    },
+    "groups": {
+      "items": {
+        "$ref": "#/$defs/Group"
+      },
+      "maxItems": 32,
+      "minItems": 1,
+      "title": "Groups",
+      "type": "array"
+    }
+  },
+  "required": [
+    "groups"
+  ],
+  "title": "FeaturePlan",
+  "type": "object"
+}

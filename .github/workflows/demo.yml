@@ -6,8 +6,8 @@ on:
       - "tests/**"
       - "tools/*.py"
       - "apps/demo/**"
-      - "packages/contracts/desktop/**"
-      - "packages/contracts/landmarks/**"
+      - "apps/studio/**"
+      - "packages/contracts/**"
       - "packages/storage/src/**"
       - "services/worker/**"
       - ".github/workflows/demo.yml"
@@ -17,8 +17,8 @@ on:
       - "tests/**"
       - "tools/*.py"
       - "apps/demo/**"
-      - "packages/contracts/desktop/**"
-      - "packages/contracts/landmarks/**"
+      - "apps/studio/**"
+      - "packages/contracts/**"
       - "packages/storage/src/**"
       - "services/worker/**"
       - ".github/workflows/demo.yml"
@@ -66,9 +66,10 @@ jobs:
           "$RUNNER_TEMP/uv/bin/pip" install uv==0.12.6
           export PATH="$RUNNER_TEMP/uv/bin:$PATH"
           uv sync --locked --extra extraction
-          uv run --locked --extra extraction ruff check src tests
-          uv run --locked --extra extraction ruff format --check src tests
-          uv run --locked --extra extraction mypy src tests
+          export PYTHONPATH="$PWD/src:$GITHUB_WORKSPACE/packages/storage/src:$GITHUB_WORKSPACE/packages/contracts/src"
+          uv run --locked --extra extraction ruff check --config pyproject.toml src tests ../../packages/contracts/src
+          uv run --locked --extra extraction ruff format --check --config pyproject.toml src tests ../../packages/contracts/src
+          uv run --locked --extra extraction mypy src tests ../../packages/contracts/src
           SIGNLAB_REQUIRE_NATIVE=1 uv run --locked --extra extraction pytest -q
       - run: npm ci
       - run: npm run format:check
@@ -92,3 +93,25 @@ jobs:
           if-no-files-found: error
           retention-days: 14
       - run: npm run test:sessions
+
+  studio-checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/studio
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24.20.0"
+          package-manager-cache: false
+      - run: npm ci
+      - run: npm run format:check
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:browser
