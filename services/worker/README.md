@@ -19,6 +19,10 @@ the layer and parameter summaries, the Mamba recurrence and CPU export checks. R
 fresh fit. Both use the Python path in the guide. The original `train` and `compare`
 commands below keep the three desktop recipes.
 
+For the matched development study, follow the [comparison commands](../../docs/ARCHITECTURE_COMPARISON.md)
+to freeze inputs, fit all 21 cells and verify [aggregate results](../../docs/ARCHITECTURE_RESULTS.md).
+Use `uv run --locked pytest -q -k comparison` to exercise the refusal paths without private data.
+
 ## Extract synchronized hands and pose
 
 See the [video extraction guide](../../docs/EXTRACTION.md) for the read-only inventory,

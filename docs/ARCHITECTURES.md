@@ -6,8 +6,9 @@ Please, Thank you and Yes in that order. These are fresh fits. The archived mode
 catalog and local default stay unchanged.
 
 The verification below answers whether each graph trains, reloads, reacts to row order and
-exports correctly. The [controlled comparison](https://github.com/peterbucci/signlab-platform/issues/99)
-will measure recognition quality on development data. The synthetic scores cannot rank the models.
+exports correctly. The [controlled comparison](ARCHITECTURE_COMPARISON.md) measures
+[recognition quality](ARCHITECTURE_RESULTS.md) on development data. The synthetic scores
+cannot rank the models.
 
 ## What the models compute
 
