@@ -142,10 +142,14 @@ def audit(manifest: Path, *, split: str) -> Audit:
     """Reject unsafe metadata before opening clips. Apply exclusions once for both arms."""
     raw = read_bounded(manifest, 8_000_000)
     # Do not allow a repeated JSON key to override a partition or permission.
-    json.loads(raw, object_pairs_hook=_unique_fields)
-    source: Development | Manifest = TypeAdapter(
-        Annotated[Development | Manifest, Field(discriminator="format")]
-    ).validate_json(raw)
+    fields = json.loads(raw, object_pairs_hook=_unique_fields)
+    if not isinstance(fields, dict):
+        raise ValueError("Expected a training manifest")
+    source: Development | Manifest
+    if fields.get("format") == "signlab-centering-development/1":
+        source = Development.model_validate_json(raw)
+    else:
+        source = Manifest.model_validate_json(raw)
     if source.split_id != split:
         raise ValueError("Unexpected split")
     base = _projection(source)
