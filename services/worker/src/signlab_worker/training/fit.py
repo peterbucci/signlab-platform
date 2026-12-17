@@ -21,6 +21,7 @@ from .records import Settings, digest
 
 if TYPE_CHECKING:
     from .paired_replay import Replay
+    from .registry import Experiment
 
 BATCH_SIZE = 32
 PATIENCE = 8
@@ -113,7 +114,7 @@ def _epoch(
 
 
 def fit(
-    settings: Settings,
+    settings: Settings | Experiment,
     data: Prepared,
     checkpoint: Path,
     check: Callable[[], None],
@@ -127,7 +128,17 @@ def fit(
     tf.config.experimental.enable_op_determinism()
     keras.utils.set_random_seed(settings.seed)
     rng = np.random.default_rng(settings.seed)
-    model = build_model(settings.preset)
+    graph = None
+    if isinstance(settings, Settings):
+        model = build_model(settings.preset)
+    else:
+        from .registry import build, summary, validate_examples
+
+        if shared_initial is not None or replay is not None:
+            raise ValueError("Shared initialization and replay belong to the desktop study")
+        validate_examples(data)
+        model = build(settings.architecture)
+        graph = summary(model, settings.architecture)
     seeded_weights = _initial_weights_sha256(model)
     if shared_initial is not None:
         _share_initial_weights(model, shared_initial)
@@ -188,6 +199,11 @@ def fit(
         "validation_inference_ms": latencies,
         "reload_max_absolute_error": float(np.max(np.abs(actual - expected))),
     }
+    if graph is not None:
+        if isinstance(settings, Settings) or summary(restored, settings.architecture) != graph:
+            raise ValueError("Checkpoint graph changed")
+        selected["weights_changed"] = _initial_weights_sha256(restored) != initial_weights
+        selected["graph"] = graph
     if replay is not None:
         from .paired_replay import evaluate_replay
 
