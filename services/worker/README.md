@@ -23,6 +23,11 @@ For the matched development study, follow the [comparison commands](../../docs/A
 to freeze inputs, fit all 21 cells and verify [aggregate results](../../docs/ARCHITECTURE_RESULTS.md).
 Use `uv run --locked pytest -q -k comparison` to exercise the refusal paths without private data.
 
+The [landmark study](../../docs/LANDMARK_STUDY.md) keeps the selected Dense + Attention
+architecture fixed and changes the features. It checks synchronized coverage before fitting,
+preserves the common split and reports missing inputs separately on the full cohort.
+Run `uv run --locked pytest -q -k landmark` for the synthetic checks.
+
 ## Extract synchronized hands and pose
 
 See the [video extraction guide](../../docs/EXTRACTION.md) for the read-only inventory,
