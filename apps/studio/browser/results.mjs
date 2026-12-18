@@ -34,6 +34,7 @@ try {
   assert.ok(!hasChunk("Results"));
   await link("Results");
   await heading("Recall by sign");
+  assert.ok(!hasChunk("LandmarkResults"));
   assert.ok(hasChunk("Results") && !hasChunk("Curves") && !hasChunk("Confusion"));
   await page.addScriptTag({ path: createRequire(import.meta.url).resolve("axe-core/axe.min.js") });
   await checkPage();
@@ -106,6 +107,19 @@ try {
   await page.getByLabel("Plan name").fill("Keep this draft");
   await link("Results");
   await heading("Recall by sign");
+  await link("Landmark study");
+  await heading("Change in accuracy");
+  assert.ok(hasChunk("LandmarkResults"));
+  await link("Full set (694)");
+  await page.getByRole("link", { name: /Change the reference frame/ }).click();
+  await page.getByText(/One Yes clip lacked shoulder data/).waitFor();
+  await page.getByText("Coverage for all ten plans").click();
+  await page.getByText("Training and inference time").click();
+  await checkPage();
+  await page.setViewportSize({ width: 1200, height: 850 });
+  await checkPage();
+  await link("Model architectures");
+  await heading("Model results");
   await link("Feature plans");
   await heading("Feature plans");
   assert.equal(await page.getByLabel("Plan name").inputValue(), "Keep this draft");

@@ -7,6 +7,26 @@
   color: var(--accent);
   text-underline-offset: 0.2em;
 }
+.study-links {
+  display: flex;
+  width: fit-content;
+  background: #e3ebeb;
+  border-radius: 10px;
+  padding: 0.2rem;
+  margin-bottom: 1rem;
+}
+.study-links a {
+  font-size: clamp(0.76rem, 2.8vw, 0.9rem);
+  color: #425d68;
+  text-decoration: none;
+  border-radius: 7px;
+  padding: 0.52rem clamp(0.55rem, 2vw, 1.1rem);
+}
+.study-links [aria-current] {
+  color: var(--accent);
+  background: white;
+  box-shadow: 0 1px 3px #132d3929;
+}
 .study-heading,
 .picker-top,
 .model-group h3,

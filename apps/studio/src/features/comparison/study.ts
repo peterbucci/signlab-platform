@@ -27,17 +27,7 @@ export const models = (Object.keys(study.families) as Family[])
   .map(model)
   .sort((a, b) => b.correct - a.correct || a.trainable_parameters - b.trainable_parameters);
 
-export function percent(value: number) {
-  return (value * 100).toFixed(2) + "%";
-}
-
-export function points(delta: number) {
-  return (delta > 0 ? "+" : "") + (delta * 100).toFixed(2);
-}
-
-export function sum(values: number[]) {
-  return values.reduce((total, n) => total + n, 0);
-}
+export { percent, points, sum } from "./format";
 
 export const panels = {
   recall: "By sign",

@@ -5,6 +5,8 @@ fixed, following the [architecture decision](ARCHITECTURE_RESULTS.md). The compa
 what the model sees. It uses the [reviewed PopSign sources and credit](POPSIGN.md) and
 [versioned feature plans](FEATURE_PLANS.md). The camera and browser models stay unchanged.
 
+See the [validation results and coverage](LANDMARK_RESULTS.md) for the completed study.
+
 ## Before fitting
 
 Keep the original isolated clip boundaries. No live detector, face task, guided replay or

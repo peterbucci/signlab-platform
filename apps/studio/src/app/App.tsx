@@ -3,6 +3,7 @@ import { Workspace } from "../features/plans/Workspace";
 import { LoadBoundary } from "./LoadBoundary";
 
 const Results = lazy(() => import("../features/comparison/Results"));
+const LandmarkResults = lazy(() => import("../features/comparison/LandmarkResults"));
 
 function subscribe(listener: () => void) {
   window.addEventListener("hashchange", listener);
@@ -11,7 +12,9 @@ function subscribe(listener: () => void) {
 
 export function App() {
   const hash = useSyncExternalStore(subscribe, () => window.location.hash);
-  const results = hash.split("?")[0] === "#results";
+  const route = hash.split("?")[0];
+  const landmarks = route === "#landmarks";
+  const results = route === "#results" || landmarks;
   useEffect(() => {
     document.title = (results ? "Results" : "Feature plans") + " · SignLab Studio";
   }, [results]);
@@ -36,9 +39,17 @@ export function App() {
       <Workspace hidden={results} />
       {results && (
         <main className="results">
-          <LoadBoundary>
+          <nav className="study-links" aria-label="Results by study">
+            <a href={landmarks ? "#results" : hash} aria-current={!landmarks ? "page" : undefined}>
+              Model architectures
+            </a>
+            <a href={landmarks ? hash : "#landmarks"} aria-current={landmarks ? "page" : undefined}>
+              Landmark study
+            </a>
+          </nav>
+          <LoadBoundary key={route}>
             <Suspense fallback={<p role="status">Loading results…</p>}>
-              <Results hash={hash} />
+              {landmarks ? <LandmarkResults hash={hash} /> : <Results hash={hash} />}
             </Suspense>
           </LoadBoundary>
         </main>

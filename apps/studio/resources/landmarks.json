@@ -1,0 +1,539 @@
+{
+  "format": "signlab-studio-landmarks/1",
+  "scope": "development-only",
+  "protocol_sha256": "988e3f549c92279b26f4e4b4ada7f00081b993e51cec7a46f184306938ea2544",
+  "report_sha256": "763d7c822228495774a5e3d2d9c196d1298b3be2006d6f414e844491753d2673",
+  "labels": [
+    "hello",
+    "no",
+    "please",
+    "thank you",
+    "yes"
+  ],
+  "matched_train": 2475,
+  "shortlist": [
+    "A",
+    "A-body"
+  ],
+  "support": {
+    "A": {
+      "train": 2488,
+      "validation": 694
+    },
+    "A-image": {
+      "train": 2488,
+      "validation": 694
+    },
+    "A-body": {
+      "train": 2475,
+      "validation": 693
+    },
+    "A-arms": {
+      "train": 55,
+      "validation": 3
+    },
+    "B": {
+      "train": 6,
+      "validation": 0
+    },
+    "C": {
+      "train": 0,
+      "validation": 0
+    },
+    "D": {
+      "train": 0,
+      "validation": 0
+    },
+    "A-forearm": {
+      "train": 51,
+      "validation": 3
+    },
+    "C-distance": {
+      "train": 0,
+      "validation": 0
+    },
+    "C-torso": {
+      "train": 0,
+      "validation": 0
+    }
+  },
+  "plans": {
+    "A": {
+      "compute": {
+        "training_s": 120.6,
+        "median_ms": 10.96,
+        "p95_ms": 16.38
+      },
+      "matched": {
+        "count": 693,
+        "by_sign": [
+          139,
+          143,
+          146,
+          132,
+          133
+        ],
+        "correct": 1994,
+        "confusion": [
+          [
+            404,
+            0,
+            1,
+            7,
+            5
+          ],
+          [
+            1,
+            422,
+            2,
+            0,
+            4
+          ],
+          [
+            1,
+            0,
+            390,
+            41,
+            6
+          ],
+          [
+            2,
+            1,
+            4,
+            389,
+            0
+          ],
+          [
+            4,
+            6,
+            0,
+            0,
+            389
+          ]
+        ],
+        "misses_by_sign": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "seeds": [
+          {
+            "seed": 42,
+            "correct": 656
+          },
+          {
+            "seed": 43,
+            "correct": 662
+          },
+          {
+            "seed": 44,
+            "correct": 676
+          }
+        ]
+      },
+      "full": {
+        "count": 694,
+        "by_sign": [
+          139,
+          143,
+          146,
+          132,
+          134
+        ],
+        "correct": 1997,
+        "confusion": [
+          [
+            404,
+            0,
+            1,
+            7,
+            5
+          ],
+          [
+            1,
+            422,
+            2,
+            0,
+            4
+          ],
+          [
+            1,
+            0,
+            390,
+            41,
+            6
+          ],
+          [
+            2,
+            1,
+            4,
+            389,
+            0
+          ],
+          [
+            4,
+            6,
+            0,
+            0,
+            392
+          ]
+        ],
+        "misses_by_sign": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "seeds": [
+          {
+            "seed": 42,
+            "correct": 657
+          },
+          {
+            "seed": 43,
+            "correct": 663
+          },
+          {
+            "seed": 44,
+            "correct": 677
+          }
+        ]
+      }
+    },
+    "A-image": {
+      "compute": {
+        "training_s": 107.7,
+        "median_ms": 10.13,
+        "p95_ms": 15.2
+      },
+      "matched": {
+        "count": 693,
+        "by_sign": [
+          139,
+          143,
+          146,
+          132,
+          133
+        ],
+        "correct": 2018,
+        "confusion": [
+          [
+            405,
+            1,
+            2,
+            3,
+            6
+          ],
+          [
+            0,
+            421,
+            1,
+            0,
+            7
+          ],
+          [
+            1,
+            1,
+            409,
+            22,
+            5
+          ],
+          [
+            0,
+            0,
+            2,
+            393,
+            1
+          ],
+          [
+            6,
+            3,
+            0,
+            0,
+            390
+          ]
+        ],
+        "misses_by_sign": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "seeds": [
+          {
+            "seed": 42,
+            "correct": 670
+          },
+          {
+            "seed": 43,
+            "correct": 671
+          },
+          {
+            "seed": 44,
+            "correct": 677
+          }
+        ]
+      },
+      "full": {
+        "count": 694,
+        "by_sign": [
+          139,
+          143,
+          146,
+          132,
+          134
+        ],
+        "correct": 2021,
+        "confusion": [
+          [
+            405,
+            1,
+            2,
+            3,
+            6
+          ],
+          [
+            0,
+            421,
+            1,
+            0,
+            7
+          ],
+          [
+            1,
+            1,
+            409,
+            22,
+            5
+          ],
+          [
+            0,
+            0,
+            2,
+            393,
+            1
+          ],
+          [
+            6,
+            3,
+            0,
+            0,
+            393
+          ]
+        ],
+        "misses_by_sign": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "seeds": [
+          {
+            "seed": 42,
+            "correct": 671
+          },
+          {
+            "seed": 43,
+            "correct": 672
+          },
+          {
+            "seed": 44,
+            "correct": 678
+          }
+        ]
+      }
+    },
+    "A-body": {
+      "compute": {
+        "training_s": 123.7,
+        "median_ms": 9.58,
+        "p95_ms": 33.02
+      },
+      "matched": {
+        "count": 693,
+        "by_sign": [
+          139,
+          143,
+          146,
+          132,
+          133
+        ],
+        "correct": 2018,
+        "confusion": [
+          [
+            406,
+            2,
+            2,
+            4,
+            3
+          ],
+          [
+            1,
+            421,
+            1,
+            0,
+            6
+          ],
+          [
+            0,
+            2,
+            409,
+            23,
+            4
+          ],
+          [
+            1,
+            0,
+            2,
+            393,
+            0
+          ],
+          [
+            3,
+            5,
+            2,
+            0,
+            389
+          ]
+        ],
+        "misses_by_sign": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "seeds": [
+          {
+            "seed": 42,
+            "correct": 673
+          },
+          {
+            "seed": 43,
+            "correct": 673
+          },
+          {
+            "seed": 44,
+            "correct": 672
+          }
+        ]
+      },
+      "full": {
+        "count": 694,
+        "by_sign": [
+          139,
+          143,
+          146,
+          132,
+          134
+        ],
+        "correct": 2018,
+        "confusion": [
+          [
+            406,
+            2,
+            2,
+            4,
+            3
+          ],
+          [
+            1,
+            421,
+            1,
+            0,
+            6
+          ],
+          [
+            0,
+            2,
+            409,
+            23,
+            4
+          ],
+          [
+            1,
+            0,
+            2,
+            393,
+            0
+          ],
+          [
+            3,
+            5,
+            2,
+            0,
+            389
+          ]
+        ],
+        "misses_by_sign": [
+          0,
+          0,
+          0,
+          0,
+          3
+        ],
+        "seeds": [
+          {
+            "seed": 42,
+            "correct": 673
+          },
+          {
+            "seed": 43,
+            "correct": 673
+          },
+          {
+            "seed": 44,
+            "correct": 672
+          }
+        ]
+      }
+    }
+  },
+  "pairs": {
+    "A-image": {
+      "A": {
+        "matched": {
+          "gains": 41,
+          "losses": 17,
+          "wins": 3
+        },
+        "full": {
+          "gains": 41,
+          "losses": 17,
+          "wins": 3
+        }
+      }
+    },
+    "A-body": {
+      "A": {
+        "matched": {
+          "gains": 42,
+          "losses": 18,
+          "wins": 2
+        },
+        "full": {
+          "gains": 42,
+          "losses": 21,
+          "wins": 2
+        }
+      },
+      "A-image": {
+        "matched": {
+          "gains": 11,
+          "losses": 11,
+          "wins": 2
+        },
+        "full": {
+          "gains": 11,
+          "losses": 14,
+          "wins": 2
+        }
+      }
+    }
+  }
+}

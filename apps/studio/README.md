@@ -32,7 +32,26 @@ matrix settings. All models used the same clips, split, labels and feature plan.
   checkpoint size. **Replay** shows a separate, previously inspected session with fixed detection
   boundaries. Neither view measures live browser performance.
 
-### Recheck the snapshot
+### Compare landmark inputs
+
+Open [Landmark study](http://127.0.0.1:5180/#landmarks) to compare the wrist paths.
+
+The [landmark report](../../docs/LANDMARK_RESULTS.md) explains the decision for the next study.
+
+- **Matched clips** includes the 693 clips all three plans can score.
+- **Full set** adds one Yes clip and counts missing input as a miss.
+- Expand coverage to see how many clips each plan could use.
+- Bookmark a comparison to save the pair and clip selection.
+
+To verify this snapshot, run the [worker report](../../docs/LANDMARK_STUDY.md#repeat-locally).
+
+From the repository root, check the original aggregate with Python 3.10 or newer.
+
+```powershell
+python -B tools/studio_landmarks.py --study $study --check
+```
+
+### Recheck the architecture snapshot
 
 Studio loads a reviewed aggregate snapshot of [#99](../../docs/ARCHITECTURE_COMPARISON.md). It needs
 no private files, Python or API. The normal build loads the results summary on navigation and
