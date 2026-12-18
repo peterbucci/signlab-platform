@@ -210,8 +210,12 @@ export default function LandmarkResults({ hash }: { hash: string }) {
                 <b>{accuracy(after)}</b>
               </div>
             </div>
-            <p>{pair.after} fixed {delta.gains} errors and introduced {delta.losses}.</p>
-            <p>It won {delta.wins} of {before.seeds.length} runs against {pair.before}.</p>
+            <p>
+              {pair.after} fixed {delta.gains} errors and introduced {delta.losses}.
+            </p>
+            <p>
+              It won {delta.wins} of {before.seeds.length} runs against {pair.before}.
+            </p>
             <h2>Recall by sign</h2>
             <table aria-label="Recall by sign">
               <thead>
