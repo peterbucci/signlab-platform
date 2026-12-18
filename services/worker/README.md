@@ -28,6 +28,11 @@ architecture fixed and changes the features. It checks synchronized coverage bef
 preserves the common split and reports missing inputs separately on the full cohort.
 Run `uv run --locked pytest -q -k landmark` for the synthetic checks.
 
+The [model and landmark comparison](../../docs/CROSS_STUDY.md#repeat-the-comparison)
+refits three classifiers on each of the three supported inputs. Each seed and family
+uses a batch of three isolated processes. See the [paired results](../../docs/CROSS_RESULTS.md).
+Run `uv run --locked pytest -q -k cross` for the synthetic checks.
+
 ## Extract synchronized hands and pose
 
 See the [video extraction guide](../../docs/EXTRACTION.md) for the read-only inventory,
