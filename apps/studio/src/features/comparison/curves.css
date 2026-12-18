@@ -1,0 +1,126 @@
+.curves {
+  container-type: inline-size;
+  font-variant-numeric: tabular-nums;
+}
+.curves .curve-controls,
+.curves .curve-key,
+.curves .curve-key span,
+.curves label,
+.curves [role="group"] {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.curves .curve-controls,
+.curves .curve-key {
+  flex-wrap: wrap;
+  gap: 0.6rem 1rem;
+}
+.curves h2 {
+  margin-right: auto;
+}
+.curves [role="group"] {
+  background: #edf3f3;
+  border-radius: 8px;
+  padding: 3px;
+  gap: 0;
+}
+.curves button,
+.curves select {
+  min-height: 2rem;
+  font-size: 0.84rem;
+  padding: 0.25rem 0.55rem;
+  margin: 0;
+}
+.curves button {
+  background: transparent;
+  border-color: transparent;
+  color: #41565f;
+}
+.curves button[aria-pressed="true"] {
+  background: white;
+  color: var(--accent);
+  box-shadow: 0 1px 3px #132d3929;
+}
+.curves select {
+  width: auto;
+  border-color: var(--edge);
+}
+.curves .curve-key {
+  margin: 1rem 0 1.75rem;
+  font-size: 0.8rem;
+  color: #455e68;
+}
+.curves .curve-key span::before {
+  content: "";
+  width: 1.2rem;
+  border-top: 2px solid;
+}
+.curves .curve-key span:nth-child(2)::before {
+  border-top-style: dashed;
+}
+.curves .curve-key span:last-of-type::before {
+  width: 7px;
+  height: 7px;
+  border: 2px solid;
+  border-radius: 50%;
+}
+.curves .curve-zoom {
+  color: var(--accent);
+  padding: 0;
+  margin-left: auto;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-size: inherit;
+}
+.curves .curve-plot {
+  height: clamp(11rem, 34cqw, 15rem);
+  margin: 0 0.8rem 4rem 2.75rem;
+}
+.curves .curve-plot > svg {
+  display: block;
+  cursor: crosshair;
+  overflow: visible;
+  font-size: 0.76rem;
+  fill: #52636a;
+}
+.curves input[type="range"] {
+  margin: 2rem 0 0;
+  min-height: 2rem;
+  padding: 0;
+  cursor: pointer;
+  accent-color: var(--accent);
+}
+.curves th:not(:first-child),
+.curves td {
+  text-align: right;
+}
+.curves th span {
+  display: inline-block;
+  border-radius: 50%;
+  width: 0.65rem;
+  height: 0.65rem;
+  margin-right: 0.4rem;
+}
+.curves p {
+  font-size: 0.82rem;
+  margin: 0.85rem 0 0;
+}
+@container (max-width: 30rem) {
+  .curves h2 {
+    width: 100%;
+  }
+  .curves .curve-controls {
+    justify-content: space-between;
+  }
+  .curves td,
+  .curves th {
+    padding: 0.45rem 0.15rem;
+    font-size: 0.75rem;
+    white-space: nowrap;
+  }
+  .curves th:first-child {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}

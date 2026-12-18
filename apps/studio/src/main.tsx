@@ -1,5 +1,5 @@
 import { createRoot } from "react-dom/client";
-import { Workspace } from "./features/plans/Workspace";
+import { App } from "./app/App";
 import "./studio.css";
 const root = document.getElementById("root");
-if (root) createRoot(root).render(<Workspace />);
+if (root) createRoot(root).render(<App />);

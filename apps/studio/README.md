@@ -1,4 +1,4 @@
-# Studio feature plans
+# SignLab Studio
 
 Studio runs on your computer. Open `apps/studio` with Node 24.20.0 and npm 11.19.0.
 
@@ -9,6 +9,47 @@ npm run dev
 
 Visit [http://127.0.0.1:5180](http://127.0.0.1:5180). After installation, editing and preview
 inspection work offline. The browser loads no ML runtime and sends no recordings or landmarks.
+
+## Compare model results
+
+Open [Results](http://127.0.0.1:5180/#results) from the Studio header. Switch back to **Feature
+plans** to resume an unsaved draft in the same tab. Reloading the page drops unsaved edits.
+
+The [single-hand study](../../docs/ARCHITECTURE_RESULTS.md) compares seven fresh classifiers trained
+three times each. Select up to four models, or leave one checked to inspect it alone. On a narrow
+screen, use **Edit models**. Bookmark the comparison to keep the model selection, panel, seed and
+matrix settings. All models used the same clips, split, labels and feature plan.
+
+- **By sign** compares recall. For example, Mamba improved on Please but lost ground to Dense on the
+  other four signs. Open **Why keep Dense + Attention?** for the decision rule.
+- **Confusion** shows true signs down the left and predictions across the top. Switch from counts to
+  percentages within each true sign or predicted sign. All seeds pool three predictions per clip.
+- **Seeds** pairs each run with the Dense reference trained from the same random seed. Each seed
+  changes the starting weights and training order. The split stays fixed.
+- **Training** plots accuracy or loss over time. Select a seed, zoom in or move the epoch slider
+  with the arrow keys. Circles mark the checkpoints chosen by validation accuracy.
+- **Performance** compares warmed CPU calls. Expand a model to see training time, peak memory and
+  checkpoint size. **Replay** shows a separate, previously inspected session with fixed detection
+  boundaries. Neither view measures live browser performance.
+
+### Recheck the snapshot
+
+Studio loads a reviewed aggregate snapshot of [#99](../../docs/ARCHITECTURE_COMPARISON.md). It needs
+no private files, Python or API. The normal build loads the results summary on navigation and
+requests the curve and confusion chunks only when opened. Training controls, the historical catalog
+and other studies remain separate.
+
+The operator with the original study can check the export from the repository root with Python
+3.10+.
+
+```powershell
+python -B tools/studio_results.py --study $study --check
+```
+
+Omit `--check` to regenerate the three reports in `apps/studio/resources`. The exporter verifies the
+exact study files and run grid, reconstructs counts locally, and checks the saved epochs and
+aggregate totals. It accepts only this reviewed study. Keep the source records, per-clip
+predictions, weights and logs outside the checkout.
 
 ## Try a plan
 
@@ -47,4 +88,6 @@ npm run test:browser
 Vitest compares every preset with
 [generated Python layouts](../../packages/contracts/features/layouts.json) and exercises invalid
 geometry, preview mismatches and version history. The Chromium test checks export, preview import,
-persistence, mobile width and accessibility using synthetic counts.
+persistence, mobile width and accessibility using synthetic counts. The results tests reconcile all
+21 runs and 469 epochs. Chromium also checks keyboard controls, narrow screens, refresh, draft
+preservation, hidden network requests and switching panels during a delayed chart load.

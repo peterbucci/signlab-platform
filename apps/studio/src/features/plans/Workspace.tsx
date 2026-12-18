@@ -23,7 +23,7 @@ function initialize() {
   }
 }
 
-export function Workspace() {
+export function Workspace({ hidden = false }: { hidden?: boolean }) {
   const [{ versions, error }, setHistory] = useState(initialize);
   const [source, setSource] = useState("A");
   const [name, setName] = useState("A");
@@ -64,13 +64,7 @@ export function Workspace() {
     }
   }
   return (
-    <>
-      <header>
-        <div>
-          <b>SignLab</b> Studio
-        </div>
-        <span>Local workspace</span>
-      </header>
+    <div hidden={hidden}>
       <main>
         <h1>Feature plans</h1>
         <p>Build an ordered set of landmark features. Saved versions stay in this browser.</p>
@@ -152,6 +146,6 @@ export function Workspace() {
           </aside>
         </div>
       </main>
-    </>
+    </div>
   );
 }
