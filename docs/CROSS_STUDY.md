@@ -6,6 +6,8 @@
 model time. We explicitly include A-image as a third plan before fitting because it tied
 on matched accuracy, needs no pose tracker and covers the whole validation set.
 
+See the [measured results](CROSS_RESULTS.md) for rankings, errors and browser candidates.
+
 ## Frozen design
 
 - Test whether wrist paths improve Please recall within each family, whether measuring
@@ -59,3 +61,43 @@ and temporal sampling against a non-graph control.
 - #76 cache SHA-256 `5d174ba4588fcacd7fd12ac11f94c548bcbb179a82c98aaa1990acac2c01178f`
 - Matched membership SHA-256 `1c9c0b397ab14868230907b853e3a1935f00cb526540c719ff1dc943d51a77d7`
 - Study protocol SHA-256 `ca7c629061e1e8139403d8b0c4fccd425f950724e6b4778ad8aa79224b1f3769`
+
+## Repeat the comparison
+
+Use Python 3.12 with the worker lockfile. From `services/worker`, point
+`SIGNLAB_DEV_MANIFEST` to the original approved #66 development manifest and
+`SIGNLAB_LANDMARK_CACHE` to the #76 study directory. If necessary, recreate that
+cache with the [landmark build step](LANDMARK_STUDY.md#repeat-locally). No earlier
+fit, checkpoint or prediction file is required. Reuse only the original approved
+split and inputs. The operator can check the published cache hash before freezing.
+
+```powershell
+uv sync --locked
+$env:PYTHONPATH = "$(Resolve-Path src);$(Resolve-Path ../../packages/storage/src);$(Resolve-Path ../../packages/contracts/src)"
+$study = Join-Path $env:LOCALAPPDATA ("SignLab\cross-" + [guid]::NewGuid())
+$job = @("--study", $study, "--cache", $env:SIGNLAB_LANDMARK_CACHE, "--manifest", $env:SIGNLAB_DEV_MANIFEST)
+$pin = uv run --locked python -m signlab_worker.cross_study freeze @job
+if ($LASTEXITCODE -ne 0) { throw "Freeze failed" }
+Get-Content "$study\protocol.json" -Raw
+```
+
+Save the printed protocol digest separately. The environment and source versions are
+part of it. To resume, restore the same `$job` and `$pin`. A changed input, edited
+protocol or incompatible environment blocks reuse.
+
+```powershell
+uv run --locked python -m signlab_worker.cross_study run @job --protocol-sha256 $pin
+if ($LASTEXITCODE -ne 0) { throw "Incomplete grid" }
+uv run --locked python -m signlab_worker.cross_study report @job --protocol-sha256 $pin
+if ($LASTEXITCODE -ne 0) { throw "Report failed" }
+Get-FileHash "$study\validation.json" -Algorithm SHA256
+```
+
+Each batch claims its three output directories exclusively. Completed batches are
+verified on resume. If a process fails, times out or leaves a partial batch, preserve
+the directory for investigation. A new attempt requires a fresh study directory.
+The reporter checks all run receipts and saved checkpoint digests. It can verify
+the same report again without overwriting it. Only the reviewed aggregate from
+the original runs belongs in Studio. Fresh timings change the report digest.
+
+Run `uv run --locked pytest -q -k cross` to test the grid with synthetic data.

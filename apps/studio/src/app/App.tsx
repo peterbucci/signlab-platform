@@ -2,8 +2,23 @@ import { lazy, Suspense, useEffect, useSyncExternalStore } from "react";
 import { Workspace } from "../features/plans/Workspace";
 import { LoadBoundary } from "./LoadBoundary";
 
-const Results = lazy(() => import("../features/comparison/Results"));
-const LandmarkResults = lazy(() => import("../features/comparison/LandmarkResults"));
+const studies = [
+  {
+    route: "#results",
+    label: "Model architectures",
+    View: lazy(() => import("../features/comparison/Results")),
+  },
+  {
+    route: "#landmarks",
+    label: "Landmark study",
+    View: lazy(() => import("../features/comparison/LandmarkResults")),
+  },
+  {
+    route: "#grid",
+    label: "Models × inputs",
+    View: lazy(() => import("../features/comparison/GridResults")),
+  },
+];
 
 function subscribe(listener: () => void) {
   window.addEventListener("hashchange", listener);
@@ -13,8 +28,8 @@ function subscribe(listener: () => void) {
 export function App() {
   const hash = useSyncExternalStore(subscribe, () => window.location.hash);
   const route = hash.split("?")[0];
-  const landmarks = route === "#landmarks";
-  const results = route === "#results" || landmarks;
+  const study = studies.find((s) => s.route === route);
+  const results = !!study;
   useEffect(() => {
     document.title = (results ? "Results" : "Feature plans") + " · SignLab Studio";
   }, [results]);
@@ -37,19 +52,22 @@ export function App() {
       </header>
       {/* Keep drafts, preview files and in-progress edits intact across navigation. */}
       <Workspace hidden={results} />
-      {results && (
+      {study && (
         <main className="results">
           <nav className="study-links" aria-label="Results by study">
-            <a href={landmarks ? "#results" : hash} aria-current={!landmarks ? "page" : undefined}>
-              Model architectures
-            </a>
-            <a href={landmarks ? hash : "#landmarks"} aria-current={landmarks ? "page" : undefined}>
-              Landmark study
-            </a>
+            {studies.map((s) => (
+              <a
+                key={s.route}
+                href={s === study ? hash : s.route}
+                aria-current={s === study ? "page" : undefined}
+              >
+                {s.label}
+              </a>
+            ))}
           </nav>
           <LoadBoundary key={route}>
             <Suspense fallback={<p role="status">Loading results…</p>}>
-              {landmarks ? <LandmarkResults hash={hash} /> : <Results hash={hash} />}
+              <study.View hash={hash} />
             </Suspense>
           </LoadBoundary>
         </main>

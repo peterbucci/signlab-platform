@@ -51,6 +51,21 @@ From the repository root, check the original aggregate with Python 3.10 or newer
 python -B tools/studio_landmarks.py --study $study --check
 ```
 
+### Compare models across all three inputs
+
+Open [Models × inputs](http://127.0.0.1:5180/#grid) to see how each model ranks with the hand alone,
+the wrist path in the camera frame or the wrist path relative to the shoulders.
+
+1. Select a score. The filled cell shows the selection and the outlined cell shows its reference.
+2. Use **Compare with** to keep the model or the input fixed. The comparison counts errors fixed and
+   introduced on the same clips with matching seeds. Selecting the reference reverses the pair.
+3. Switch between **Matched clips** and **Full set**. Expand **Confusions and misses** to see wrong
+   predictions separately from missing inputs. Bookmark the comparison to keep both choices and the
+   clip set.
+
+The [study report](../../docs/CROSS_RESULTS.md) explains the selection rule and shared CPU timing.
+Studio loads only the reviewed development aggregate for this study when you open the view.
+
 ### Recheck the architecture snapshot
 
 Studio loads a reviewed aggregate snapshot of [#99](../../docs/ARCHITECTURE_COMPARISON.md). It needs
