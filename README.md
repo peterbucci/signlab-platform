@@ -20,12 +20,16 @@ Under **Evaluation**, choose [**Guided Recognition Test**](apps/demo/README.md#g
 
 Follow the [setup and verification guide](apps/demo/README.md) to run either mode without a research API. See the [route and feature matrix](docs/ARCHITECTURE.md#browser-routes-and-data-flow) for how the public and local builds differ.
 
-## Compare the seven classifiers
+## Compare classifiers and landmark inputs
 
 From `apps/studio`, run `npm ci` and `npm run dev` with the Node and npm versions above.
 Open [Results](http://127.0.0.1:5180/#results) to explore the 21 fresh runs in the
 [single-hand study](docs/ARCHITECTURE_RESULTS.md). Start with **Please** under **By sign**,
 then open **Confusion** to see how often each model predicted **Thank you** instead.
+
+Switch to [Landmark study](http://127.0.0.1:5180/#landmarks) to see what happened when
+the same classifier could also track the wrist. The [landmark report](docs/LANDMARK_RESULTS.md)
+explains which clips supported each of the ten input plans.
 The [Studio guide](apps/studio/README.md#compare-model-results) explains the views and data.
 
 ## Open an old experiment

@@ -1,0 +1,141 @@
+.pair-picker h2 {
+  padding: 1.25rem 1.25rem 0;
+}
+.pair-picker p {
+  padding: 0.25rem 1.25rem 1rem;
+}
+.pair-picker a {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  align-items: center;
+  text-decoration: none;
+  border-top: 1px solid var(--edge);
+  padding: 1rem 1.25rem;
+  color: #244151;
+  font-size: 0.93rem;
+}
+.pair-picker a:last-child {
+  border-radius: 0 0 14px 14px;
+}
+.pair-picker a:hover,
+.pair-picker a[aria-current] {
+  background: #eff8f6;
+  color: var(--accent);
+}
+.pair-picker a[aria-current] {
+  box-shadow: inset 4px 0 var(--accent);
+}
+.landmarks small {
+  display: block;
+  color: #52636a;
+  font-weight: 400;
+}
+.landmarks nav {
+  justify-content: start;
+  gap: 1.8rem;
+}
+.pair-scores {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  font-weight: 600;
+  font-size: 0.9rem;
+  color: #405d68;
+  margin-bottom: 0.5rem;
+}
+.pair-scores div {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.pair-scores b {
+  font-size: clamp(1.4rem, 4vw, 2rem);
+  color: #142f40;
+}
+.pair-scores div:last-child b {
+  color: var(--accent);
+}
+.landmarks .report h2 {
+  margin-top: 1.25rem;
+}
+.landmarks table {
+  margin-top: 0.35rem;
+  font-size: 0.9rem;
+}
+.landmarks th:not(:first-child),
+.landmarks td {
+  text-align: right;
+}
+.landmarks tbody th::first-letter {
+  text-transform: uppercase;
+}
+.change {
+  display: flex;
+  align-items: center;
+  justify-content: end;
+  color: var(--accent);
+  font-weight: 600;
+  position: relative;
+}
+.change[data-loss="true"] {
+  color: #a04321;
+}
+.change span {
+  position: absolute;
+  inset: 0 4.5rem 0 0.5rem;
+}
+.change span::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  height: 100%;
+  border-left: 1px solid #899fa6;
+}
+.change i {
+  position: absolute;
+  top: 25%;
+  height: 50%;
+  left: 50%;
+  background: currentColor;
+  border-radius: 2px;
+}
+.change[data-loss="true"] i {
+  left: auto;
+  right: 50%;
+}
+@media (min-width: 561px) {
+  .landmarks .report > table th:last-child {
+    width: 36%;
+  }
+}
+@media (max-width: 560px) {
+  .landmarks nav {
+    display: flex;
+    justify-content: space-between;
+    gap: 0;
+  }
+  .landmarks nav a {
+    font-size: 0.78rem;
+  }
+  .landmarks .report table {
+    font-size: 0.73rem;
+  }
+  .change span {
+    display: none;
+  }
+  .pair-picker h2 {
+    padding: 0.9rem 0.9rem 0;
+  }
+  .pair-picker p {
+    padding: 0.2rem 0.9rem 0.65rem;
+    font-size: 0.83rem;
+  }
+  .pair-picker a {
+    padding: 0.55rem 0.9rem;
+    font-size: 0.85rem;
+  }
+  .pair-scores {
+    font-size: 0.78rem;
+    gap: 0.6rem;
+  }
+}
