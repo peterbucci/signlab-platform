@@ -127,12 +127,23 @@ function atSizes(exercise) {
 
 async function visit(page, stage) {
   stage("keyboard navigation");
-  const example = page.getByRole("link", { name: "Try an example", exact: true });
+  const example = page.getByRole("link", { name: "Try the landmark demo", exact: true });
   await example.waitFor();
-  await tabTo(page, example, 8);
+  await audit(page, "overview");
+  await tabTo(page, page.getByRole("link", { name: "Skip to content" }));
+  await page.keyboard.press("Enter");
+  await page.locator("main:focus").waitFor();
+  await tabTo(page, example, 2);
   await page.keyboard.press("Enter");
   await page.locator("main h1:focus").waitFor();
-  await tabTo(page, page.getByRole("link", { name: /Overview/ }));
+  check(
+    await page
+      .locator(".steps b")
+      .evaluateAll((numbers) =>
+        numbers.every((number) => number.getBoundingClientRect().height < 32),
+      ),
+    "demo.layout.stepLabels",
+  );
   const instructions = page.getByRole("status");
   const steps = page.getByRole("group", { name: "Gesture step" });
   const top = () => steps.evaluate((el) => el.getBoundingClientRect().top + scrollY);
@@ -148,6 +159,42 @@ async function visit(page, stage) {
       check(/outward/i.test(await instructions.innerText()), "demo.layout.instructions");
       await audit(page, "example");
     }
+  }
+  await tabTo(page, page.locator("summary"));
+  await page.keyboard.press("Enter");
+  await page.locator("details[open]").waitFor();
+  await tabTo(page, page.getByRole("button", { name: "Play illustration" }));
+  const slider = page.getByRole("slider");
+  await tabTo(page, slider);
+  await page.keyboard.press("Home");
+  await page.keyboard.press("ArrowRight");
+  check((await slider.inputValue()) === "0.1", "demo.layout.seek");
+  await tabTo(page, page.getByRole("button", { name: "Restart" }));
+  await tabTo(page, page.getByRole("button", { name: "Hide lines" }));
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "Show lines" }).waitFor();
+  for (const name of ["Studio", "Engineering", "Research", "About"]) {
+    stage(name);
+    const menu = page.getByRole("button", { name: "Menu", exact: true });
+    if (await menu.isVisible()) {
+      await menu.focus();
+      await page.keyboard.press("Enter");
+      if (name === "Studio") await audit(page, "menu");
+    }
+    const link = page.getByRole("navigation").getByRole("link", { name, exact: true });
+    await link.focus();
+    await page.keyboard.press("Enter");
+    await page.locator("main h1:focus").waitFor();
+    if (name === "Studio") {
+      await tabTo(page, page.getByRole("button", { name: "Select the data" }));
+      await tabTo(page, page.getByRole("button", { name: "Configure a run" }));
+      await page.keyboard.press("Space");
+      await page.getByRole("status").filter({ hasText: "Seeds" }).waitFor();
+      await tabTo(page, page.getByRole("button", { name: "Next chapter" }), 3);
+      await page.keyboard.press("Enter");
+      await page.getByRole("status").filter({ hasText: "Independent test" }).waitFor();
+    }
+    await audit(page, name.toLowerCase());
   }
   check(await page.evaluate(() => window.__camera.calls === 0), "demo.layout.camera");
 }

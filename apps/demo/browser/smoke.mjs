@@ -68,7 +68,7 @@ async function checkPublicPage(page) {
 await run(
   "public site without camera or research tools",
   () => serve(release),
-  async ({ page, server, step }) => {
+  async ({ page, server, step, traffic }) => {
     let workers = 0;
     page.on("worker", () => workers++);
     // The shared context already limits URLs to exact paths in the release.
@@ -81,13 +81,13 @@ await run(
 
     step("public home and camera-free example");
     await page.setViewportSize({ width: 320, height: 800 });
-    const example = page.getByRole("link", { name: "Try an example", exact: true });
+    const example = page.getByRole("link", { name: "Try the landmark demo", exact: true });
     const hello = page.getByRole("heading", { level: 1, name: /hello/i });
     await page.goto(server.origin);
     await example.waitFor();
     await checkPublicPage(page);
     await example.click();
-    await page.waitForURL("**/#/example");
+    await page.waitForURL("**/#/demo");
     await hello.waitFor();
     await checkPublicPage(page);
     await page.reload();
@@ -107,8 +107,39 @@ await run(
     await page.setViewportSize({ width: 1024, height: 800 });
     const nav = page.getByRole("navigation", { name: "Main" });
     await nav.getByRole("link", { name: "About" }).click();
-    await page.getByRole("link", { name: "Back to demo" }).click();
+    await page.getByRole("link", { name: "SignLab home" }).click();
     await example.waitFor();
+
+    step("offline navigation, touch controls and playback without services");
+    const requests = traffic.requests;
+    await page.context().setOffline(true);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByRole("button", { name: "Hide lines" }).tap();
+    check((await page.locator("figure polyline").count()) === 0, "demo.public.lines");
+    await compactNavigation(page, "Studio", "studio", true);
+    await page.getByRole("button", { name: "Check the camera" }).tap();
+    await page.getByRole("status").filter({ hasText: "Recording" }).waitFor();
+    await checkPublicPage(page);
+    await compactNavigation(page, "Engineering", "engineering", true);
+    await checkPublicPage(page);
+    await compactNavigation(page, "Demo", "demo", true);
+    await page.getByRole("button", { name: "Play illustration" }).tap();
+    await page.waitForFunction(() => Number(document.querySelector("input").value) > 0);
+    await page.getByRole("button", { name: "Pause illustration" }).tap();
+    await page.getByRole("button", { name: "Restart" }).tap();
+    check((await page.getByRole("slider").inputValue()) === "0", "demo.public.restart");
+    await page.getByRole("button", { name: "Play illustration" }).tap();
+    await compactNavigation(page, "Research", "research", true);
+    await compactNavigation(page, "About", "about", true);
+    await checkPublicPage(page);
+    await page.getByRole("link", { name: "SignLab home" }).tap();
+    await example.waitFor();
+    check(traffic.requests === requests, "demo.public.offline");
+    await page.context().setOffline(false);
+    await page.goto("about:blank");
+    await page.goto(server.origin + "/#/example");
+    await hello.waitFor();
+    await checkPublicPage(page);
 
     step("private bookmarks and direct requests");
     for (const route of localRoutes) {

@@ -1,3 +1,6 @@
+import { useState, type ReactNode } from "react";
+import { Button } from "../ui/Controls";
+
 // Schematic positions in wrist-relative drawing units. No capture or tracking data.
 const fingers = [
   [
@@ -31,66 +34,150 @@ const fingers = [
     [94, -192],
   ],
 ] as const;
-const poses = [
-  "translate(282 132) rotate(-61) scale(.43)",
-  "translate(320 157) rotate(-14) scale(.43)",
-  "translate(308 238) rotate(161) scale(.43)",
-];
 
-export function HandDiagram({ step }: { step?: number }) {
-  const overview = step === undefined;
+// Hold the opening pose, move outward and then lower the hand to rest.
+// Keep the fingertips inside the frame throughout the final rotation.
+function pose(seconds: number) {
+  const move = Math.max(0, Math.min(1, (seconds - 1.5) / 3.3));
+  const finish = Math.max(0, (seconds - 4.8) / 1.2);
+  const x = 294 + 67 * move - 24 * finish;
+  const y = 142 + 25 * move + 81 * finish;
+  const angle = -63 + 47 * move + 166 * finish;
+  return `translate(${x} ${y}) rotate(${angle}) scale(.51)`;
+}
+
+const lines = (
+  <>
+    <polyline
+      points={fingers
+        .slice(1)
+        .map((f) => f[0].join(","))
+        .join(" ")}
+    />
+    {fingers.map((finger, i) => (
+      <polyline
+        key={i}
+        points={(i === 2 || i === 3 ? "" : "0,0 ") + finger.map((p) => p.join(",")).join(" ")}
+      />
+    ))}
+  </>
+);
+
+const points = [[0, 0], ...fingers.flat()].map(([x, y], i) => (
+  <circle
+    key={i}
+    cx={x}
+    cy={y}
+    r={i % 4 === 0 ? 8 : 5.8}
+    fill={i % 4 === 0 ? "#ffcb80" : "#defdf0"}
+  />
+));
+
+export function HandDiagram({
+  seconds,
+  showLines,
+  children,
+}: {
+  seconds?: number;
+  showLines: boolean;
+  children: ReactNode;
+}) {
+  const overview = seconds === undefined;
   return (
-    <figure>
-      <figcaption>
-        <span>{overview ? "Hand landmarks" : "Hello · Illustration"}</span>
-        <span>{overview ? "21 points" : `0${step + 1} / 03`}</span>
+    <figure className="frame">
+      <figcaption className="between">
+        <span className="eyebrow">
+          <span className="indicator" />
+          {overview ? "Hand landmarks" : "Hello · Illustration"}
+        </span>
+        <span className="eyebrow">{overview ? "21 points" : "3 stages"}</span>
       </figcaption>
       <svg
-        viewBox="0 0 440 365"
+        viewBox="0 0 520 390"
         role="img"
         aria-label={
           overview
             ? "Open hand with a dot at the wrist and four points on each finger"
-            : "Illustration of the hand position for the selected step"
+            : "Illustrated Hello gesture from forehead to rest"
         }
       >
-        <g stroke="#8bbeb5" strokeWidth="1.5" fill="none">
+        <defs>
+          <pattern id="dots" x="4" y="5" width="16" height="16" patternUnits="userSpaceOnUse">
+            <circle cx="2" cy="2" r=".9" fill="#76b7a5" opacity=".38" />
+          </pattern>
+        </defs>
+        <rect width="520" height="390" fill="url(#dots)" />
+        <g stroke="#63978b" strokeWidth="1.4" fill="none">
+          <path d="M32 56V32h24m408 0h24v24M32 334v24h24m408 0h24v-24" />
           {overview ? (
-            <path d="M30 52v-22h22m336 0h22v22M30 313v22h22m336 0h22v-22" />
+            <>
+              <circle cx="260" cy="195" r="159" strokeDasharray="4 8" opacity=".48" />
+              <circle cx="260" cy="195" r="117" opacity=".24" />
+              <path d="M137 197H74m191 131h123m-91-270h112" strokeDasharray="3 4" />
+              <g fill="#aee8d9" stroke="none" fontSize="13" fontFamily="monospace">
+                <text x="73" y="187">
+                  04
+                </text>
+                <text x="390" y="49">
+                  12
+                </text>
+                <text x="390" y="334">
+                  00
+                </text>
+              </g>
+            </>
           ) : (
             <>
-              <path d="M19 349v-32q3-52 62-67l28-9q19-6 19-32 M196 209q0 26 20 32l28 9q59 15 61 67v32" />
-              <path d="M99 143C84 23 240 23 225 143c-5 36-35 80-63 80s-58-44-63-80Z" />
-              <path d="M121 134q8-5 17 0m47 0q8-5 17 0m-40 3-5 22h8m-17 21q14 10 28 0" />
-              <path d="M282 132 Q307 132 320 157Q338 194 308 238" strokeDasharray="4 6" />
+              <path
+                stroke="#94c9ba"
+                strokeWidth="2"
+                d="M56 350v-35q2-42 62-66l26-10q23-9 20-39 M224 200q0 32 21 39l28 10q58 20 61 66v35M128 133C112 12 279 12 261 133c-5 43-37 84-67 84s-61-41-66-84Z M151 129q8-6 17 0m47 0q8-6 17 0m-39 4-5 22h8m-20 21q17 12 33 0"
+              />
+              <path
+                d="M294 142L361 167L337 248"
+                stroke="#ffcc83"
+                strokeDasharray="6 6"
+                strokeWidth="2"
+              />
             </>
           )}
         </g>
-        <g transform={overview ? "translate(220 318) rotate(7)" : poses[step]}>
-          <g stroke="#7ce0c5" strokeWidth={overview ? 3 : 6} strokeLinejoin="round" fill="none">
-            <polyline
-              points={fingers
-                .slice(1)
-                .map((f) => f[0].join(","))
-                .join(" ")}
-            />
-            {fingers.map((finger, i) => (
-              <polyline
-                key={i}
-                points={
-                  (i === 2 || i === 3 ? "" : "0,0 ") + finger.map((p) => p.join(",")).join(" ")
-                }
+        <g transform={overview ? "translate(265 328) rotate(10) scale(1.03)" : pose(seconds)}>
+          {showLines && (
+            <g fill="none" strokeLinejoin="round" strokeLinecap="round">
+              <path
+                d="M0 0 -43 -31 -50 -110 -12 -121 23 -115 55 -98Z"
+                fill="#80eac2"
+                opacity=".08"
               />
-            ))}
-          </g>
-          <g fill="#d8ff87" stroke="#113c38" strokeWidth={overview ? 2 : 3}>
-            {fingers.flat().map(([x, y], i) => (
-              <circle key={i} cx={x} cy={y} r={overview ? 6.8 : 11} />
-            ))}
-            <circle r={overview ? 8 : 13} />
+              <g stroke="#42d8ac" strokeWidth="14" opacity=".11">
+                {lines}
+              </g>
+              <g stroke="#72e4bd" strokeWidth="3.5">
+                {lines}
+              </g>
+            </g>
+          )}
+          <g stroke="#0d413b" strokeWidth="2">
+            {points}
           </g>
         </g>
       </svg>
+      {children}
     </figure>
+  );
+}
+
+export function HandOverview() {
+  const [show, setShow] = useState(true);
+  return (
+    <HandDiagram showLines={show}>
+      <div className="between tools">
+        <span className="legend">Wrist &amp; fingertips</span>
+        <Button className="btn" onClick={() => setShow(!show)}>
+          {show ? "Hide" : "Show"} lines
+        </Button>
+      </div>
+    </HandDiagram>
   );
 }
