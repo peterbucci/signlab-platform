@@ -23,6 +23,16 @@
 !services/api/uv.lock
 !services/api/src/signlab_api/*.py
 !services/api/tests/test_api.py
+!services/api/tests/test_catalog.py
+!packages/storage/src/signlab_storage/*.py
+!packages/storage/migrations/*.sql
+!packages/contracts/desktop/desktop-pos-vel-30-v1.json
+!packages/contracts/desktop/desktop-pos-vel-30-v2.json
+!legacy/runs.js
+!tests/archive_reference.json
+!tools/catalog.py
+!tools/experiments.py
+!tools/verify_archive.py
 !services/worker/pyproject.toml
 !services/worker/uv.lock
 !services/worker/src/signlab_worker/runner.py
