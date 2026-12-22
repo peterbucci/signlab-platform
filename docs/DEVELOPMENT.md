@@ -1,6 +1,6 @@
 # SignLab development baseline
 
-For current development on the #18 branch, see [private stack startup and checks](STACK.md).
+For current development see [private stack startup](STACK.md) and [catalog recovery](CATALOG.md).
 The pinned #108 revision below remains a historical reproduction target.
 
 Verified 2026-12-22 on Windows x64 at [main after #106](https://github.com/peterbucci/signlab-platform/commit/90457967da7f5c5c6401055a1442b69a3aa4b18e).
@@ -85,7 +85,7 @@ and research checkpoints separate. The offline catalog opens from [experiments.h
 The [storage CLI](../packages/storage/README.md) indexes private files and verifies immutable
 outputs. The [worker CLI](../services/worker/README.md) runs extraction and offline experiments
 on demand. Neither requires a daemon. The #18 development API and PostgreSQL health check
-are separate from these CLIs. No domain migrations run yet. Do not start the historical prototype
+are separate from these CLIs. The private stack applies its own versioned migrations. Do not start the historical prototype
 or apply its migrations to SignLab Platform. The [two-product plan](https://github.com/peterbucci/signlab-platform/pull/115)
 keeps the visitor website independent and ultimately integrates private tools into Studio.
 The standalone launcher remains available through the #87 and #114 acceptance and rollback gates.

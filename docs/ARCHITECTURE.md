@@ -8,13 +8,13 @@ SignLab will have two user-facing applications: the public **SignLab website** a
 
 The public model-free site has no private API dependency, model, camera permission or upload. A separately approved live build may distribute exactly one reviewed bundle and run on device with explicit camera start. Studio owns the guided experiment lifecycle, including independent evaluation and selected live recognition. Once recognition assets are ready, its camera workers remain independent of FastAPI, PostgreSQL and the training worker; no network or database request is on the frame-to-decision path. Explicitly opted-in results or recordings may be registered after capture through independent, authenticated API requests.
 
-**Planned infrastructure.** PostgreSQL will be the system of record for datasets and versions, extraction and preprocessing outputs, grouped splits, feature plans, training configurations, job attempts/events, trained model versions, evaluation datasets and runs, metrics and lineage. Large artifacts remain in managed private storage addressed by opaque IDs and digests. Each successful stage registers a reproducible output that the next stage selects; import/export is optional, never the ordinary pipeline transport. FastAPI validates requests and serves metadata; durable Python workers execute heavyweight jobs. See the [delivery roadmap](ROADMAP.md) for acceptance and release ordering.
+**Target workflow.** PostgreSQL records versioned metadata and lineage. Large artifacts stay in private storage under opaque IDs and digests. Each managed stage will register a reproducible output for the next stage. File import and export remain optional. Durable workers and persisted events are upcoming steps in the [delivery roadmap](ROADMAP.md).
 
-**Implemented development stack (#18).** The [Compose launcher](STACK.md) serves the existing
-Studio build alongside a single-process FastAPI service, disposable PostgreSQL and a separate
-bounded synthetic consumer. The API checks database connectivity and holds one volatile job.
-The current Studio views still use local plans and aggregate results. The database has no
-domain tables. #19 owns the catalog and migrations, #20 durable dispatch and #21 progress.
+**Implemented development stack (#18–#19).** The [Compose launcher](STACK.md) serves Studio,
+FastAPI, persistent PostgreSQL and a separate bounded synthetic consumer. A one-shot owner
+process migrates and verifies the [catalog](CATALOG.md). The API reads metadata projections
+and holds one volatile synthetic job. Studio still uses local plans and aggregate results.
+Durable dispatch and progress remain in #20 and #21.
 
 ## Current browser implementation (before consolidation)
 
@@ -80,7 +80,7 @@ Load an allowlisted manifest pinned by digest. Stage and verify all required fil
 
 ## Research workspace
 
-The diagram describes the planned service architecture. Today [Studio](../apps/studio/README.md) edits plans and shows aggregate results including the [model grid](CROSS_RESULTS.md). The [worker](../services/worker/README.md) and [storage](../packages/storage/README.md) remain usable from the command line. Only synthetic jobs cross the development API. Database migrations and the managed research pipeline remain planned.
+The diagram describes the planned service architecture. Today [Studio](../apps/studio/README.md) edits plans and shows aggregate results including the [model grid](CROSS_RESULTS.md). The [worker](../services/worker/README.md) and [storage](../packages/storage/README.md) remain usable from the command line. The catalog API reads migrated metadata. Only synthetic jobs cross the development queue.
 
 ```mermaid
 flowchart TD

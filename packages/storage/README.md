@@ -2,7 +2,9 @@
 
 Register recordings, pre-extracted landmarks and model files in place. Publish processed
 data separately and find a verified version again after moving a source directory. This
-Python 3.12 package runs locally with the standard library. It needs no database or ML runtime.
+Python 3.12 file store runs locally with the standard library. The optional
+[catalog integration](../../docs/CATALOG.md) uses psycopg with PostgreSQL 17. Use
+`uv sync --locked --no-dev` for the standalone CLI or add `--extra catalog` for administration.
 
 ## Try it with synthetic files
 

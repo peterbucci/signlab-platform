@@ -1,22 +1,23 @@
-# Run through tools/studio.py to supply fresh credentials for this disposable stack.
+# tools/studio.py keeps credentials outside Git and reuses the named development volume.
 services:
   postgres:
     image: postgres:17-alpine
     environment:
       POSTGRES_USER: signlab
       POSTGRES_PASSWORD: ${SIGNLAB_DB_PASSWORD:?use tools/studio.py}
-    tmpfs:
-      - /var/lib/postgresql/data
+    volumes:
+      - catalog-data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "signlab"]
       interval: 2s
       timeout: 3s
       retries: 20
 
-  api:
+  migrate:
     build:
       context: .
       dockerfile: services/api/Dockerfile
+      target: catalog
     depends_on:
       postgres:
         condition: service_healthy
@@ -25,6 +26,21 @@ services:
       PGDATABASE: signlab
       PGUSER: signlab
       PGPASSWORD: ${SIGNLAB_DB_PASSWORD:?use tools/studio.py}
+      SIGNLAB_READER_PASSWORD: ${SIGNLAB_READER_PASSWORD:?use tools/studio.py}
+
+  api:
+    build:
+      context: .
+      dockerfile: services/api/Dockerfile
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      PGHOST: postgres
+      PGDATABASE: signlab
+      PGUSER: signlab_reader
+      PGPASSWORD: ${SIGNLAB_READER_PASSWORD:?use tools/studio.py}
+      SIGNLAB_CATALOG_TOKEN: ${SIGNLAB_CATALOG_TOKEN:?use tools/studio.py}
       SIGNLAB_TOKEN: ${SIGNLAB_TOKEN:?use tools/studio.py}
     ports:
       - "127.0.0.1:${SIGNLAB_API_PORT:-8000}:8000"
@@ -65,3 +81,6 @@ services:
       interval: 3s
       timeout: 3s
       retries: 10
+
+volumes:
+  catalog-data:

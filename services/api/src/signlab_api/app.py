@@ -1,4 +1,4 @@
-"""Single-process development API. No artifact, training or durable queue access."""
+"""Read-only catalog and single-process synthetic queue. No artifact files or training."""
 
 import os
 import secrets
@@ -16,6 +16,8 @@ from signlab_contracts.synthetic import Assignment, SyntheticInput, SyntheticOut
 from starlette.middleware.base import RequestResponseEndpoint
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from signlab_api.catalog import router as catalog
+
 
 class Run(BaseModel):
     run_id: str
@@ -27,7 +29,10 @@ def probe_database() -> bool:
     # Standard libpq environment. Keep connection and query failures out of responses.
     try:
         with psycopg.connect(connect_timeout=2, options="-c statement_timeout=2000") as db:
-            return db.execute("SELECT 1").fetchone() == (1,)
+            return db.execute("SELECT count(*),max(version) FROM catalog_migration").fetchone() == (
+                4,
+                4,
+            )
     except psycopg.Error:
         return False
 
@@ -117,4 +122,5 @@ def create_app(check: Callable[[], bool] = probe_database) -> FastAPI:
         return current
 
     app.include_router(private)
+    app.include_router(catalog)
     return app
