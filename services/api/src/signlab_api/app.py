@@ -1,4 +1,4 @@
-"""Single-process development API. No artifact, training or durable queue access."""
+"""Read-only catalog and single-process synthetic queue. No artifact files or training."""
 
 import os
 import secrets
@@ -29,7 +29,10 @@ def probe_database() -> bool:
     # Standard libpq environment. Keep connection and query failures out of responses.
     try:
         with psycopg.connect(connect_timeout=2, options="-c statement_timeout=2000") as db:
-            return db.execute("SELECT max(version) FROM catalog_migration").fetchone() == (3,)
+            return db.execute("SELECT count(*),max(version) FROM catalog_migration").fetchone() == (
+                4,
+                4,
+            )
     except psycopg.Error:
         return False
 

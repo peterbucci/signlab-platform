@@ -104,7 +104,11 @@ def index_version(db: Database, evidence: dict[str, Any]) -> None:
                     check_token(token)
             session = None
             if clip.session_id is not None or clip.signer_id is not None:
-                session = identity("capture", digest([clip.signer_id, clip.session_id]))
+                # An unknown session must never pool every clip by the same signer.
+                missing = (
+                    (clip.recording_id or clip.landmarks_id) if clip.session_id is None else None
+                )
+                session = identity("capture", digest([clip.signer_id, clip.session_id, missing]))
                 ensure(
                     db,
                     "capture_session",

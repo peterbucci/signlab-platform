@@ -194,3 +194,22 @@ with psycopg.connect() as db, tempfile.TemporaryDirectory() as scratch:
         )
     assert returning(db, "SELECT count(*) FROM execution_job") == 0
     print("Separate training, model, validation, independent and two camera identities passed.")
+    for statement in (
+        "UPDATE artifact SET sha256 = repeat('0',64)",
+        "UPDATE training_run SET status='planned' WHERE origin='archive' AND status='running'",
+        "UPDATE camera_session SET model_id=gen_random_uuid()",
+        "UPDATE registered_model SET bundle_id=repeat('0',64)",
+        """INSERT INTO execution_job (revision_id,stage)
+           SELECT revision_id,'extraction' FROM training_run WHERE record_id='run-000354'""",
+    ):
+        try:
+            with db.transaction():
+                db.execute(statement)
+        except psycopg.errors.CheckViolation:
+            pass
+        else:
+            raise AssertionError("Identity or archive guard did not fire")
+    assert first == history(db)
+    print(
+        "Historical immutability, no archive jobs and pinned artifact/model/session checks passed."
+    )
