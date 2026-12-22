@@ -72,6 +72,8 @@ The [private storage CLI](packages/storage/README.md) registers existing recordi
 
 ## Development
 
+Start with the [verified development baseline](docs/DEVELOPMENT.md) for installation, all three current entry points and repeatable checks.
+
 | Resource | What it answers |
 | --- | --- |
 | [GitHub Issues](https://github.com/peterbucci/signlab-platform/issues) | What work is planned and how will we verify it? |
