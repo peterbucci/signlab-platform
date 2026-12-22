@@ -37,6 +37,17 @@ test("private modules and inline assets cannot enter the visitor build", async (
       'console.log(new URL("../sessions/session.ts?inline", import.meta.url));',
       /Unreviewed visitor asset/,
     ],
+    [
+      "public/main.tsx",
+      'import "../../resources/public-study-v1.json?raw";',
+      /Unreviewed public study/,
+    ],
+    [
+      "public/main.tsx",
+      'import "../../../../apps/studio/resources/grid.json";',
+      /outside the visitor application/,
+    ],
+    ["resources/public-study-v1.json", '{"participant_id":"synthetic"}', /Unreviewed public study/],
     ["ui/controls.css", '@import "../app/sessionEditor.css";', /Unreviewed visitor asset/],
     ["public/visitor.css", '@import "../app/sessionEditor.css";', /Unreviewed visitor asset/],
   ]) {
@@ -50,7 +61,11 @@ test("private modules and inline assets cannot enter the visitor build", async (
             name: "test-inject-private-import",
             enforce: "pre",
             async load(id) {
-              if (normalizePath(id).endsWith("/src/" + file)) {
+              if (normalizePath(id).endsWith("/" + file)) {
+                if (file.startsWith("resources/")) {
+                  const data = JSON.parse(await readFile(id, "utf8"));
+                  return JSON.stringify({ ...data, ...JSON.parse(injection) });
+                }
                 return injection + "\n" + (await readFile(id, "utf8"));
               }
             },
@@ -89,6 +104,13 @@ test("a public build rejects extra assets and private features in the entry chun
     "SIGNLAB_EXPERIMENTAL_SHA256",
     "dense-459-42-v2",
     "getUserMedia",
+    "signlab-cross-validation/1",
+    "signer_id",
+    "participant_id",
+    "validation_predictions",
+    "checkpoint_path",
+    "raw_landmarks",
+    "legacy/runs.js",
     "showDirectoryPicker",
     "data:application/octet-stream;base64,AA==",
   ]) {

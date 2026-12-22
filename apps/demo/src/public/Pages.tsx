@@ -1,5 +1,6 @@
 import { HandOverview } from "./HandDiagram";
 import { PageLink, SourceLink } from "./Links";
+import { ResearchPreview } from "./StudyChart";
 import { StudioTour } from "./StudioTour";
 
 export function Overview() {
@@ -62,32 +63,7 @@ export function Overview() {
           </div>
         </div>
       </section>
-      <section className="duo page">
-        <div>
-          <div className="eyebrow">Inside the research</div>
-          <h2>
-            Why does a gesture
-            <br />
-            get missed?
-          </h2>
-          <p className="lead">
-            If you sign Hello and then Yes, the system can miss the second gesture while processing
-            the first.
-          </p>
-          <div className="actions">
-            <PageLink to="/research" primary>
-              Explore the research
-            </PageLink>
-          </div>
-        </div>
-        <div className="card">
-          <h2 className="sub">Where did the signal disappear?</h2>
-          <p>
-            First check which frames reached the hand tracker. Then check where the detector split
-            the two gestures. A classifier can only label the movement it receives.
-          </p>
-        </div>
-      </section>
+      <ResearchPreview />
     </>
   );
 }
@@ -186,7 +162,7 @@ export function Engineering() {
           </p>
           <div className="row fine">
             <SourceLink file="CROSS_STUDY.md">Study protocol</SourceLink>
-            <PageLink to="/research">Research methods</PageLink>
+            <PageLink to="/research">Compare results</PageLink>
           </div>
         </section>
         <section className="card">

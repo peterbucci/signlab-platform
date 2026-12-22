@@ -120,7 +120,7 @@ describe("visitor navigation", () => {
       ["Studio", "The experiment workspace."],
       ["Demo", "Trace Hello."],
       ["Engineering", "How the pieces fit."],
-      ["Research", "Why does a gesture get missed?"],
+      ["Research", "Does wrist motion help?"],
       ["About", "Inside SignLab."],
     ]) {
       const links = within(screen.getByRole("navigation", { name: "Main" }));
@@ -169,7 +169,9 @@ describe("visitor navigation", () => {
     });
     render(<RouterProvider router={router} />);
     expect(screen.getByRole("heading", { name: "Inside SignLab." })).toBeVisible();
-    await router.navigate(-1);
+    await act(async () => {
+      await router.navigate(-1);
+    });
     expect(await screen.findByRole("heading", { name: "Trace Hello." })).toHaveFocus();
   });
 });

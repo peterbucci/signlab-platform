@@ -1,0 +1,252 @@
+{
+  "version": "signlab-public-study/1",
+  "study": 100,
+  "scope": "development-only",
+  "trainingClips": 2475,
+  "labels": [
+    "hello",
+    "no",
+    "please",
+    "thank you",
+    "yes"
+  ],
+  "clipsByLabel": {
+    "matched": [
+      139,
+      143,
+      146,
+      132,
+      133
+    ],
+    "full": [
+      139,
+      143,
+      146,
+      132,
+      134
+    ]
+  },
+  "seeds": [
+    42,
+    43,
+    44
+  ],
+  "rows": [
+    {
+      "model": "Dense + Attention",
+      "input": "Hand only",
+      "matched": {
+        "correct": [
+          656,
+          662,
+          676
+        ],
+        "missing": 0
+      },
+      "full": {
+        "correct": [
+          657,
+          663,
+          677
+        ],
+        "missing": 0
+      },
+      "parameters": 34054,
+      "checkpointBytes": 465039,
+      "medianMs": 5.62,
+      "p95Ms": 6.74
+    },
+    {
+      "model": "Dense + Attention",
+      "input": "Image path",
+      "matched": {
+        "correct": [
+          670,
+          671,
+          677
+        ],
+        "missing": 0
+      },
+      "full": {
+        "correct": [
+          671,
+          672,
+          678
+        ],
+        "missing": 0
+      },
+      "parameters": 34694,
+      "checkpointBytes": 472369,
+      "medianMs": 5.83,
+      "p95Ms": 8.38
+    },
+    {
+      "model": "Dense + Attention",
+      "input": "Shoulder path",
+      "matched": {
+        "correct": [
+          673,
+          673,
+          672
+        ],
+        "missing": 0
+      },
+      "full": {
+        "correct": [
+          673,
+          673,
+          672
+        ],
+        "missing": 3
+      },
+      "parameters": 34694,
+      "checkpointBytes": 472369,
+      "medianMs": 5.49,
+      "p95Ms": 7.79
+    },
+    {
+      "model": "Mamba",
+      "input": "Hand only",
+      "matched": {
+        "correct": [
+          669,
+          664,
+          671
+        ],
+        "missing": 0
+      },
+      "full": {
+        "correct": [
+          670,
+          665,
+          672
+        ],
+        "missing": 0
+      },
+      "parameters": 23957,
+      "checkpointBytes": 372396,
+      "medianMs": 11.52,
+      "p95Ms": 15.01
+    },
+    {
+      "model": "Mamba",
+      "input": "Image path",
+      "matched": {
+        "correct": [
+          677,
+          673,
+          683
+        ],
+        "missing": 0
+      },
+      "full": {
+        "correct": [
+          678,
+          674,
+          684
+        ],
+        "missing": 0
+      },
+      "parameters": 24197,
+      "checkpointBytes": 374681,
+      "medianMs": 11.64,
+      "p95Ms": 15.11
+    },
+    {
+      "model": "Mamba",
+      "input": "Shoulder path",
+      "matched": {
+        "correct": [
+          679,
+          673,
+          681
+        ],
+        "missing": 0
+      },
+      "full": {
+        "correct": [
+          679,
+          673,
+          681
+        ],
+        "missing": 3
+      },
+      "parameters": 24197,
+      "checkpointBytes": 374681,
+      "medianMs": 11.03,
+      "p95Ms": 14.57
+    },
+    {
+      "model": "CNN + Transformer",
+      "input": "Hand only",
+      "matched": {
+        "correct": [
+          665,
+          665,
+          668
+        ],
+        "missing": 0
+      },
+      "full": {
+        "correct": [
+          666,
+          666,
+          669
+        ],
+        "missing": 0
+      },
+      "parameters": 58181,
+      "checkpointBytes": 824786,
+      "medianMs": 11.05,
+      "p95Ms": 38.16
+    },
+    {
+      "model": "CNN + Transformer",
+      "input": "Image path",
+      "matched": {
+        "correct": [
+          680,
+          672,
+          679
+        ],
+        "missing": 0
+      },
+      "full": {
+        "correct": [
+          681,
+          673,
+          680
+        ],
+        "missing": 0
+      },
+      "parameters": 59141,
+      "checkpointBytes": 835851,
+      "medianMs": 10.02,
+      "p95Ms": 14.38
+    },
+    {
+      "model": "CNN + Transformer",
+      "input": "Shoulder path",
+      "matched": {
+        "correct": [
+          676,
+          673,
+          678
+        ],
+        "missing": 0
+      },
+      "full": {
+        "correct": [
+          676,
+          673,
+          678
+        ],
+        "missing": 3
+      },
+      "parameters": 59141,
+      "checkpointBytes": 835851,
+      "medianMs": 9.8,
+      "p95Ms": 14.36
+    }
+  ]
+}
