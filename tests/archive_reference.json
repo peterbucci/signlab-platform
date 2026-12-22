@@ -1,0 +1,26 @@
+{
+  "run-000354": {
+    "source_run_id": "20251222_154233_gru_phase_3_run_001",
+    "model_key": "causal_gru",
+    "configuration": "4d4231803a74339e99fc5f94942ae2feb3397f38faab83ef16fb6a42b7744219",
+    "metrics": "93796d7133d0f2c677dc0b300cbe6cbb57bddf835a300350baf45da4409f4416"
+  },
+  "run-000417": {
+    "source_run_id": "20251222_161016_lstm_phase_c_run_003",
+    "model_key": "causal_lstm",
+    "configuration": "745abec1fbef7c80e44590ff5210ae98fe096c5c95d2e82e299714338218c4dd",
+    "metrics": "9c9469a2095aa0e7095ed336764867e516574f281ee6167e8026e048dfe72bb4"
+  },
+  "run-000439": {
+    "source_run_id": "20251222_162425_tcn_phase_c_run_003",
+    "model_key": "causal_tcn",
+    "configuration": "31de619bc93e06e81d6361441b5c3fdac7fe6510d34e9ee00085354ce9f64833",
+    "metrics": "0d2eb77fb7cb0c1ce6346248441cbaa580c57b1f1ee0449384860d1e00ada391"
+  },
+  "run-000459": {
+    "source_run_id": "20251222_163528_mamba_phase_c_run_001",
+    "model_key": "mamba",
+    "configuration": "6eb40d16aa1be2708ee759a4724ff5fb96ae9fe129873647c1626f4b6a60439e",
+    "metrics": "81f36473ea00a830ae64fee0f42c51ea99c1cd1111cc860ee8a7648be3ff8dec"
+  }
+}
