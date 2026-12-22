@@ -1,6 +1,6 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { createMemoryRouter, MemoryRouter, RouterProvider } from "react-router-dom";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { VisitorApp } from "./VisitorApp";
 
 function visit(path: string) {
@@ -12,11 +12,11 @@ function visit(path: string) {
 }
 
 describe("public illustration", () => {
-  it("lets visitors step through Hello and return to the five-gesture overview", () => {
+  it("lets visitors step through Hello and return to the overview", () => {
     const { container } = visit("/");
-    expect(container.querySelectorAll("figure circle")).toHaveLength(21);
-    fireEvent.click(screen.getByRole("link", { name: "Try an example" }));
-    expect(screen.getByRole("heading", { name: "Hello" })).toBeVisible();
+    expect(container.querySelectorAll("figure g[transform] circle")).toHaveLength(21);
+    fireEvent.click(screen.getByRole("link", { name: "Try the landmark demo" }));
+    expect(screen.getByRole("heading", { name: "Trace Hello." })).toBeVisible();
     const description = screen.getByRole("status");
     expect(description).toHaveAttribute("aria-atomic", "true");
     for (const [name, text] of [
@@ -25,6 +25,7 @@ describe("public illustration", () => {
       ["Finish", "rest"],
     ] as const) {
       const button = screen.getByRole("button", { name });
+      expect(button).toHaveAccessibleDescription(new RegExp(text));
       button.focus();
       fireEvent.click(button);
       expect(button).toHaveFocus();
@@ -33,16 +34,16 @@ describe("public illustration", () => {
       expect(description).toHaveTextContent(text);
     }
     fireEvent.click(screen.getByRole("link", { name: /Overview/ }));
-    expect(screen.getAllByRole("listitem")).toHaveLength(5);
+    expect(screen.getByText("5 isolated signs")).toBeVisible();
   });
 
   it.each(["/sessions", "/accuracy", "/replay", "/guide", "/sessions?example=1"])(
     "resolves %s to the public home page",
     async (path) => {
       const { container } = visit(path);
-      expect(await screen.findByRole("link", { name: "Try an example" })).toBeVisible();
-      expect(container.querySelector("video,input,main button")).toBeNull();
-      expect(screen.getByRole("link", { name: "Live Demo" })).toHaveAttribute(
+      expect(await screen.findByRole("link", { name: "Try the landmark demo" })).toBeVisible();
+      expect(container.querySelector("video,input")).toBeNull();
+      expect(screen.getByRole("link", { name: "Overview" })).toHaveAttribute(
         "aria-current",
         "page",
       );
@@ -50,14 +51,77 @@ describe("public illustration", () => {
   );
 });
 
+it("keeps existing example bookmarks and provides manual playback without timers", () => {
+  visit("/example");
+  expect(screen.getByRole("link", { name: "Demo" })).toHaveAttribute("aria-current", "page");
+  const slider = screen.getByRole("slider");
+  fireEvent.change(slider, { target: { value: "4.8" } });
+  expect(screen.getByRole("status")).toHaveTextContent("Finish");
+  fireEvent.click(screen.getByRole("button", { name: "Restart" }));
+  expect(slider).toHaveProperty("valueAsNumber", 0);
+  expect(screen.getByRole("status")).toHaveTextContent("Start");
+});
+
+it("pauses, seeks, reaches the end, replays and cancels the clock when leaving", () => {
+  vi.useFakeTimers();
+  try {
+    visit("/demo");
+    const play = () => fireEvent.click(screen.getByRole("button", { name: "Play illustration" }));
+    const advance = (ms: number) =>
+      act(() => {
+        vi.advanceTimersByTime(ms);
+      });
+    const slider = screen.getByRole("slider");
+    play();
+    advance(2000);
+    expect(screen.getByRole("status")).toHaveTextContent("Move");
+    fireEvent.click(screen.getByRole("button", { name: "Pause illustration" }));
+    advance(2000);
+    expect(slider).toHaveProperty("valueAsNumber", 2);
+    play();
+    fireEvent.change(slider, { target: { value: "1" } });
+    advance(1000);
+    expect(slider).toHaveProperty("valueAsNumber", 1);
+    play();
+    advance(5000);
+    expect(slider).toHaveProperty("valueAsNumber", 6);
+    play();
+    advance(400);
+    expect(slider).toHaveProperty("valueAsNumber", 0.4);
+    const clear = vi.spyOn(window, "clearInterval");
+    fireEvent.click(screen.getByRole("link", { name: "Overview" }));
+    expect(clear).toHaveBeenCalled();
+    clear.mockRestore();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it.each(["/", "/studio"])("supports direct chapter selection and cycling at %s", (path) => {
+  visit(path);
+  const status = screen.getByRole("status");
+  expect(status).toHaveTextContent("Source manifest");
+  fireEvent.click(screen.getByRole("button", { name: "Configure a run" }));
+  expect(status).toHaveTextContent("Seeds");
+  for (const label of ["Independent test", "Recording"]) {
+    fireEvent.click(screen.getByRole("button", { name: "Next chapter" }));
+    expect(status).toHaveTextContent(label);
+  }
+  fireEvent.click(screen.getByRole("button", { name: "Start over" }));
+  expect(status).toHaveTextContent("Source manifest");
+  expect(screen.getByRole("button", { name: "Select the data", pressed: true })).toBeVisible();
+});
+
 describe("visitor navigation", () => {
   it("opens only working links and focuses the heading on each destination", () => {
     visit("/");
-    expect(document.title).toBe("Live Demo · SignLab");
+    expect(document.title).toBe("Overview · SignLab");
     for (const [name, heading] of [
-      ["Explore", "Hello"],
+      ["Studio", "The experiment workspace."],
+      ["Demo", "Trace Hello."],
+      ["Engineering", "How the pieces fit."],
       ["Research", "Why does a gesture get missed?"],
-      ["About", "About SignLab"],
+      ["About", "Inside SignLab."],
     ]) {
       const links = within(screen.getByRole("navigation", { name: "Main" }));
       fireEvent.click(links.getByRole("link", { name }));
@@ -75,9 +139,9 @@ describe("visitor navigation", () => {
       "href",
       "https://github.com/peterbucci/signlab-platform",
     );
-    fireEvent.click(screen.getByRole("link", { name: "Back to demo" }));
+    fireEvent.click(screen.getByRole("link", { name: "SignLab home" }));
     expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
-    expect(screen.getByRole("link", { name: "Try an example" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "Try the landmark demo" })).toBeVisible();
   });
 
   it("dismisses the menu on Escape, outside interaction or navigation", () => {
@@ -101,11 +165,11 @@ describe("visitor navigation", () => {
 
   it("returns focus to the page heading after Back", async () => {
     const router = createMemoryRouter([{ path: "*", element: <VisitorApp /> }], {
-      initialEntries: ["/example", "/about"],
+      initialEntries: ["/demo", "/about"],
     });
     render(<RouterProvider router={router} />);
-    expect(screen.getByRole("heading", { name: "About SignLab" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Inside SignLab." })).toBeVisible();
     await router.navigate(-1);
-    expect(await screen.findByRole("heading", { name: "Hello" })).toHaveFocus();
+    expect(await screen.findByRole("heading", { name: "Trace Hello." })).toHaveFocus();
   });
 });

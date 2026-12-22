@@ -11,16 +11,31 @@ npm ci
 
 Run `npm run dev` and open the printed URL. Use **Menu** on a narrow screen.
 
-1. Start at **Live Demo**. This version uses illustrations. It makes no predictions and never asks
-   for camera access.
-2. Choose **Try an example** or **Explore**. Step through **Start**, **Move** and **Finish** to see
-   how the tracked points move during **Hello**.
-3. Open **Research** for the study question and evaluation method. **About** explains how the system
-   works, covers its limits and links to the source. Choose **Live Demo** to return home.
+1. **Overview** introduces the platform. Toggle the lines to inspect the 21 landmarks. **Studio**
+   opens the same four-chapter storyboard with sample inputs. Pick a chapter or use **Next
+   chapter**.
+2. **Demo** illustrates **Hello**. Choose **Start**, **Move** or **Finish**, play or pause the
+   six-second sequence, drag the slider or use its arrow keys. A transcript is available. The
+   wrist-relative hand drawing comes from the original public `HandDiagram`. Poses, labels and
+   schematic artwork follow [approved Version 2](../../docs/design/v2/SignLab-Public-v2.html). No
+   participant material, prediction, camera access or model is involved.
+3. **Engineering** separates working tools from planned integrations. **Research** retains the
+   evaluation question and protocol. **About** explains the five-gesture scope and limitations.
+
+The storyboard in `src/public/StudioTour.tsx` reserves the video area on Overview and Studio. Keep
+it as the accessible fallback when a cleared recording, captions and transcript are ready. Review
+media permissions, release allowlists and content security policy before adding any asset. For #89,
+keep `/#/research` and update `src/public/Research.tsx` and the Overview teaser together after the
+aggregate export is reviewed. No experiment archive or private Studio state ships here.
 
 Run `npm run build` to generate and check the visitor site in `dist/`. Only the contents of this
 directory belong in a static preview. Keep the development server, local tools and private assets
 off public hosts. Installing models locally leaves this output unchanged.
+
+For a local offline preview, run `node node_modules/vite/bin/vite.js preview --host 127.0.0.1` after
+building. The three static files can be served without internet access. Once loaded, every internal
+route works with networking disabled. A reload still needs the static host. External source and
+protocol links need internet access. There is no service worker or persistent cache.
 
 ## Local camera tools
 
@@ -476,9 +491,10 @@ Run these checks with Studio, the API, job workers and database stopped.
 
 - **Staging and build** check that the visitor output excludes private code and assets. The negative
   tests include a synthetic forbidden file.
-- **Browser** visits the built example and attempts direct links to local tools. Expect no camera
-  requests, workers or unexpected network calls. A separate local preview checks permission denial,
-  retry, stop and navigation.
+- **Browser** visits all six built routes, goes offline, tries touch playback, checks the old
+  example bookmark and attempts direct links to local tools. Expect no camera requests, workers or
+  unexpected network calls. A separate local preview checks permission denial, retry, stop and
+  navigation.
 - **Record & Annotate** uses synthetic video and a simulated folder picker. It also runs the Python
   3.10+ audit on a short, deliberately incomplete sample.
 

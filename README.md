@@ -8,7 +8,7 @@ the [local Studio feature editor and results dashboard](apps/studio/README.md) a
 
 ## Try an example without a camera
 
-With Node.js 24.20.0 and npm 11.19.0, run `cd apps/demo`, `npm ci` and `npm run dev`. Open the printed URL. **Live Demo** introduces the five gestures. Choose **Explore** to step through the illustrated **Hello** gesture, **Research** for the study question or **About** for how the system works. The visitor site makes no predictions and never requests camera access. Run `npm run build` to prepare its checked static files in `apps/demo/dist/`.
+With Node.js 24.20.0 and npm 11.19.0, run `cd apps/demo`, `npm ci` and `npm run dev`. Open the printed URL. **Overview** introduces the platform. Open **Studio** for the proposed workflow, **Demo** to trace **Hello**, or **Engineering** for current capabilities and plans. **Research** covers evaluation methods and **About** explains the scope. The visitor site makes no predictions and never requests camera access. Run `npm run build` to prepare its checked static files in `apps/demo/dist/`.
 
 ## Try the camera demo
 

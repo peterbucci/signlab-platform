@@ -20,7 +20,7 @@ Run these commands from `apps/demo` after [installing the dependencies](../apps/
 
 | Mode | Routes and actions | Inputs and outputs |
 | --- | --- | --- |
-| Public site · `npm run dev` or `npm run build` | **Live Demo** at `/`, **Explore** at `/#/example`, **Research** at `/#/research` and **About** at `/#/about`. | Static assets supply the illustration. No camera permission, model, file picker, uploads or research requests. |
+| Public site · `npm run dev` or `npm run build` | **Overview** at `/`, **Studio** storyboard at `/#/studio`, **Demo** at `/#/demo` (also `/#/example`), **Engineering** at `/#/engineering`, **Research** at `/#/research` and **About** at `/#/about`. | Static assets supply the illustration. No camera permission, model, file picker, uploads or research requests. |
 | Local tools · `npm run demo` without models | **Live Recognition** opens in preview mode. **Camera Help** and **Record & Annotate** remain available. | Preview stays in the tab. Recording and annotation can read selected video and review files and write private video, timing, labels and manifests to local storage. |
 | Local tools · `npm run demo` with verified models and hand tracker | The same local tools with recognition enabled, plus **Evaluation** for guided tests and saved attempts. | On-device workers turn frames into hand coordinates and predictions. Guided tests can export scores and optional diagnostics. Saved-attempt comparison reads diagnostic JSON locally with the camera off. |
 | Future approved public live release | Keep the example available. Offer an explicit camera start on the visitor page only after release approval. Keep local research routes excluded. | Distribute only reviewed models and matching tracker assets. Process frames on device. Fall back to the example when recognition is unavailable. |
@@ -38,7 +38,7 @@ The demo owns this interface until Studio needs it. Extract genuinely shared con
 
 ### Local navigation and existing bookmarks
 
-Open existing local bookmarks at the local launcher's address. The public site sends unknown hash routes back to **Live Demo**. It never forwards visitors to a private workspace.
+Open existing local bookmarks at the local launcher's address. The public site sends unknown hash routes back to **Overview**. It never forwards visitors to a private workspace.
 
 | Previous name | Current destination | Local route or location |
 | --- | --- | --- |
