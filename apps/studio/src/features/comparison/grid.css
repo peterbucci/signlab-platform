@@ -1,0 +1,121 @@
+.grid-study {
+  margin-top: 1.3rem;
+}
+.grid-study .study-links {
+  margin-bottom: 0.35rem;
+  grid-template-columns: 1fr 1fr;
+}
+.grid-study > p,
+.grid-study .note {
+  font-size: 0.84rem;
+}
+.grid-panels {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+  align-items: start;
+}
+.grid-panels section {
+  margin-top: 0.7rem;
+}
+.grid-panels h3 {
+  margin-bottom: 0.25rem;
+  font-size: 1rem;
+}
+.grid-panels table {
+  font-size: 0.88rem;
+}
+.grid-panels th:not(:first-child),
+.grid-panels td {
+  text-align: right;
+}
+.grid-panels tbody th::first-letter {
+  text-transform: uppercase;
+}
+.grid-scores {
+  border-spacing: 0.25rem;
+  border-collapse: separate;
+}
+.grid-scores th,
+.grid-scores td {
+  border: none;
+  padding: 0;
+}
+.grid-scores th:first-child {
+  width: 29%;
+}
+.grid-scores th:not(:first-child) {
+  text-align: center;
+  font-size: 0.82rem;
+  color: #536970;
+}
+.grid-scores a {
+  display: block;
+  text-decoration: none;
+  text-align: center;
+  color: #233e4a;
+  padding: 0.65rem 0.1rem;
+  border-radius: 7px;
+  background: #f1f5f5;
+}
+.grid-scores small {
+  display: block;
+  font-weight: 400;
+}
+.grid-scores a[data-best="true"] {
+  background: #d5f2ec;
+  color: #086057;
+}
+.grid-scores a[aria-current] {
+  background: var(--accent);
+  color: white;
+}
+.grid-scores a[data-reference="true"] {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.grid-scores a:hover {
+  text-decoration: underline;
+}
+.grid-delta {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  margin: 1rem 0;
+  font-size: 0.88rem;
+}
+.grid-delta b {
+  font-size: 1.55rem;
+  white-space: nowrap;
+  letter-spacing: -0.04em;
+  min-width: max-content;
+}
+@media (max-width: 950px) {
+  .grid-panels {
+    display: block;
+  }
+}
+@media (max-width: 560px) {
+  .grid-panels section {
+    padding: 0.8rem;
+  }
+  .grid-panels table,
+  .grid-scores th:not(:first-child) {
+    font-size: 0.74rem;
+  }
+  .grid-scores {
+    border-spacing: 0.15rem;
+    table-layout: fixed;
+  }
+  .grid-scores th {
+    overflow-wrap: anywhere;
+  }
+  .grid-panels select {
+    font-size: 0.87rem;
+  }
+  .grid-delta {
+    font-size: 0.8rem;
+  }
+  .grid-delta b {
+    font-size: 1.3rem;
+  }
+}
