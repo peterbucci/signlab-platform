@@ -75,6 +75,10 @@ The [private storage CLI](packages/storage/README.md) registers existing recordi
 
 ## Development
 
+Run `python tools/studio.py` at the repository root with Docker Compose v2 for
+[private Studio and its synthetic worker](docs/STACK.md). Run the public website and
+standalone camera tools independently with the commands below.
+
 Start with the [verified development baseline](docs/DEVELOPMENT.md) for installation, all three current entry points and repeatable checks.
 
 | Resource | What it answers |

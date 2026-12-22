@@ -1,0 +1,27 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "format": {
+      "const": "signlab-synthetic/1",
+      "title": "Format",
+      "type": "string"
+    },
+    "samples": {
+      "items": {
+        "maximum": 1000,
+        "minimum": -1000,
+        "type": "integer"
+      },
+      "maxItems": 64,
+      "minItems": 2,
+      "title": "Samples",
+      "type": "array"
+    }
+  },
+  "required": [
+    "format",
+    "samples"
+  ],
+  "title": "SyntheticInput",
+  "type": "object"
+}

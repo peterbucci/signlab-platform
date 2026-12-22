@@ -1,0 +1,27 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "format": {
+      "const": "signlab-deltas/1",
+      "title": "Format",
+      "type": "string"
+    },
+    "deltas": {
+      "items": {
+        "maximum": 2000,
+        "minimum": -2000,
+        "type": "integer"
+      },
+      "maxItems": 63,
+      "minItems": 1,
+      "title": "Deltas",
+      "type": "array"
+    }
+  },
+  "required": [
+    "format",
+    "deltas"
+  ],
+  "title": "SyntheticOutput",
+  "type": "object"
+}

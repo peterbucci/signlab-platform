@@ -1,0 +1,40 @@
+name: Private development stack
+
+on:
+  pull_request:
+    paths:
+      - ".dockerignore"
+      - ".github/workflows/stack.yml"
+      - "apps/studio/**"
+      - "compose.yaml"
+      - "packages/contracts/**"
+      - "services/api/**"
+      - "services/worker/**"
+      - "tools/studio.py"
+  push:
+    branches: [main]
+    paths:
+      - ".dockerignore"
+      - ".github/workflows/stack.yml"
+      - "apps/studio/**"
+      - "compose.yaml"
+      - "packages/contracts/**"
+      - "services/api/**"
+      - "services/worker/**"
+      - "tools/studio.py"
+
+permissions:
+  contents: read
+
+jobs:
+  stack-checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check isolated API types, lint, OpenAPI and unit tests
+        run: docker build --target test -f services/api/Dockerfile .
+      - name: Verify standalone CLI, PostgreSQL, API, consumer and Studio
+        run: python3 tools/studio.py check

@@ -1,0 +1,105 @@
+# Private Studio development stack
+
+From the repository root, with Python 3.10+ and a running Docker engine with Compose v2
+(Linux containers, `up --wait` support), run
+
+```sh
+python tools/studio.py
+```
+
+The first build needs network access for base images and locked packages. Open
+[Studio](http://127.0.0.1:5180/) for feature plans and comparison results. Check
+[API readiness](http://127.0.0.1:8000/health) for `{"api":"ok","postgres":"ok"}`.
+Stop any existing dev server on those two ports first. The launcher waits for all four
+health checks and returns with the containers running.
+
+- Studio serves its production build. Existing views still read local plans and reviewed
+  aggregates. The Local recognition link opens a separate tab on port 4176. Run that tool
+  separately. #87 owns integration into Studio.
+- The API runs one Uvicorn process, validates the synthetic contract and probes PostgreSQL
+  with `SELECT 1`. The database is private to Compose. It uses tmpfs and holds no research.
+- One worker polls once per second with a maximum of one active task, one CPU, one native
+  thread per configured library, 256 MiB and 32 processes/threads. Its health check requires
+  a recent successful exchange. Training, extraction and camera runtimes stay outside this image.
+- Each launch supplies fresh random database and service credentials. No dotenv file, host
+  mounts, credentials in client code or private artifacts are required. Avoid publishing
+  Compose configuration or container environment dumps. This is a trusted local developer
+  stack. Keep the loopback bindings and never point it at a research database.
+
+Run `python tools/studio.py down` to stop this development project. Starting again replaces
+its disposable database and in-memory task. For port conflicts or failed health checks,
+inspect `docker compose ls` and the container status in Docker Desktop. Correct the cause
+and run the launcher again. A lost reply can strand the single slot until restart.
+
+## Verify CLI and queue parity
+
+```sh
+python tools/studio.py check
+```
+
+This command uses a unique temporary Compose project and random loopback ports. It builds
+the worker and runs the CLI before starting any other component. It then verifies Studio,
+database readiness, the API image dependency boundary, authenticated submission and listing,
+and an exact match between the CLI and queue outputs. It tears down only the check project.
+
+The versioned [fixture](../packages/contracts/synthetic/manifest.json) contains 2–64 signed
+integer samples in the range −1000 to 1000. Both paths compute adjacent differences.
+The expected output is `{"format":"signlab-deltas/1","deltas":[6,-4,0,1]}`.
+Invalid CLI input returns exit 2 and a JSON error on stderr. The CLI limits files to 4096 bytes.
+
+The development API accepts the manifest at `POST /runs` (202). `GET /runs` returns at most
+the latest synthetic run. A new submission replaces a completed result. While queued or running,
+a second submission receives 429. The worker uses `POST /queue/claim` (204 when idle) and
+`POST /queue/{run_id}/complete` (409 for a stale ID or duplicate). These routes require the
+launcher bearer token and reject browser origins. Only the worker and smoke test need this token.
+See [OpenAPI](http://127.0.0.1:8000/openapi.json) while running.
+
+## Build or run independently
+
+From the root, choose one command group. See the [baseline](DEVELOPMENT.md) for pinned
+Node, npm and Python setup. Run `npm ci` in each selected app before using its npm commands.
+
+| Component | Commands |
+| --- | --- |
+| Static public website | `npm --prefix apps/demo run build` then `npm --prefix apps/demo run dev` (5173) |
+| Local recognition tools | `npm --prefix apps/demo run demo` (4176, preview without verified assets) |
+| Studio alone | `npm --prefix apps/studio run build` or `npm --prefix apps/studio run dev` (5180) |
+| Studio image | `docker build -f apps/studio/Dockerfile -t signlab-studio .` |
+| API image | `docker build -f services/api/Dockerfile -t signlab-api .` |
+| Isolated API checks | `docker build --target test -f services/api/Dockerfile .` |
+| Synthetic worker image | `docker build -f services/worker/Dockerfile -t signlab-worker .` |
+| CLI with networking disabled | `docker run --rm --network none signlab-worker --manifest manifest.json` |
+
+For a native standalone CLI, use Python 3.12 and uv 0.12.6. In PowerShell from the root
+use a separate disposable environment so the installed training extras stay intact.
+
+```powershell
+$env:UV_PROJECT_ENVIRONMENT = Join-Path $env:TEMP "signlab-synthetic-venv"
+$env:PYTHONPATH = "$PWD/services/worker/src;$PWD/packages/contracts/src"
+uv run --project services/worker --locked --only-group synthetic python -m signlab_worker.runner --manifest packages/contracts/synthetic/manifest.json
+```
+
+Use a fresh shell for other service commands. For the native API, from `services/api`
+run `uv sync --locked` and `uv run --locked pytest -q`. Set `PYTHONPATH` to `src` and
+`../../packages/contracts/src` separated by the platform path separator. Run
+`uv run --locked uvicorn signlab_api.app:create_app --factory` on loopback. Health returns
+503 until a disposable PostgreSQL connection is configured with libpq environment variables.
+Private routes fail closed without `SIGNLAB_TOKEN`. For a separate consumer use the worker
+environment above with `--consume` in place of `--manifest ...`, a matching token and
+`SIGNLAB_API=http://127.0.0.1:8000`.
+
+Regenerate schemas and types with `python -m signlab_contracts.generate` in the full
+[worker environment](../services/worker/README.md) with contracts on the Python path.
+Worker pytest checks generated files, both execution paths and malformed inputs.
+Run each app's `npm run test:browser` after its build with Playwright Chromium installed.
+The public checks include offline camera preview and inspect released routes and assets.
+The Studio build rejects bundled recognition runtimes and its browser test verifies the link.
+
+## Handoff
+
+#19 introduces versioned migrations under storage, durable identifiers, lineage and paginated
+catalog endpoints. Use a new persistent database lifecycle with restore tests before importing
+anything. Reconcile the 464 historical records twice without duplicates and keep the historical
+running record inert. Preserve missing metadata and private artifact references. Keep synthetic
+state separate from historical summaries. #20 owns durable claims, retries and leases.
+#21 owns persisted progress and reconnects. This development queue implements none of those guarantees.

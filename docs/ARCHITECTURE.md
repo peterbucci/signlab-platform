@@ -10,6 +10,12 @@ The public model-free site has no private API dependency, model, camera permissi
 
 **Planned infrastructure.** PostgreSQL will be the system of record for datasets and versions, extraction and preprocessing outputs, grouped splits, feature plans, training configurations, job attempts/events, trained model versions, evaluation datasets and runs, metrics and lineage. Large artifacts remain in managed private storage addressed by opaque IDs and digests. Each successful stage registers a reproducible output that the next stage selects; import/export is optional, never the ordinary pipeline transport. FastAPI validates requests and serves metadata; durable Python workers execute heavyweight jobs. See the [delivery roadmap](ROADMAP.md) for acceptance and release ordering.
 
+**Implemented development stack (#18).** The [Compose launcher](STACK.md) serves the existing
+Studio build alongside a single-process FastAPI service, disposable PostgreSQL and a separate
+bounded synthetic consumer. The API checks database connectivity and holds one volatile job.
+The current Studio views still use local plans and aggregate results. The database has no
+domain tables. #19 owns the catalog and migrations, #20 durable dispatch and #21 progress.
+
 ## Current browser implementation (before consolidation)
 
 The existing public example and local camera tools use separate entry points. Both run without Studio, FastAPI, Python workers or PostgreSQL. Once local recognition assets load, training can stop or restart without interrupting the camera loop.
