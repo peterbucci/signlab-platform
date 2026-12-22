@@ -11,6 +11,13 @@ on:
       - "services/api/**"
       - "services/worker/**"
       - "tools/studio.py"
+      - "packages/storage/**"
+      - "tools/catalog.py"
+      - "tools/verify_archive.py"
+      - "tools/experiments.py"
+      - "legacy/runs.js"
+      - "tests/*catalog*"
+      - "tests/archive_reference.json"
   push:
     branches: [main]
     paths:
@@ -22,6 +29,13 @@ on:
       - "services/api/**"
       - "services/worker/**"
       - "tools/studio.py"
+      - "packages/storage/**"
+      - "tools/catalog.py"
+      - "tools/verify_archive.py"
+      - "tools/experiments.py"
+      - "legacy/runs.js"
+      - "tests/*catalog*"
+      - "tests/archive_reference.json"
 
 permissions:
   contents: read

@@ -16,18 +16,20 @@ health checks and returns with the containers running.
 - Studio serves its production build. Existing views still read local plans and reviewed
   aggregates. The Local recognition link opens a separate tab on port 4176. Run that tool
   separately. #87 owns integration into Studio.
-- The API runs one Uvicorn process, validates the synthetic contract and probes PostgreSQL
-  with `SELECT 1`. The database is private to Compose. It uses tmpfs and holds no research.
+- The owner container applies [catalog migrations and verified imports](CATALOG.md) before
+  the API starts. Readiness requires the expected migration version through a reader login.
+  PostgreSQL stays private to Compose and stores metadata on a named volume.
 - One worker polls once per second with a maximum of one active task, one CPU, one native
   thread per configured library, 256 MiB and 32 processes/threads. Its health check requires
   a recent successful exchange. Training, extraction and camera runtimes stay outside this image.
-- Each launch supplies fresh random database and service credentials. No dotenv file, host
+- The launcher keeps database credentials and a catalog token in a local user profile outside
+  Git. Each launch rotates the synthetic service token. No dotenv file, host
   mounts, credentials in client code or private artifacts are required. Avoid publishing
   Compose configuration or container environment dumps. This is a trusted local developer
   stack. Keep the loopback bindings and never point it at a research database.
 
-Run `python tools/studio.py down` to stop this development project. Starting again replaces
-its disposable database and in-memory task. For port conflicts or failed health checks,
+Run `python tools/studio.py down` to stop this development project. Starting again retains
+the catalog and clears the in-memory task. For port conflicts or failed health checks,
 inspect `docker compose ls` and the container status in Docker Desktop. Correct the cause
 and run the launcher again. A lost reply can strand the single slot until restart.
 
@@ -40,7 +42,9 @@ python tools/studio.py check
 This command uses a unique temporary Compose project and random loopback ports. It builds
 the worker and runs the CLI before starting any other component. It then verifies Studio,
 database readiness, the API image dependency boundary, authenticated submission and listing,
-and an exact match between the CLI and queue outputs. It tears down only the check project.
+and an exact match between the CLI and queue outputs. It also checks two archive imports,
+authorization, synthetic lineage, restart and restoration to a fresh database. Only the
+temporary check project and its own test volume are removed.
 
 The versioned [fixture](../packages/contracts/synthetic/manifest.json) contains 2–64 signed
 integer samples in the range −1000 to 1000. Both paths compute adjacent differences.
@@ -82,11 +86,11 @@ uv run --project services/worker --locked --only-group synthetic python -m signl
 ```
 
 Use a fresh shell for other service commands. For the native API, from `services/api`
-run `uv sync --locked` and `uv run --locked pytest -q`. Set `PYTHONPATH` to `src` and
-`../../packages/contracts/src` separated by the platform path separator. Run
+run `uv sync --locked` and `uv run --locked pytest -q`. Set `PYTHONPATH` to `src`,
+`../../packages/contracts/src` and `../../packages/storage/src` separated by the platform path separator. Run
 `uv run --locked uvicorn signlab_api.app:create_app --factory` on loopback. Health returns
-503 until a disposable PostgreSQL connection is configured with libpq environment variables.
-Private routes fail closed without `SIGNLAB_TOKEN`. For a separate consumer use the worker
+503 until a migrated PostgreSQL database is configured through libpq environment variables.
+Catalog reads need `SIGNLAB_CATALOG_TOKEN`. Queue routes need `SIGNLAB_TOKEN`. For a separate consumer use the worker
 environment above with `--consume` in place of `--manifest ...`, a matching token and
 `SIGNLAB_API=http://127.0.0.1:8000`.
 
@@ -99,9 +103,9 @@ The Studio build rejects bundled recognition runtimes and its browser test verif
 
 ## Handoff
 
-#19 introduces versioned migrations under storage, durable identifiers, lineage and paginated
-catalog endpoints. Use a new persistent database lifecycle with restore tests before importing
-anything. Reconcile the 464 historical records twice without duplicates and keep the historical
-running record inert. Preserve missing metadata and private artifact references. Keep synthetic
-state separate from historical summaries. #20 owns durable claims, retries and leases.
-#21 owns persisted progress and reconnects. This development queue implements none of those guarantees.
+The [catalog](CATALOG.md) records metadata separately from the one-slot synthetic queue.
+#20 owns durable claims, retries and leases. #21 owns persisted progress and reconnects.
+
+On the Windows verification host Docker Desktop startup timed out and the Linux engine pipe
+was unavailable. WSL enumeration returned access denied in the restricted shell. The local
+checks cover native Python and Compose configuration. Linux CI exercises the real containers.
