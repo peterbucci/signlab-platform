@@ -1,6 +1,16 @@
-# Target architecture
+# Architecture
 
-**Decision**  Build the public example and the local camera tools from separate entry points. Both run without Studio, FastAPI, Python workers or PostgreSQL. Once local recognition assets load, training can stop or restart without interrupting the camera loop.
+## Approved target and transition (2026-12-22)
+
+SignLab will have two user-facing applications: the public **SignLab website** and private **SignLab Studio**. The current static visitor and standalone local tools are transitional entry points, not three permanent products. Reuse their tested camera, evaluation, recording and replay capabilities in Studio through narrowly shared packages rather than cross-app imports. Preserve the standalone launcher until Studio acceptance and rollback are verified in #87 and #114.
+
+The public model-free site has no private API dependency, model, camera permission or upload. A separately approved live build may distribute exactly one reviewed bundle and run on device with explicit camera start. Studio owns the guided experiment lifecycle, including independent evaluation and selected live recognition. Once recognition assets are ready, its camera workers remain independent of FastAPI, PostgreSQL and the training worker; no network or database request is on the frame-to-decision path. Explicitly opted-in results or recordings may be registered after capture through independent, authenticated API requests.
+
+PostgreSQL is the system of record for datasets and versions, extraction and preprocessing outputs, grouped splits, feature plans, training configurations, job attempts/events, trained model versions, evaluation datasets and runs, metrics and lineage. Large artifacts remain in managed private storage addressed by opaque IDs and digests. Each successful stage registers a reproducible output that the next stage selects; import/export is optional, never the ordinary pipeline transport. FastAPI validates requests and serves metadata; durable Python workers execute heavyweight jobs. See the [delivery roadmap](ROADMAP.md) for acceptance and release ordering.
+
+## Current browser implementation (before consolidation)
+
+The existing public example and local camera tools use separate entry points. Both run without Studio, FastAPI, Python workers or PostgreSQL. Once local recognition assets load, training can stop or restart without interrupting the camera loop.
 
 ## Browser routes and data flow
 
@@ -12,7 +22,7 @@ Run these commands from `apps/demo` after [installing the dependencies](../apps/
 | Local tools · `npm run demo` without models | **Live Recognition** opens in preview mode. **Camera Help** and **Record & Annotate** remain available. | Preview stays in the tab. Recording and annotation can read selected video and review files and write private video, timing, labels and manifests to local storage. |
 | Local tools · `npm run demo` with verified models and hand tracker | The same local tools with recognition enabled, plus **Evaluation** for guided tests and saved attempts. | On-device workers turn frames into hand coordinates and predictions. Guided tests can export scores and optional diagnostics. Saved-attempt comparison reads diagnostic JSON locally with the camera off. |
 | Future approved public live release | Keep the example available. Offer an explicit camera start on the visitor page only after release approval. Keep local research routes excluded. | Distribute only reviewed models and matching tracker assets. Process frames on device. Fall back to the example when recognition is unavailable. |
-| Planned local Studio | A separate workspace for datasets, training, experiments and error analysis. Link to the local camera tools through [#87](https://github.com/peterbucci/signlab-platform/issues/87). | Studio will use the research API for job and artifact metadata. Keep private files and inference out of its web client. |
+| Private Studio (target) | One guided workspace for datasets, extraction, preprocessing, training, independent evaluation, comparison and embedded local camera tools through [#87](https://github.com/peterbucci/signlab-platform/issues/87). | Research API registers stage outputs and lineage. Approved recognition runs in isolated browser workers; private artifacts use authorized opaque IDs. |
 
 The local launcher serves a temporary build on loopback. Adding desktop exports there cannot enable recognition in the public `dist/` output. Public release checks cover direct links, deferred code and static assets. Keep recordings, annotation files and landmark diagnostics outside the repository and deployment tree.
 
@@ -22,7 +32,7 @@ The public site and model distribution have separate release decisions. An appro
 
 The visitor example and local Live Recognition use the same [React controls](../apps/demo/src/ui/Controls.tsx) and [design tokens](../apps/demo/src/ui/controls.css). The public build admits exactly those two files alongside the visitor entry. Buttons, notices and disclosures accept text, children and native HTML properties. The caller handles state, routing and effects. Neither the controls nor their styles load a tracker, a model, a service client or a remote resource.
 
-The demo owns this interface until Studio needs it. When Studio becomes a second application, extract the controls and their tests into a presentation package, keeping both builds independent. Do not import one application from the other.
+The demo owns this interface until Studio needs it. Extract genuinely shared controls and tested recognition capabilities into small packages when integration needs them, keeping both builds independent. Do not import one application from the other.
 
 ### Local navigation and existing bookmarks
 
@@ -80,14 +90,14 @@ flowchart TD
 
 | Proposed component | Owns | Must stay out |
 | --- | --- | --- |
-| `apps/demo` | Static visitor example and separate local build for camera lifecycle, worker orchestration, replay and recording | Research API clients, database credentials, raw uploads |
-| `apps/studio` | Editor forms, run browser, sweep controls, accessible charts, resumable progress | Model execution, browser paths to private files |
+| `apps/demo` (public website and transitional local entry) | Static visitor example; separate local capture/replay build pending Studio replacement | Private research API clients in the public build, database credentials, raw uploads in the public build |
+| `apps/studio` | Guided experiment lifecycle, editor forms, run/evaluation browser, sweep controls, accessible charts, resumable progress, shared browser recognition workers | Server-side ML execution, inference on the React main thread, browser paths to private files |
 | `services/api` | FastAPI, typed validation, queries, queue submission, SSE and access controls | TensorFlow, Keras, MediaPipe, synchronous training |
 | `services/worker` | Extraction, training, validation, sweeps and exports in isolated processes | UI state and general public network ingress |
 | `packages/contracts` | Versioned schemas, generated TypeScript types, parity fixtures and digest rules | Runtime model dependencies |
-| Storage | PostgreSQL metadata, job leases, append-only events, local content-addressed files | Model bytes in ordinary list responses or Git |
+| Storage | PostgreSQL metadata, job leases, append-only events, managed private content-addressed artifacts | Model bytes in ordinary list responses or Git |
 
-Start with one loopback-only operator. Restrict origins, authenticate write operations and resolve opaque asset IDs against approved roots. Reject path traversal and links outside those roots. A hosted service would first need explicit authentication, ownership checks, isolation and retention policies. Keep large objects local initially and allow an object-store adapter later. Reference MLflow evidence by immutable run ID where available. The operational database owns job status.
+Start with one loopback-only operator. Restrict origins, authenticate write operations and resolve opaque asset IDs against approved roots. Reject path traversal and links outside those roots. A hosted service would first need explicit authentication, ownership checks, isolation and retention policies. Keep large objects in managed private storage resolved by opaque IDs, with local storage initially and an object-store adapter later. Register immutable outputs, integrity digests and lineage; do not require file export and re-upload between stages. Reference MLflow evidence by immutable run ID where available. The operational database owns job status.
 
 ### One job, end to end
 
