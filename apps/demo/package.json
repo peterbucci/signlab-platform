@@ -15,6 +15,8 @@
     "benchmark:experimental": "node benchmark/experimentalLive.mjs",
     "benchmark:reference": "node benchmark/runReference.mjs",
     "build": "npm run typecheck && vite build && node scripts/checkRelease.mjs",
+    "release:check": "npm run build && vitest run src/modelBundle/modelBundleSession.test.ts src/app/useLiveDemo.test.tsx && node browser/release.mjs",
+    "release:verify": "node browser/release.mjs --inspect",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "eslint . --max-warnings=0",

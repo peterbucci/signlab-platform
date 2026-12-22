@@ -1,0 +1,30 @@
+{
+  "format": "signlab-static/1",
+  "files": [
+    {
+      "path": "/_headers",
+      "bytes": 417,
+      "sha256": "e67b89e42cc481c8edb81f1681230fc102a53ef7059808f6503f36394b6b83c5"
+    },
+    {
+      "path": "/assets/index-CONx4atT.js",
+      "bytes": 268479,
+      "sha256": "35d5efc55aa129e7d1ce03e696c55c7811b73406ee5883622db808111d3aedcd"
+    },
+    {
+      "path": "/assets/index-CYTeZMpI.css",
+      "bytes": 14005,
+      "sha256": "cd5f7a60f5f433d7c835adb0cbd291d5f0e56dbba3e160a34a50dc9d68145c2f"
+    },
+    {
+      "path": "/index.html",
+      "bytes": 835,
+      "sha256": "698041b0d1934a9680eeb0be9035a15f212d7c64032ef613ccb2cb50aec2fdc5"
+    },
+    {
+      "path": "/notices.txt",
+      "bytes": 9050,
+      "sha256": "14b44a86dba7cdf63abcb38c5d92abee4575f1f492bca7f11f7ee1db66e97d8a"
+    }
+  ]
+}

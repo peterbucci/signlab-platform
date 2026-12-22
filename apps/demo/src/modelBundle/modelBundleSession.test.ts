@@ -560,6 +560,29 @@ describe("ModelBundleSession", () => {
     expect(await cache.pointer()).toMatchObject({ active: saved.manifestSha256 });
   });
 
+  it("recovers a trusted version after an interrupted update, then rolls back offline", async () => {
+    const cache = new MemoryCacheStorage();
+    const first = await fixture("1.0.0");
+    const next = await fixture("1.1.0");
+    const a = harness(first.manifest, first.bytes, first.manifest, cache);
+    const saved = await a.session.load(BASE_URL);
+    const before = await cache.pointer();
+    const b = harness(next.manifest, next.bytes, next.manifest, cache, {
+      trustedManifestSha256: pins(first.manifest, next.manifest),
+    });
+    b.failures.add("model");
+    expect((await b.session.load(BASE_URL)).manifestSha256).toBe(saved.manifestSha256);
+    expect(b.session.status.source).toBe("fallback");
+    expect(await cache.pointer()).toEqual(before);
+    b.failures.clear();
+    expect((await b.session.load(BASE_URL)).version).toBe("1.1.0");
+    b.network.manifestUnavailable = true;
+    const requests = b.requests.length;
+    expect((await b.session.rollback()).manifestSha256).toBe(saved.manifestSha256);
+    expect(b.requests).toHaveLength(requests);
+    expect(await cache.pointer()).toMatchObject({ active: saved.manifestSha256 });
+  });
+
   it("retains one previous bundle and verifies it before an explicit rollback", async () => {
     const cache = new MemoryCacheStorage();
     const version1 = await fixture("1.0.0");
