@@ -17,12 +17,12 @@ Check which frames reach the detector and which decisions reach the user.
 
 ## Where code belongs
 
-Build the apps and services independently in one repository. Add paths incrementally as needed.
+Build the two target user-facing applications (public SignLab website and private SignLab Studio) and services independently in one repository. Until #87 and #114 are accepted, preserve the existing standalone local tools as a transitional entry point. Add paths incrementally as needed.
 
 | Path | Responsibility | Dependency rule |
 | --- | --- | --- |
-| `apps/demo/` | Static React, TypeScript and Vite camera demo | Runs without Studio, Python, PostgreSQL or a research API client |
-| `apps/studio/` | React workspace for experiments, sweeps and results | Talks to FastAPI through a typed client. Loads no ML runtimes |
+| `apps/demo/` | Public static website and transitional standalone local recognition tools | Public build runs without Studio, Python, PostgreSQL or a research API client |
+| `apps/studio/` | Guided private experiment workspace, results and integrated recognition | Typed FastAPI client; server ML runs in Python workers, live recognition in isolated browser workers only |
 | `services/api/` | FastAPI routes, validation, queries, job submission and progress streams | May enqueue work. Never runs training or imports worker code |
 | `services/worker/` | Python jobs for extraction, training, evaluation and export | Claims durable jobs. Imports neither FastAPI routes nor UI code |
 | `packages/contracts/` | Cross-process schemas, generated types and public parity fixtures | Generated clients must not pull in server frameworks, storage or ML runtimes |
@@ -75,7 +75,7 @@ view subscribes to session transitions. Algorithms must be testable without a ca
   A gap beyond the detector contract must not silently join two gestures.
 - Keep raw frames and per-frame landmarks out of React state. Publish decisions immediately.
   Limit diagnostic renders to four per second. Keep HTTP, telemetry, base64 encoding and storage
-  writes out of the recognition loop. Never transmit camera data or inference requests.
+  writes out of the recognition loop. Never transmit camera data or inference requests in the recognition loop. Explicit private recording or result registration must be separate, authorized and opt-in; the public site never uploads camera data.
 - Follow [the performance protocol](docs/PERFORMANCE.md) for budgets, hardware and replay.
   Report frame gaps, time from gesture end to visible result, misses, duplicates and false
   activations under load. Compare the same input with and without training running.
@@ -99,14 +99,14 @@ Prove the real workers run with the API stopped. Test camera lifecycle with a sy
 run the pinned synthetic event through inference. Check outbound traffic and the release contents.
 Run `npm run --silent benchmark:reference` from `apps/demo` for cold and warm measurements.
 Keep timing opt-in and export only the aggregate fields in `benchmark/report.mjs`.
-Keep the demo build independent of Studio and the backend.
+Keep the public build independent of Studio and the backend. Share tested recognition capabilities through narrow packages, not cross-app imports. Preserve the local launcher until the integrated replacement and rollback are verified.
 
 ## Studio, services and contracts
 
 - **Studio** — Use `src/app/` for routing, `src/api/` for transport and
   `src/features/{runExplorer,comparison,sweepEditor,training}/` for feature-owned views, hooks
   and tests. Fetch paginated summaries first. Load expensive panels on demand, cancel obsolete
-  requests and bound logs. A refresh or reconnect must never resubmit a job.
+  requests and bound logs. A refresh or reconnect must never resubmit a job. Register each stage output and its lineage in PostgreSQL through the API; use opaque artifact IDs for managed private storage. Training and independent evaluation run as durable worker jobs. Imports/exports are optional, not a required next-stage handoff.
 - **API** — Use `src/signlab_api/` with thin routers and named use cases. Bind locally by default,
   restrict origins, validate input and authorize writes. Resolve opaque artifact IDs within
   approved roots. Return stable error codes and safe details. Stream persisted progress by
@@ -159,7 +159,7 @@ including failures and the historical running row. Never enqueue archived work. 
   lockfiles, tests and small synthetic fixtures. Review selected aggregate benchmarks, evaluation
   reports and model cards for privacy, provenance and licensing before committing them. Exclude
   generated builds, downloaded dependencies and database files.
-- **PostgreSQL** — In the planned workspace, record each job's status, run ID, configuration,
+- **PostgreSQL** — In the workspace, record each versioned dataset, extraction, preprocessing and evaluation output, job, along with each job's status, run ID, configuration,
   dataset and grouped split versions, feature plan, label order, seed, code revision, environment,
   metrics and artifact IDs with content hashes.
 - **Private storage** — Start with approved local directories. Resolve stable artifact IDs through
