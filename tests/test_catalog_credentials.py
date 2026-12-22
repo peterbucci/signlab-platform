@@ -17,6 +17,12 @@ class CredentialTests(unittest.TestCase):
             created = studio.credentials(path, "scratch")
             self.assertEqual(created, studio.credentials(path, "scratch"))
             self.assertEqual(len(set(created.values())), 3)
+            job_keys = studio.job_secrets(created["SIGNLAB_DB_PASSWORD"])
+            self.assertEqual(len(set(created.values()) | set(job_keys.values())), 5)
+            self.assertEqual(
+                job_keys,
+                studio.job_secrets(studio.credentials(path, "scratch")["SIGNLAB_DB_PASSWORD"]),
+            )
             self.assertEqual(volumes.call_count, 1)
             if os.name != "nt":
                 self.assertEqual(path.stat().st_mode & 0o077, 0)

@@ -223,7 +223,7 @@ def launch(action: str, version: str | None, project: str, path: Path, token: st
             catalog_check(api, env["SIGNLAB_CATALOG_TOKEN"], token, 465)
             jobs = runpy.run_path(str(ROOT / "tests/catalog_jobs.py"))
             success, pending = jobs["exercise"](
-                api, compose, env, json.loads(MANIFEST.read_bytes()), json.loads(expected)
+                address, compose, env, json.loads(MANIFEST.read_bytes()), json.loads(expected)
             )
             dump = compose(
                 "exec", "-T", "postgres", "pg_dump", "-U", "signlab", "-Fc", "signlab", capture=True

@@ -8,13 +8,14 @@ SignLab will have two user-facing applications: the public **SignLab website** a
 
 The public model-free site has no private API dependency, model, camera permission or upload. A separately approved live build may distribute exactly one reviewed bundle and run on device with explicit camera start. Studio owns the guided experiment lifecycle, including independent evaluation and selected live recognition. Once recognition assets are ready, its camera workers remain independent of FastAPI, PostgreSQL and the training worker; no network or database request is on the frame-to-decision path. Explicitly opted-in results or recordings may be registered after capture through independent, authenticated API requests.
 
-**Target workflow.** PostgreSQL records versioned metadata and lineage. Large artifacts stay in private storage under opaque IDs and digests. Each managed stage will register a reproducible output for the next stage. File import and export remain optional. Durable workers and persisted events are upcoming steps in the [delivery roadmap](ROADMAP.md).
+**Target workflow.** PostgreSQL records versioned metadata and lineage. Large artifacts stay in private storage under opaque IDs and digests. Each managed stage will register a reproducible output for the next stage. File import and export remain optional. See the [delivery roadmap](ROADMAP.md) for real stage integration.
 
-**Implemented development stack (#18–#19).** The [Compose launcher](STACK.md) serves Studio,
+**Implemented development stack (#18–#20).** The [Compose launcher](STACK.md) serves Studio,
 FastAPI, persistent PostgreSQL and a separate bounded synthetic consumer. A one-shot owner
 process migrates and verifies the [catalog](CATALOG.md). The API reads metadata projections
-and holds one volatile synthetic job. Studio still uses local plans and aggregate results.
-Durable dispatch and progress remain in #20 and #21.
+and calls restricted [durable job functions](JOBS.md) for five synthetic stage contracts.
+Studio still uses local plans and aggregate results. Lifecycle events are durable.
+Progress delivery and reconnects remain in #21.
 
 ## Current browser implementation (before consolidation)
 

@@ -30,7 +30,8 @@ STAGES = {
 }
 
 
-def exercise(api, compose, env, manifest, expected):
+def exercise(address, compose, env, manifest, expected):
+    api = address("api", "8000")
     operator = env["SIGNLAB_JOBS_TOKEN"]
     worker = env["SIGNLAB_TOKEN"]
     reader = env["SIGNLAB_CATALOG_TOKEN"]
@@ -188,6 +189,8 @@ os._exit(0)
     # PostgreSQL time, no privileged clock edits. A stale completion must fail even
     # before a replacement claim. Check the catalog during the interrupted job.
     time.sleep(16)
+    # Docker can reassign the isolated project's random host port on restart.
+    api = address("api", "8000")
     assert status(job) == renewed
     assert http("/catalog/runs?limit=1", reader)["items"]
     exchange(old, "complete", 409, sha256=stale)
