@@ -1,0 +1,534 @@
+{
+  "$defs": {
+    "Claim": {
+      "additionalProperties": false,
+      "properties": {
+        "token": {
+          "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+          "title": "Token",
+          "type": "string"
+        },
+        "job_id": {
+          "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+          "title": "Job Id",
+          "type": "string"
+        },
+        "attempt_id": {
+          "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+          "title": "Attempt Id",
+          "type": "string"
+        },
+        "request": {
+          "discriminator": {
+            "mapping": {
+              "evaluation": "#/$defs/Evaluation",
+              "export": "#/$defs/Export",
+              "extraction": "#/$defs/Extraction",
+              "preprocessing": "#/$defs/Preparation",
+              "training": "#/$defs/Training"
+            },
+            "propertyName": "stage"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Extraction"
+            },
+            {
+              "$ref": "#/$defs/Preparation"
+            },
+            {
+              "$ref": "#/$defs/Training"
+            },
+            {
+              "$ref": "#/$defs/Evaluation"
+            },
+            {
+              "$ref": "#/$defs/Export"
+            }
+          ],
+          "title": "Request"
+        }
+      },
+      "required": [
+        "token",
+        "job_id",
+        "attempt_id",
+        "request"
+      ],
+      "title": "Claim",
+      "type": "object"
+    },
+    "Completion": {
+      "additionalProperties": false,
+      "properties": {
+        "token": {
+          "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+          "title": "Token",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "token",
+        "sha256"
+      ],
+      "title": "Completion",
+      "type": "object"
+    },
+    "Evaluation": {
+      "additionalProperties": false,
+      "properties": {
+        "format": {
+          "const": "signlab-job/1",
+          "title": "Format",
+          "type": "string"
+        },
+        "handler": {
+          "const": "synthetic",
+          "title": "Handler",
+          "type": "string"
+        },
+        "max_attempts": {
+          "maximum": 3,
+          "minimum": 1,
+          "title": "Max Attempts",
+          "type": "integer"
+        },
+        "threads": {
+          "maximum": 1,
+          "minimum": 1,
+          "title": "Threads",
+          "type": "integer"
+        },
+        "manifest": {
+          "$ref": "#/$defs/SyntheticInput"
+        },
+        "stage": {
+          "const": "evaluation",
+          "title": "Stage",
+          "type": "string"
+        },
+        "model_id": {
+          "const": "fixture:bundle:1",
+          "title": "Model Id",
+          "type": "string"
+        },
+        "dataset_version_id": {
+          "const": "fixture:raw:1",
+          "title": "Dataset Version Id",
+          "type": "string"
+        },
+        "split_id": {
+          "const": "fixture:split:1",
+          "title": "Split Id",
+          "type": "string"
+        },
+        "scope": {
+          "enum": [
+            "validation",
+            "independent"
+          ],
+          "title": "Scope",
+          "type": "string"
+        }
+      },
+      "required": [
+        "format",
+        "handler",
+        "max_attempts",
+        "threads",
+        "manifest",
+        "stage",
+        "model_id",
+        "dataset_version_id",
+        "split_id",
+        "scope"
+      ],
+      "title": "Evaluation",
+      "type": "object"
+    },
+    "Export": {
+      "additionalProperties": false,
+      "properties": {
+        "format": {
+          "const": "signlab-job/1",
+          "title": "Format",
+          "type": "string"
+        },
+        "handler": {
+          "const": "synthetic",
+          "title": "Handler",
+          "type": "string"
+        },
+        "max_attempts": {
+          "maximum": 3,
+          "minimum": 1,
+          "title": "Max Attempts",
+          "type": "integer"
+        },
+        "threads": {
+          "maximum": 1,
+          "minimum": 1,
+          "title": "Threads",
+          "type": "integer"
+        },
+        "manifest": {
+          "$ref": "#/$defs/SyntheticInput"
+        },
+        "stage": {
+          "const": "export",
+          "title": "Stage",
+          "type": "string"
+        },
+        "model_id": {
+          "const": "fixture:bundle:1",
+          "title": "Model Id",
+          "type": "string"
+        },
+        "target": {
+          "const": "fixture:report:1",
+          "title": "Target",
+          "type": "string"
+        }
+      },
+      "required": [
+        "format",
+        "handler",
+        "max_attempts",
+        "threads",
+        "manifest",
+        "stage",
+        "model_id",
+        "target"
+      ],
+      "title": "Export",
+      "type": "object"
+    },
+    "Extraction": {
+      "additionalProperties": false,
+      "properties": {
+        "format": {
+          "const": "signlab-job/1",
+          "title": "Format",
+          "type": "string"
+        },
+        "handler": {
+          "const": "synthetic",
+          "title": "Handler",
+          "type": "string"
+        },
+        "max_attempts": {
+          "maximum": 3,
+          "minimum": 1,
+          "title": "Max Attempts",
+          "type": "integer"
+        },
+        "threads": {
+          "maximum": 1,
+          "minimum": 1,
+          "title": "Threads",
+          "type": "integer"
+        },
+        "manifest": {
+          "$ref": "#/$defs/SyntheticInput"
+        },
+        "stage": {
+          "const": "extraction",
+          "title": "Stage",
+          "type": "string"
+        },
+        "dataset_version_id": {
+          "const": "fixture:raw:1",
+          "title": "Dataset Version Id",
+          "type": "string"
+        },
+        "extractor": {
+          "const": "fixture:hand:1",
+          "title": "Extractor",
+          "type": "string"
+        }
+      },
+      "required": [
+        "format",
+        "handler",
+        "max_attempts",
+        "threads",
+        "manifest",
+        "stage",
+        "dataset_version_id",
+        "extractor"
+      ],
+      "title": "Extraction",
+      "type": "object"
+    },
+    "Failure": {
+      "additionalProperties": false,
+      "properties": {
+        "token": {
+          "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+          "title": "Token",
+          "type": "string"
+        },
+        "reason": {
+          "enum": [
+            "transient",
+            "handler_error",
+            "invalid_output"
+          ],
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "token",
+        "reason"
+      ],
+      "title": "Failure",
+      "type": "object"
+    },
+    "Preparation": {
+      "additionalProperties": false,
+      "properties": {
+        "format": {
+          "const": "signlab-job/1",
+          "title": "Format",
+          "type": "string"
+        },
+        "handler": {
+          "const": "synthetic",
+          "title": "Handler",
+          "type": "string"
+        },
+        "max_attempts": {
+          "maximum": 3,
+          "minimum": 1,
+          "title": "Max Attempts",
+          "type": "integer"
+        },
+        "threads": {
+          "maximum": 1,
+          "minimum": 1,
+          "title": "Threads",
+          "type": "integer"
+        },
+        "manifest": {
+          "$ref": "#/$defs/SyntheticInput"
+        },
+        "stage": {
+          "const": "preprocessing",
+          "title": "Stage",
+          "type": "string"
+        },
+        "extraction_id": {
+          "const": "fixture:points:1",
+          "title": "Extraction Id",
+          "type": "string"
+        },
+        "plan": {
+          "const": "fixture:deltas:1",
+          "title": "Plan",
+          "type": "string"
+        },
+        "split_id": {
+          "const": "fixture:split:1",
+          "title": "Split Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "format",
+        "handler",
+        "max_attempts",
+        "threads",
+        "manifest",
+        "stage",
+        "extraction_id",
+        "plan",
+        "split_id"
+      ],
+      "title": "Preparation",
+      "type": "object"
+    },
+    "Receipt": {
+      "additionalProperties": false,
+      "properties": {
+        "format": {
+          "const": "signlab-receipt/1",
+          "title": "Format",
+          "type": "string"
+        },
+        "job_id": {
+          "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+          "title": "Job Id",
+          "type": "string"
+        },
+        "attempt_id": {
+          "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+          "title": "Attempt Id",
+          "type": "string"
+        },
+        "request_sha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Request Sha256",
+          "type": "string"
+        },
+        "result": {
+          "$ref": "#/$defs/SyntheticOutput"
+        }
+      },
+      "required": [
+        "format",
+        "job_id",
+        "attempt_id",
+        "request_sha256",
+        "result"
+      ],
+      "title": "Receipt",
+      "type": "object"
+    },
+    "SyntheticInput": {
+      "additionalProperties": false,
+      "properties": {
+        "format": {
+          "const": "signlab-synthetic/1",
+          "title": "Format",
+          "type": "string"
+        },
+        "samples": {
+          "items": {
+            "maximum": 1000,
+            "minimum": -1000,
+            "type": "integer"
+          },
+          "maxItems": 64,
+          "minItems": 2,
+          "title": "Samples",
+          "type": "array"
+        }
+      },
+      "required": [
+        "format",
+        "samples"
+      ],
+      "title": "SyntheticInput",
+      "type": "object"
+    },
+    "SyntheticOutput": {
+      "additionalProperties": false,
+      "properties": {
+        "format": {
+          "const": "signlab-deltas/1",
+          "title": "Format",
+          "type": "string"
+        },
+        "deltas": {
+          "items": {
+            "maximum": 2000,
+            "minimum": -2000,
+            "type": "integer"
+          },
+          "maxItems": 63,
+          "minItems": 1,
+          "title": "Deltas",
+          "type": "array"
+        }
+      },
+      "required": [
+        "format",
+        "deltas"
+      ],
+      "title": "SyntheticOutput",
+      "type": "object"
+    },
+    "Ticket": {
+      "additionalProperties": false,
+      "properties": {
+        "token": {
+          "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+          "title": "Token",
+          "type": "string"
+        }
+      },
+      "required": [
+        "token"
+      ],
+      "title": "Ticket",
+      "type": "object"
+    },
+    "Training": {
+      "additionalProperties": false,
+      "properties": {
+        "format": {
+          "const": "signlab-job/1",
+          "title": "Format",
+          "type": "string"
+        },
+        "handler": {
+          "const": "synthetic",
+          "title": "Handler",
+          "type": "string"
+        },
+        "max_attempts": {
+          "maximum": 3,
+          "minimum": 1,
+          "title": "Max Attempts",
+          "type": "integer"
+        },
+        "threads": {
+          "maximum": 1,
+          "minimum": 1,
+          "title": "Threads",
+          "type": "integer"
+        },
+        "manifest": {
+          "$ref": "#/$defs/SyntheticInput"
+        },
+        "stage": {
+          "const": "training",
+          "title": "Stage",
+          "type": "string"
+        },
+        "preprocessing_id": {
+          "const": "fixture:processed:1",
+          "title": "Preprocessing Id",
+          "type": "string"
+        },
+        "model": {
+          "const": "fixture:model:1",
+          "title": "Model",
+          "type": "string"
+        },
+        "split_id": {
+          "const": "fixture:split:1",
+          "title": "Split Id",
+          "type": "string"
+        },
+        "seed": {
+          "maximum": 2147483647,
+          "minimum": 0,
+          "title": "Seed",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "format",
+        "handler",
+        "max_attempts",
+        "threads",
+        "manifest",
+        "stage",
+        "preprocessing_id",
+        "model",
+        "split_id",
+        "seed"
+      ],
+      "title": "Training",
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/Claim"
+}

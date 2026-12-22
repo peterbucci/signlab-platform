@@ -1,14 +1,27 @@
-"""Execute a single file or consume the development API's one-slot queue."""
+"""Execute a single file or consume one leased request at a time."""
 
 import argparse
+import hashlib
 import os
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor, wait
 from pathlib import Path
+from tempfile import NamedTemporaryFile
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from pydantic import ValidationError
-from signlab_contracts.synthetic import Assignment, SyntheticInput
+from signlab_contracts.jobs import (
+    Claim,
+    Completion,
+    Failure,
+    JobRequest,
+    Receipt,
+    Ticket,
+    fingerprint,
+)
+from signlab_contracts.synthetic import SyntheticInput
 
 from signlab_worker.synthetic import preprocess
 
@@ -19,7 +32,10 @@ def run_file(path: Path) -> int:
             raw = source.read(4097)
         if len(raw) > 4096:
             raise ValueError
-        manifest = SyntheticInput.model_validate_json(raw)
+        try:
+            manifest = SyntheticInput.model_validate_json(raw)
+        except ValidationError:
+            manifest = JobRequest.model_validate_json(raw).root.manifest
     except (OSError, ValueError):
         print('{"error":"invalid_manifest"}', file=sys.stderr)
         return 2
@@ -40,16 +56,91 @@ def post(route: str, data: bytes = b"") -> bytes:
         return bytes(response.read(4097))
 
 
+def stage(job: Claim) -> bytes:
+    # Every v1 stage explicitly selects the same bounded #18 smoke handler.
+    report = Receipt(
+        format="signlab-receipt/1",
+        job_id=job.job_id,
+        attempt_id=job.attempt_id,
+        request_sha256=fingerprint(job.request),
+        result=preprocess(job.request.manifest),
+    )
+    return report.model_dump_json().encode()
+
+
+def persist(root: Path, data: bytes) -> str:
+    """Publish immutable bytes without replacing any existing result."""
+    digest = hashlib.sha256(data).hexdigest()
+    final = root / digest
+    with NamedTemporaryFile(dir=root, suffix=".partial", delete=False) as out:
+        out.write(data)
+        out.flush()
+        os.fsync(out.fileno())
+    temp = Path(out.name)
+    try:
+        try:
+            if os.name == "nt":
+                # On Windows rename fails when the destination exists.
+                os.rename(temp, final)
+            else:
+                os.link(temp, final)
+        except FileExistsError:
+            if final.is_symlink() or not final.is_file():
+                raise ValueError
+        with final.open("rb") as source:
+            if source.read(4097) != data:
+                raise ValueError
+        if os.name == "posix":
+            directory = os.open(root, os.O_RDONLY)
+            try:
+                os.fsync(directory)
+            finally:
+                os.close(directory)
+    finally:
+        temp.unlink(missing_ok=True)
+    return digest
+
+
 def consume_once() -> None:
     raw = post("/queue/claim")
-    if raw:
-        job = Assignment.model_validate_json(raw)
-        result = preprocess(job.manifest)
-        post(f"/queue/{job.run_id}/complete", result.model_dump_json().encode())
+    if not raw:
+        return
+    job = Claim.model_validate_json(raw)
+    route = f"/queue/{job.job_id}/"
+    ticket = Ticket(token=job.token).model_dump_json().encode()
+
+    def fail(reason: Failure) -> None:
+        post(route + "fail", reason.model_dump_json().encode())
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        future = pool.submit(stage, job)
+        while not future.done():
+            # A denied renewal aborts before publication. A lost response expires safely.
+            if wait([future], timeout=4).not_done:
+                post(route + "heartbeat", ticket)
+        if future.exception() is not None:
+            fail(Failure(token=job.token, reason="handler_error"))
+            return
+        data = future.result()
+    post(route + "heartbeat", ticket)
+    try:
+        digest = persist(Path(os.environ["SIGNLAB_RESULTS"]), data)
+    except OSError:
+        fail(Failure(token=job.token, reason="transient"))
+        return
+    except ValueError:
+        fail(Failure(token=job.token, reason="invalid_output"))
+        return
+    proof = Completion(token=job.token, sha256=digest).model_dump_json().encode()
+    try:
+        post(route + "complete", proof)
+    except HTTPError as error:
+        if error.code != 422:
+            raise
+        fail(Failure(token=job.token, reason="invalid_output"))
 
 
 def consume() -> None:
-    # A lost response can strand the slot. Recovery belongs to the durable queue in #20.
     while True:
         try:
             consume_once()

@@ -1,13 +1,14 @@
 """Launch the persistent development stack or check an isolated Compose project."""
 
 import argparse
+import hmac
 import json
 import os
+import runpy
 import secrets
 import subprocess
 import sys
 import tempfile
-import time
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
@@ -39,6 +40,14 @@ def credentials(path: Path, project: str) -> dict[str, str]:
     ):
         raise SystemExit("Restore the original Studio credentials file")
     return {key: str(values[key]) for key in SECRET_NAMES}
+
+
+def job_secrets(owner: str) -> dict[str, str]:
+    """Stable, separate keys without rotating or rewriting an existing #19 profile."""
+    return {
+        name: hmac.digest(owner.encode(), ("signlab/v1/" + name).encode(), "sha256").hex()
+        for name in ("SIGNLAB_DISPATCH_PASSWORD", "SIGNLAB_JOBS_TOKEN")
+    }
 
 
 def catalog_check(api: str, token: str, worker_token: str, count: int = 464) -> None:
@@ -79,7 +88,7 @@ def catalog_check(api: str, token: str, worker_token: str, count: int = 464) -> 
         raise RuntimeError("Catalog filters or details failed")
     if len(get("reports")["items"]) != 3:
         raise RuntimeError("Missing reviewed reports")
-    if count == 465:
+    if count >= 465:
         dataset = get("datasets")["items"][0]
         assert get("datasets/" + dataset["preprocessing_id"]) == dataset
         assert get("artifacts/" + dataset["output_id"])["state"] == "verified"
@@ -88,27 +97,13 @@ def catalog_check(api: str, token: str, worker_token: str, count: int = 464) -> 
     )
 
 
-def exercise(api: str, studio: str, token: str, expected: bytes) -> None:
+def exercise(api: str, studio: str) -> None:
     with urlopen(studio, timeout=5) as response:
         if b"SignLab Studio" not in response.read():
             raise RuntimeError("Studio is unavailable")
     with urlopen(api + "/health", timeout=5) as response:
         if json.load(response) != {"api": "ok", "postgres": "ok"}:
             raise RuntimeError("Database probe failed")
-    headers = {"Authorization": "Bearer " + token, "Content-Type": "application/json"}
-    request = Request(api + "/runs", data=MANIFEST.read_bytes(), headers=headers)
-    with urlopen(request, timeout=5) as response:
-        run_id = json.load(response)["run_id"]
-    for _ in range(30):
-        with urlopen(Request(api + "/runs", headers=headers), timeout=5) as response:
-            runs = json.load(response)
-        if runs and runs[0]["run_id"] == run_id and runs[0]["status"] == "succeeded":
-            if runs[0]["result"] != json.loads(expected):
-                raise RuntimeError("CLI and queue results differ")
-            print("Studio, PostgreSQL, API and worker passed. CLI and queued results match.")
-            return
-        time.sleep(0.5)
-    raise RuntimeError("Worker did not complete the synthetic task")
 
 
 def main() -> None:
@@ -140,6 +135,8 @@ def launch(action: str, version: str | None, project: str, path: Path, token: st
     env.update(
         credentials(path, project) if action != "down" else dict.fromkeys(SECRET_NAMES, "unused")
     )
+
+    env.update(job_secrets(env["SIGNLAB_DB_PASSWORD"]))
 
     def compose(*args: str, capture: bool = False, data: bytes | None = None) -> bytes:
         result = subprocess.run(
@@ -209,7 +206,7 @@ def launch(action: str, version: str | None, project: str, path: Path, token: st
                 "from importlib.util import find_spec; "
                 "assert not any(map(find_spec, ('keras','tensorflow','mediapipe','signlab_worker')))",
             )
-            exercise(api, studio, token, expected)
+            exercise(api, studio)
             catalog_check(api, env["SIGNLAB_CATALOG_TOKEN"], token)
             compose(
                 "run",
@@ -223,12 +220,17 @@ def launch(action: str, version: str | None, project: str, path: Path, token: st
                 "-",
                 data=(ROOT / "tests/catalog_integration.py").read_bytes(),
             )
+            catalog_check(api, env["SIGNLAB_CATALOG_TOKEN"], token, 465)
+            jobs = runpy.run_path(str(ROOT / "tests/catalog_jobs.py"))
+            success, pending = jobs["exercise"](
+                api, compose, env, json.loads(MANIFEST.read_bytes()), json.loads(expected)
+            )
             dump = compose(
                 "exec", "-T", "postgres", "pg_dump", "-U", "signlab", "-Fc", "signlab", capture=True
             )
             compose("down")
             env.update(credentials(path, project))
-            compose("up", "--wait", "--wait-timeout", "120")
+            compose("up", "--wait", "--wait-timeout", "120", "api", "studio")
             compose("exec", "-T", "postgres", "createdb", "-U", "signlab", "catalog_restore")
             compose(
                 "exec",
@@ -255,7 +257,8 @@ def launch(action: str, version: str | None, project: str, path: Path, token: st
                 data=(ROOT / "tests/catalog_restore.py").read_bytes(),
             )
             api = address("api", "8000")
-            catalog_check(api, env["SIGNLAB_CATALOG_TOKEN"], token, 465)
+            catalog_check(api, env["SIGNLAB_CATALOG_TOKEN"], token, 467)
+            jobs["after_restart"](api, compose, env, success, pending)
             print("Named volume restart and fresh database restore passed.")
         else:
             print(f"Studio {studio}    API readiness {api}/health")

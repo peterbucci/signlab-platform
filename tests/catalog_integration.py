@@ -70,6 +70,27 @@ with psycopg.connect() as db, tempfile.TemporaryDirectory() as scratch:
             else:
                 raise AssertionError("Unexpected reader privileges")
 
+    for role, forbidden in {
+        "signlab_reader": ["SELECT job_claim()", "SELECT * FROM job_event"],
+        "signlab_dispatch": [
+            "SELECT * FROM training_run",
+            "SELECT * FROM job_attempt",
+            "UPDATE execution_job SET status='queued'",
+            "DELETE FROM artifact",
+            "SELECT end_attempt(null::execution_job, 'cancelled')",
+        ],
+    }.items():
+        with db.transaction(force_rollback=True):
+            db.execute("SET LOCAL ROLE " + role)
+            for statement in forbidden:
+                try:
+                    with db.transaction():
+                        db.execute(statement)
+                except psycopg.errors.InsufficientPrivilege:
+                    pass
+                else:
+                    raise AssertionError("Unexpected queue or table access")
+    print("Reader and dispatch privilege boundaries passed.")
     original = root / "generated"
     original.mkdir()
     for name in ("parent", "points", "model"):

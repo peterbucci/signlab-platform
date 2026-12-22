@@ -18,6 +18,7 @@
 !packages/contracts/features/schema.json
 !packages/contracts/features/types.ts
 !packages/contracts/src/signlab_contracts/synthetic.py
+!packages/contracts/src/signlab_contracts/jobs.py
 !packages/contracts/synthetic/manifest.json
 !services/api/pyproject.toml
 !services/api/uv.lock

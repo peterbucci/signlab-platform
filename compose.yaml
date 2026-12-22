@@ -27,6 +27,7 @@ services:
       PGUSER: signlab
       PGPASSWORD: ${SIGNLAB_DB_PASSWORD:?use tools/studio.py}
       SIGNLAB_READER_PASSWORD: ${SIGNLAB_READER_PASSWORD:?use tools/studio.py}
+      SIGNLAB_DISPATCH_PASSWORD: ${SIGNLAB_DISPATCH_PASSWORD:?use tools/studio.py}
 
   api:
     build:
@@ -41,7 +42,12 @@ services:
       PGUSER: signlab_reader
       PGPASSWORD: ${SIGNLAB_READER_PASSWORD:?use tools/studio.py}
       SIGNLAB_CATALOG_TOKEN: ${SIGNLAB_CATALOG_TOKEN:?use tools/studio.py}
+      SIGNLAB_DISPATCH_PASSWORD: ${SIGNLAB_DISPATCH_PASSWORD:?use tools/studio.py}
+      SIGNLAB_JOBS_TOKEN: ${SIGNLAB_JOBS_TOKEN:?use tools/studio.py}
+      SIGNLAB_RESULTS: /results
       SIGNLAB_TOKEN: ${SIGNLAB_TOKEN:?use tools/studio.py}
+    volumes:
+      - job-results:/results:ro
     ports:
       - "127.0.0.1:${SIGNLAB_API_PORT:-8000}:8000"
     healthcheck:
@@ -60,7 +66,10 @@ services:
     environment:
       SIGNLAB_API: http://api:8000
       SIGNLAB_HEARTBEAT: /tmp/signlab-poll
+      SIGNLAB_RESULTS: /results
       SIGNLAB_TOKEN: ${SIGNLAB_TOKEN:?use tools/studio.py}
+    volumes:
+      - job-results:/results
     cpus: 1
     mem_limit: 256m
     pids_limit: 32
@@ -84,3 +93,4 @@ services:
 
 volumes:
   catalog-data:
+  job-results:
