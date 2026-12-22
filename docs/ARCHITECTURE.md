@@ -6,7 +6,7 @@ SignLab will have two user-facing applications: the public **SignLab website** a
 
 The public model-free site has no private API dependency, model, camera permission or upload. A separately approved live build may distribute exactly one reviewed bundle and run on device with explicit camera start. Studio owns the guided experiment lifecycle, including independent evaluation and selected live recognition. Once recognition assets are ready, its camera workers remain independent of FastAPI, PostgreSQL and the training worker; no network or database request is on the frame-to-decision path. Explicitly opted-in results or recordings may be registered after capture through independent, authenticated API requests.
 
-PostgreSQL is the system of record for datasets and versions, extraction and preprocessing outputs, grouped splits, feature plans, training configurations, job attempts/events, trained model versions, evaluation datasets and runs, metrics and lineage. Large artifacts remain in managed private storage addressed by opaque IDs and digests. Each successful stage registers a reproducible output that the next stage selects; import/export is optional, never the ordinary pipeline transport. FastAPI validates requests and serves metadata; durable Python workers execute heavyweight jobs. See the [delivery roadmap](ROADMAP.md) for acceptance and release ordering.
+**Planned infrastructure.** PostgreSQL will be the system of record for datasets and versions, extraction and preprocessing outputs, grouped splits, feature plans, training configurations, job attempts/events, trained model versions, evaluation datasets and runs, metrics and lineage. Large artifacts remain in managed private storage addressed by opaque IDs and digests. Each successful stage registers a reproducible output that the next stage selects; import/export is optional, never the ordinary pipeline transport. FastAPI validates requests and serves metadata; durable Python workers execute heavyweight jobs. See the [delivery roadmap](ROADMAP.md) for acceptance and release ordering.
 
 ## Current browser implementation (before consolidation)
 
@@ -71,6 +71,8 @@ The detector distinguishes inactivity, a candidate gesture, unrelated motion and
 Load an allowlisted manifest pinned by digest. Stage and verify all required files before changing the active pointer. Keep one approved previous version for recovery and expose readiness, degraded tracking, stop and retry. A local development candidate must stay outside the normal build outputs. Test cached assets, offline operation after startup and independent rollback. See [performance and detection gates](PERFORMANCE.md).
 
 ## Research workspace
+
+The diagram describes the planned service architecture. Today [Studio](../apps/studio/README.md) edits plans and shows aggregate results including the [model grid](CROSS_RESULTS.md). The [worker](../services/worker/README.md) and [storage](../packages/storage/README.md) run locally as command-line tools. No platform API, job queue, database migration or managed experiment pipeline is available yet.
 
 ```mermaid
 flowchart TD

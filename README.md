@@ -30,6 +30,9 @@ then open **Confusion** to see how often each model predicted **Thank you** inst
 Switch to [Landmark study](http://127.0.0.1:5180/#landmarks) to see what happened when
 the same classifier could also track the wrist. The [landmark report](docs/LANDMARK_RESULTS.md)
 explains which clips supported each of the ten input plans.
+
+Open [Models × inputs](http://127.0.0.1:5180/#grid) to explore the [27-run comparison](docs/CROSS_RESULTS.md).
+Choose a cell to compare models on the same inputs or wrist paths on the same model.
 The [Studio guide](apps/studio/README.md#compare-model-results) explains the views and data.
 
 ## Open an old experiment
@@ -71,6 +74,8 @@ The public repository contains the code, versioned settings, lockfiles, schemas,
 The [private storage CLI](packages/storage/README.md) registers existing recordings and landmarks in place. It verifies files after a move and publishes immutable processed datasets tied to the inputs, feature plan, split, fitted statistics and code revision. PostgreSQL will index this metadata later. See the [engineering guide](AGENTS.md) for the storage policy.
 
 ## Development
+
+Start with the [verified development baseline](docs/DEVELOPMENT.md) for installation, all three current entry points and repeatable checks.
 
 | Resource | What it answers |
 | --- | --- |
