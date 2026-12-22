@@ -1,8 +1,8 @@
 # SignLab Studio
 
-For Studio with FastAPI, PostgreSQL and the synthetic worker, run `python tools/studio.py`
-from the repository root. See [stack verification](../../docs/STACK.md). The Local recognition
-link uses the separate [camera launcher](../demo/README.md) at its default port 4176.
+For Studio with FastAPI, PostgreSQL and the synthetic worker, run `python tools/studio.py` from the
+repository root. See [stack verification](../../docs/STACK.md). The Local recognition link uses the
+separate [camera launcher](../demo/README.md) at its default port 4176.
 
 Studio runs on your computer. Open `apps/studio` with Node 24.20.0 and npm 11.19.0.
 
