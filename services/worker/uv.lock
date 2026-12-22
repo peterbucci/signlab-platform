@@ -790,6 +790,9 @@ dev = [
     { name = "pytest" },
     { name = "ruff" },
 ]
+synthetic = [
+    { name = "pydantic" },
+]
 
 [package.metadata]
 requires-dist = [
@@ -808,6 +811,7 @@ dev = [
     { name = "pytest", specifier = "==9.1.1" },
     { name = "ruff", specifier = "==0.16.5" },
 ]
+synthetic = [{ name = "pydantic", specifier = "==2.14.4" }]
 
 [[package]]
 name = "six"

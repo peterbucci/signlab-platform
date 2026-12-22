@@ -17,7 +17,7 @@ Check which frames reach the detector and which decisions reach the user.
 
 ## Where code belongs
 
-The table below describes target responsibilities. See the [development baseline](docs/DEVELOPMENT.md) for current commands. FastAPI, PostgreSQL, managed pipeline orchestration and the Studio training UI are planned. Storage and the Python worker currently run from the command line.
+The table below describes target responsibilities. See the [development baseline](docs/DEVELOPMENT.md) and [private stack](docs/STACK.md) for current commands. FastAPI, disposable PostgreSQL and a synthetic worker run locally. Domain tables, managed jobs and the Studio training UI remain planned. Keep the storage and research CLIs independent.
 
 Build the two target user-facing applications (public SignLab website and private SignLab Studio) and services independently in one repository. Until #87 and #114 are accepted, preserve the existing standalone local tools as a transitional entry point. Add paths incrementally as needed.
 

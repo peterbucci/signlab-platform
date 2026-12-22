@@ -1,5 +1,9 @@
 # Desktop training worker
 
+For the lightweight synthetic CLI and queue consumer, see the [independent stack guide](../../docs/STACK.md).
+The `synthetic` dependency group needs only the shared validation runtime. Use a separate
+environment for it to preserve the full research environment described below.
+
 Train a fresh **five-sign** classifier from raw, single-hand XYZ observations. Run one job in
 one local CPU process. The worker uses the [shared desktop features](../../packages/contracts/desktop/README.md)
 and versioned Keras graphs. No camera, original checkout, model download, database, web server or

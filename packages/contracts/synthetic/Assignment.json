@@ -1,0 +1,48 @@
+{
+  "$defs": {
+    "SyntheticInput": {
+      "additionalProperties": false,
+      "properties": {
+        "format": {
+          "const": "signlab-synthetic/1",
+          "title": "Format",
+          "type": "string"
+        },
+        "samples": {
+          "items": {
+            "maximum": 1000,
+            "minimum": -1000,
+            "type": "integer"
+          },
+          "maxItems": 64,
+          "minItems": 2,
+          "title": "Samples",
+          "type": "array"
+        }
+      },
+      "required": [
+        "format",
+        "samples"
+      ],
+      "title": "SyntheticInput",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "run_id": {
+      "pattern": "^[0-9a-f]{32}$",
+      "title": "Run Id",
+      "type": "string"
+    },
+    "manifest": {
+      "$ref": "#/$defs/SyntheticInput"
+    }
+  },
+  "required": [
+    "run_id",
+    "manifest"
+  ],
+  "title": "Assignment",
+  "type": "object"
+}
