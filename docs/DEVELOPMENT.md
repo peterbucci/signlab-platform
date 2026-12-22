@@ -68,7 +68,7 @@ each foreground command with Ctrl+C. Only the visitor build belongs on a public 
 | --- | --- | --- |
 | `npm --prefix apps/demo run dev` | http://127.0.0.1:5173/ | Explore the illustrated Hello sequence, Research and About without a camera prompt. Vite can choose another free port. |
 | `npm --prefix apps/demo run demo` | http://127.0.0.1:4176/ | Open Live Recognition, Evaluation and Record & Annotate. Expect Preview only with no verified classifier. Start capture only with consent. |
-| `npm --prefix apps/studio run dev` | http://127.0.0.1:5180/ | Open Feature plans, Results and Landmark study. The port is strict. Unsaved edits live in the tab. The grid route belongs to PR #107. |
+| `npm --prefix apps/studio run dev` | http://127.0.0.1:5180/ | Open Feature plans, Results and Landmark study. The port is strict. Unsaved edits live in the tab. The Models × inputs grid is available from #107 on main starting at f4d3bc9. |
 
 No credentials, environment file or database are needed. Leave `VITE_SIGNLAB_*` unset.
 The [camera launcher](../apps/demo/README.md) uses ignored `artifacts/comparison` and

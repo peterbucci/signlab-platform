@@ -1,0 +1,2 @@
+# Preserve the exact approved offline HTML snapshots.
+*.html -text whitespace=cr-at-eol

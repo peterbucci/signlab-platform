@@ -2,6 +2,8 @@
 
 ## Approved target and transition (2026-12-22)
 
+[Approved Version 2](DESIGN.md) defines the route map and ownership. Experiments reference reusable dataset versions and models. Each job has an independent attempt history. Camera sessions pin an approved private model without requiring a new experiment. [Workflow inventory](WORKFLOWS.md) records reuse and replacement decisions.
+
 SignLab will have two user-facing applications: the public **SignLab website** and private **SignLab Studio**. The current static visitor and standalone local tools are transitional entry points, not three permanent products. Reuse their tested camera, evaluation, recording and replay capabilities in Studio through narrowly shared packages rather than cross-app imports. Preserve the standalone launcher until Studio acceptance and rollback are verified in #87 and #114.
 
 The public model-free site has no private API dependency, model, camera permission or upload. A separately approved live build may distribute exactly one reviewed bundle and run on device with explicit camera start. Studio owns the guided experiment lifecycle, including independent evaluation and selected live recognition. Once recognition assets are ready, its camera workers remain independent of FastAPI, PostgreSQL and the training worker; no network or database request is on the frame-to-decision path. Explicitly opted-in results or recordings may be registered after capture through independent, authenticated API requests.
