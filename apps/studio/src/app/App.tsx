@@ -48,7 +48,14 @@ export function App() {
             Results
           </a>
         </nav>
-        <span>Local workspace</span>
+        <a
+          href="http://127.0.0.1:4176/"
+          target="_blank"
+          rel="noreferrer"
+          title="Start the local recognition tools separately"
+        >
+          Local recognition ↗
+        </a>
       </header>
       {/* Keep drafts, preview files and in-progress edits intact across navigation. */}
       <Workspace hidden={results} />
