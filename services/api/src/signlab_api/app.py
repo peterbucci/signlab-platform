@@ -13,6 +13,7 @@ from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel
 from signlab_contracts.synthetic import Assignment, SyntheticInput, SyntheticOutput
+from starlette.middleware.base import RequestResponseEndpoint
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 
@@ -53,6 +54,17 @@ def create_app(check: Callable[[], bool] = probe_database) -> FastAPI:
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "api"])
     private = APIRouter(dependencies=[Depends(authorize)])
 
+    @app.middleware("http")
+    async def bound_body(request: Request, call_next: RequestResponseEndpoint) -> Response:
+        # Cap buffered JSON before FastAPI parses it. Both clients use fixed-length POSTs.
+        if request.method == "POST":
+            size = request.headers.get("content-length", "")
+            if not size.isdecimal() or "transfer-encoding" in request.headers:
+                return JSONResponse({"detail": "length_required"}, status_code=411)
+            if len(size) > 4 or int(size) > 4096:
+                return JSONResponse({"detail": "input_too_large"}, status_code=413)
+        return await call_next(request)
+
     @app.exception_handler(RequestValidationError)
     async def invalid(request: Request, error: RequestValidationError) -> JSONResponse:
         return JSONResponse({"detail": "invalid_contract"}, status_code=422)
@@ -82,17 +94,24 @@ def create_app(check: Callable[[], bool] = probe_database) -> FastAPI:
 
     @private.post("/queue/claim", response_model=Assignment, responses={204: {}})
     async def claim() -> Assignment | Response:
-        nonlocal pending
-        if pending is None or current is None:
+        if pending is None or current is None or current.status != "queued":
             return Response(status_code=204)
-        job, pending = pending, None
         current.status = "running"
-        return job
+        return pending
 
     @private.post("/queue/{run_id}/complete")
     async def complete(run_id: str, result: SyntheticOutput) -> Run:
-        if current is None or current.run_id != run_id or current.status != "running":
+        nonlocal pending
+        if (
+            pending is None
+            or current is None
+            or current.run_id != run_id
+            or current.status != "running"
+        ):
             raise HTTPException(409, "unexpected_result")
+        if len(result.deltas) != len(pending.manifest.samples) - 1:
+            raise HTTPException(422, "wrong_result_length")
+        pending = None
         current.status = "succeeded"
         current.result = result
         return current

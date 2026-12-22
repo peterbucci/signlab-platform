@@ -38,3 +38,9 @@ jobs:
         run: docker build --target test -f services/api/Dockerfile .
       - name: Verify standalone CLI, PostgreSQL, API, consumer and Studio
         run: python3 tools/studio.py check
+      - name: Start and stop the documented development project
+        run: |
+          trap 'python tools/studio.py down' EXIT
+          python tools/studio.py
+          curl -fsS http://127.0.0.1:5180/ | grep -F 'SignLab Studio'
+          curl -fsS http://127.0.0.1:8000/health | jq -e '.api == "ok" and .postgres == "ok"'

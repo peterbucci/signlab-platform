@@ -4,7 +4,8 @@ A research workspace for five-gesture recognition, with a browser demo that proc
 
 **Available now** · [A camera-free example and local recognition tools](apps/demo/README.md),
 the [local Studio feature editor and results dashboard](apps/studio/README.md) and a searchable offline archive of
-464 historical runs. The research API and background job queue are planned.
+464 historical runs. A [private development stack](docs/STACK.md) runs one synthetic
+preprocessing job at a time. Durable research jobs remain planned.
 
 ## Try an example without a camera
 
@@ -77,7 +78,7 @@ The [private storage CLI](packages/storage/README.md) registers existing recordi
 
 Run `python tools/studio.py` at the repository root with Docker Compose v2 for
 [private Studio and its synthetic worker](docs/STACK.md). Run the public website and
-standalone camera tools independently with the commands below.
+standalone camera tools independently with the commands above.
 
 Start with the [verified development baseline](docs/DEVELOPMENT.md) for installation, all three current entry points and repeatable checks.
 

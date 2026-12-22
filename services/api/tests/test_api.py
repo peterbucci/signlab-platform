@@ -30,6 +30,8 @@ def test_boundaries_and_queue(monkeypatch: pytest.MonkeyPatch) -> None:
         assert client.post("/runs", json=MANIFEST).status_code == 401
         client.headers.update(AUTH)
         assert client.get("/runs").json() == []
+        assert client.post("/runs", content=b" " * 4097).status_code == 413
+        assert client.post("/runs", content=iter([b"{}"])).status_code == 411
         assert client.post("/runs", json=MANIFEST, headers={"Origin": "null"}).status_code == 403
         invalid = client.post("/runs", json={**MANIFEST, "path": "do-not-echo"})
         assert invalid.status_code == 422
@@ -45,6 +47,8 @@ def test_boundaries_and_queue(monkeypatch: pytest.MonkeyPatch) -> None:
         assert client.post("/queue/stale/complete", json=result).status_code == 409
         url = f"/queue/{job['run_id']}/complete"
         assert client.post(url, json=MANIFEST).status_code == 422
+        wrong_shape = {**result, "deltas": [1, 2]}
+        assert client.post(url, json=wrong_shape).status_code == 422
         assert client.post(url, json=result).status_code == 200
         assert client.post(url, json=result).status_code == 409
         assert client.get("/runs").json()[0]["result"] == result

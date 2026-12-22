@@ -80,7 +80,7 @@ Load an allowlisted manifest pinned by digest. Stage and verify all required fil
 
 ## Research workspace
 
-The diagram describes the planned service architecture. Today [Studio](../apps/studio/README.md) edits plans and shows aggregate results including the [model grid](CROSS_RESULTS.md). The [worker](../services/worker/README.md) and [storage](../packages/storage/README.md) run locally as command-line tools. No platform API, job queue, database migration or managed experiment pipeline is available yet.
+The diagram describes the planned service architecture. Today [Studio](../apps/studio/README.md) edits plans and shows aggregate results including the [model grid](CROSS_RESULTS.md). The [worker](../services/worker/README.md) and [storage](../packages/storage/README.md) remain usable from the command line. Only synthetic jobs cross the development API. Database migrations and the managed research pipeline remain planned.
 
 ```mermaid
 flowchart TD

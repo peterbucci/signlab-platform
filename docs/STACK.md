@@ -45,7 +45,9 @@ and an exact match between the CLI and queue outputs. It tears down only the che
 The versioned [fixture](../packages/contracts/synthetic/manifest.json) contains 2–64 signed
 integer samples in the range −1000 to 1000. Both paths compute adjacent differences.
 The expected output is `{"format":"signlab-deltas/1","deltas":[6,-4,0,1]}`.
-Invalid CLI input returns exit 2 and a JSON error on stderr. The CLI limits files to 4096 bytes.
+Invalid CLI input returns exit 2 and a JSON error on stderr. Both paths accept at most 4096
+bytes. API writes require a fixed Content-Length. Completion checks the result length against
+the submitted sample count.
 
 The development API accepts the manifest at `POST /runs` (202). `GET /runs` returns at most
 the latest synthetic run. A new submission replaces a completed result. While queued or running,
