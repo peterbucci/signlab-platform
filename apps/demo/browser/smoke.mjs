@@ -102,7 +102,7 @@ await run(
     await page.goBack();
     await page
       .locator("main h1:focus")
-      .filter({ hasText: /gesture/i })
+      .filter({ hasText: /wrist motion/i })
       .waitFor();
     await page.setViewportSize({ width: 1024, height: 800 });
     const nav = page.getByRole("navigation", { name: "Main" });
@@ -130,6 +130,13 @@ await run(
     check((await page.getByRole("slider").inputValue()) === "0", "demo.public.restart");
     await page.getByRole("button", { name: "Play illustration" }).tap();
     await compactNavigation(page, "Research", "research", true);
+    await page.getByRole("button", { name: "Full set" }).tap();
+    await page.getByRole("heading", { name: "694 total clips" }).waitFor();
+    await page
+      .getByRole("combobox", { name: "Hold constant" })
+      .selectOption({ label: "Image path" });
+    await page.locator(".study-row").filter({ hasText: "CNN + Transformer" }).waitFor();
+    await checkPublicPage(page);
     await compactNavigation(page, "About", "about", true);
     await checkPublicPage(page);
     await page.getByRole("link", { name: "SignLab home" }).tap();
@@ -151,6 +158,24 @@ await run(
       const response = await page.request.get(server.origin + route, { maxRedirects: 0 });
       check(response.status() === 404, "demo.public.privatePath");
     }
+    step("cold study with storage and camera unavailable");
+    await page.goto("about:blank");
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, "mediaDevices", { value: undefined });
+      for (const key of ["indexedDB", "localStorage", "sessionStorage", "caches"]) {
+        Object.defineProperty(window, key, {
+          get() {
+            throw new DOMException("Storage blocked", "SecurityError");
+          },
+        });
+      }
+    });
+    await page.goto(server.origin + "/#/research");
+    await page.getByRole("heading", { name: "693 shared clips" }).waitFor();
+    await page.getByRole("combobox", { name: "Measure" }).selectOption("p95");
+    await page.getByRole("heading", { name: "CPU 95th percentile" }).waitFor();
+    check(await page.evaluate(() => !navigator.mediaDevices), "demo.public.deviceAbsent");
+
     check(workers === 0, "demo.public.worker");
     check(unexpectedRequests === 0, "demo.public.network");
   },

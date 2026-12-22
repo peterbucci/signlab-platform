@@ -195,6 +195,24 @@ async function visit(page, stage) {
       await page.getByRole("status").filter({ hasText: "Independent test" }).waitFor();
     }
     await audit(page, name.toLowerCase());
+    if (name === "Research") {
+      const fixed = page.getByRole("combobox", { name: "Hold constant" });
+      const metric = page.getByRole("combobox", { name: "Measure" });
+      await tabTo(page, fixed);
+      await page.keyboard.press("End");
+      await page.locator(".study-row").filter({ hasText: "CNN + Transformer" }).waitFor();
+      await tabTo(page, metric);
+      await page.keyboard.press("ArrowDown");
+      await page.getByRole("heading", { name: "CPU median" }).waitFor();
+      await tabTo(page, page.getByRole("button", { name: "Matched clips" }));
+      await tabTo(page, page.getByRole("button", { name: "Full set" }));
+      await page.keyboard.press("Enter");
+      await page.getByRole("heading", { name: "694 total clips" }).waitFor();
+      await tabTo(page, page.locator("summary").filter({ hasText: "Timing and size" }));
+      await page.keyboard.press("Space");
+      await page.locator("details[open]").waitFor();
+      await audit(page, "research-full");
+    }
   }
   check(await page.evaluate(() => window.__camera.calls === 0), "demo.layout.camera");
 }

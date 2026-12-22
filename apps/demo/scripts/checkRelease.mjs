@@ -29,7 +29,7 @@ function verifyVisitorSite(files) {
   for (const [url, bytes] of files) {
     if (!expected.has(url)) throw new Error("demo.dist.unreviewed_asset");
     if (
-      /\/(?:accuracy|sessions|replay|guide|comparison|models|api)\b|getUserMedia|showDirectoryPicker|signlab-diagnostics|signlab-browser-candidate|SIGNLAB_EXPERIMENTAL|dense-459-42-v2|\.private\.json|;base64,/i.test(
+      /\/(?:accuracy|sessions|replay|guide|comparison|models|api)\b|getUserMedia|showDirectoryPicker|signlab-diagnostics|signlab-browser-candidate|SIGNLAB_EXPERIMENTAL|signlab-cross-validation|participant_id|signer_id|validation_predictions|checkpoint_path|raw_landmarks|legacy\/runs\.js|dense-459-42-v2|\.private\.json|;base64,/i.test(
         bytes.toString(),
       )
     ) {

@@ -19,14 +19,19 @@ Run `npm run dev` and open the printed URL. Use **Menu** on a narrow screen.
    wrist-relative hand drawing comes from the original public `HandDiagram`. Poses, labels and
    schematic artwork follow [approved Version 2](../../docs/design/v2/SignLab-Public-v2.html). No
    participant material, prediction, camera access or model is involved.
-3. **Engineering** separates working tools from planned integrations. **Research** retains the
-   evaluation question and protocol. **About** explains the five-gesture scope and limitations.
+3. **Engineering** separates working tools from planned integrations. **About** explains the
+   five-gesture scope and limitations.
+4. On **Overview**, choose a classifier and follow **Explore the evidence**. In **Research**, hold a
+   classifier or an input fixed, switch between the matched and full sets, then compare accuracy,
+   median and p95 CPU time, or parameters. The cards show each seed and checkpoint size.
 
 The storyboard in `src/public/StudioTour.tsx` reserves the video area on Overview and Studio. Keep
 it as the accessible fallback when a cleared recording, captions and transcript are ready. Review
-media permissions, release allowlists and content security policy before adding any asset. For #89,
-keep `/#/research` and update `src/public/Research.tsx` and the Overview teaser together after the
-aggregate export is reviewed. No experiment archive or private Studio state ships here.
+media permissions, release allowlists and content security policy before adding any asset.
+
+The [public study export](../../docs/PUBLIC_STUDY.md) describes the reviewed #100 fields and
+regeneration checks. Both charts use the same bundled JSON. Builds need only this app and its locked
+dependencies. No experiment archive or private Studio state ships here.
 
 Run `npm run build` to generate and check the visitor site in `dist/`. Only the contents of this
 directory belong in a static preview. Keep the development server, local tools and private assets

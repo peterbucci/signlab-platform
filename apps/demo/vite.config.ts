@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import react from "@vitejs/plugin-react";
 import { normalizePath } from "vite";
 import { defineConfig } from "vitest/config";
@@ -15,12 +16,23 @@ export default defineConfig({
       apply: "build",
       enforce: "pre",
       // Check inputs before tree shaking, including styles, raw files and
-      // deferred imports. The visitor example has no ML or research dependencies.
+      // deferred imports. The visitor example has no ML or private research dependencies.
       transform(source, id) {
         const path = normalizePath(id.split("?")[0] ?? "");
         const root = normalizePath(import.meta.dirname) + "/";
         if (path.startsWith("\0") || !path) return;
         const relative = path.startsWith(root) ? path.slice(root.length) : "";
+        // Admit only the reviewed, standalone public projection. No raw imports or URLs.
+        if (relative === "resources/public-study-v1.json") {
+          if (
+            id.includes("?") ||
+            createHash("sha256").update(source).digest("hex") !==
+              "b52f73ab2a5a71abadbab64e1cd050d93a266fb8eabbfc821610002c10b96d47"
+          ) {
+            this.error("Unreviewed public study data.");
+          }
+          return;
+        }
         const sharedControl =
           relative === "src/ui/Controls.tsx" || relative === "src/ui/controls.css";
         if (sharedControl || /^src\/public\/.+\.(tsx?|css)$/.test(relative)) {
