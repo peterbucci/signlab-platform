@@ -44,6 +44,10 @@ export interface Study {
   id: string;
   name: string;
   revision: number;
+  configured: boolean;
+  trained: boolean;
+  evaluated: boolean;
+  scoring: Summary["status"] | null;
   preparing: Summary["status"] | "previewed" | "registered" | null;
   version_id: string | null;
   streams: Kind[];

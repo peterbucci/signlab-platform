@@ -145,10 +145,36 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp A
         'seed',r.seed,'architecture',r.model_key,'evaluation_id',f.evaluation_id,'report',f.manifest
     ) ORDER BY j.created_at DESC,j.id DESC),'[]'::jsonb))
     FROM (SELECT * FROM execution_job WHERE request->>'handler'='score'
-          AND (revision_id=rev OR status='succeeded')
+          AND (revision_id=rev OR (status='succeeded' AND EXISTS(
+              SELECT FROM score_result a JOIN score_selection b USING(job_id)
+              WHERE b.protocol=execution_job.request->>'protocol' AND b.frozen->>'revision'=rev::text
+              AND b.frozen->>'split'=execution_job.request->>'split')))
           ORDER BY (revision_id=rev) DESC,created_at DESC,id DESC LIMIT 128) j
     JOIN studio_revision v ON v.id=j.revision_id JOIN score_selection s ON s.job_id=j.id
     JOIN training_run r ON r.id=(j.request->>'run')::uuid
     LEFT JOIN score_result f ON f.job_id=j.id
 $$;
 REVOKE ALL ON FUNCTION score_history FROM PUBLIC;
+
+-- Show saved milestones independently of the last attempt. A cancellation cannot erase success.
+CREATE OR REPLACE FUNCTION studio_experiments() RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+    SELECT jsonb_build_object('items',coalesce(jsonb_agg(to_jsonb(w) ORDER BY saved_at DESC),'[]'::jsonb))
+    FROM (SELECT DISTINCT ON (r.experiment_id) r.experiment_id,r.revision,s.*,
+          EXISTS(SELECT FROM studio_model_version WHERE revision_id=s.id) AS configured,
+          EXISTS(SELECT FROM execution_job j JOIN fit_result f ON f.job_id=j.id
+              WHERE j.revision_id=s.id) AS trained,
+          EXISTS(SELECT FROM execution_job j JOIN score_result f ON f.job_id=j.id
+              WHERE j.revision_id=s.id) AS evaluated,
+          (SELECT status FROM execution_job j WHERE j.revision_id=s.id AND j.request->>'handler'='score'
+              ORDER BY j.created_at DESC LIMIT 1) AS scoring,
+        (SELECT jsonb_build_object('id',j.id,'status',j.status,'failed',f.ordinals)
+            FROM execution_job j LEFT JOIN clip_failure f ON j.id=f.job_id
+            WHERE j.revision_id=s.id AND j.stage='extraction' ORDER BY j.created_at DESC LIMIT 1) AS job,
+        (SELECT CASE WHEN j.status='succeeded' AND j.request->>'handler'='preview' THEN 'previewed'
+                     WHEN j.status='succeeded' THEN 'registered' ELSE j.status END
+            FROM prepare_history h JOIN execution_job j ON h.job_id=j.id
+            WHERE h.revision_id=s.id ORDER BY j.created_at DESC LIMIT 1) AS preparing
+        FROM studio_revision s JOIN experiment_revision r ON r.id=s.id
+        ORDER BY r.experiment_id,r.revision DESC) w
+$$;

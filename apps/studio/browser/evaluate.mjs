@@ -116,7 +116,7 @@ try {
   await page.getByText(/No report published/).waitFor();
   await shot("42-evaluation-cancel");
   await start();
-  await signal("MISSING");
+  await signal("SCORE_ERROR");
   await page.getByRole("button", { name: /^Failed ·/ }).waitFor();
   const after = (await api(endpoint)).entries;
   assert.deepEqual(

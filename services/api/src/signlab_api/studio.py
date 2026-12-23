@@ -96,6 +96,10 @@ class Experiment(BaseModel):
     reuse_job: UUID | None
     job: Work | None
     preparing: str | None = None
+    configured: bool = False
+    trained: bool = False
+    evaluated: bool = False
+    scoring: str | None = None
 
 
 def private() -> LocalStore:

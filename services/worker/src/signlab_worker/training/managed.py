@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING
 from urllib.error import HTTPError
 from zipfile import ZipFile
 
-from pydantic import TypeAdapter
+from pydantic import RootModel
 from signlab_contracts.evaluation import ScoreClaim
 from signlab_contracts.intake import Offer
 from signlab_contracts.jobs import Completion, Failure, Ticket
@@ -247,14 +247,15 @@ def pulse() -> None:
         Path(heartbeat).touch()
 
 
-claims = TypeAdapter(FitClaim | ScoreClaim)
+class Assignment(RootModel[FitClaim | ScoreClaim]):
+    pass
 
 
 def consume_once() -> None:
     raw = post("/queue/claim-fit")
     if not raw:
         return
-    job = claims.validate_json(raw)
+    job = Assignment.model_validate_json(raw).root
     route = f"/queue/{job.job_id}/"
     ticket = Ticket(token=job.token).model_dump_json().encode()
     end = time.monotonic() + 1800
@@ -288,7 +289,7 @@ def consume_once() -> None:
 def main() -> None:
     if sys.argv[1:] == ["--attempt"]:
         try:
-            job = claims.validate_json(sys.stdin.buffer.read(4097))
+            job = Assignment.model_validate_json(sys.stdin.buffer.read(4097)).root
             if isinstance(job, ScoreClaim):
                 from .evaluate import perform_score
 

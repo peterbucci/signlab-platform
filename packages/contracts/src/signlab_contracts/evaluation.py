@@ -17,6 +17,12 @@ from .training import FitInput, Loss, Rate, Runtime, Trained
 Cohort = Literal["generated-a", "generated-b"]
 COHORTS: tuple[Cohort, ...] = ("generated-a", "generated-b")
 COUNT = 20
+# Verified v2 goldens for the two closed generated cohorts. A changed transform
+# needs a new protocol version, even if it emits the same shape.
+TENSORS = {
+    "generated-a": "68a1b4b91040c45de5687cce99fc3e97a112f9311b91bf79810cffbce2027662",
+    "generated-b": "1e3bfe339950c437747467bf2673ffa8f02837b41962d75d7c0684c8998618c2",
+}
 
 
 def pin(value: object) -> str:
@@ -92,6 +98,7 @@ def policy(key: Cohort) -> Protocol:
                 dataset,
                 layout,
                 VOCABULARY,
+                TENSORS[key],
                 "all-or-fail",
                 "first-argmax",
                 "macro-zero",
@@ -209,3 +216,9 @@ class Report(Wire):
     runtime: Runtime
     scorer: Digest
     metrics: Metrics
+
+    @model_validator(mode="after")
+    def verified_tensor(self) -> Self:
+        if self.tensor != TENSORS[self.request.cohort]:
+            raise ValueError("Unverified evaluation input")
+        return self

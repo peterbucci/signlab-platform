@@ -8,7 +8,14 @@ BEGIN
     ASSERT (SELECT count(*) FROM fit_result)=7;
     ASSERT (SELECT count(*) FROM score_selection)=4;
     ASSERT (SELECT count(*) FROM score_result)=2;
-    ASSERT (SELECT count(*) FROM evaluation WHERE scope='independent')=2;
+    -- The catalog rehearsal already registered its own validation and independent identities.
+    ASSERT (SELECT count(*) FROM evaluation e JOIN score_result f ON f.evaluation_id=e.id
+        WHERE e.scope='independent')=2;
+    ASSERT (SELECT count(DISTINCT scope) FROM evaluation
+        WHERE protocol_sha256=repeat('f',64) AND metrics='{}'::jsonb)=2;
+    ASSERT (SELECT count(DISTINCT run_id) FROM execution_job WHERE request->>'handler'='fit')=9;
+    ASSERT NOT EXISTS(SELECT FROM score_selection s JOIN execution_job j ON j.id=s.job_id
+        WHERE j.status IN ('failed','cancelled') AND j.output_id IS NOT NULL);
     ASSERT (SELECT count(DISTINCT protocol) FROM score_selection)=1;
     ASSERT (SELECT count(DISTINCT version_id) FROM score_selection)=1;
     ASSERT (SELECT count(DISTINCT model_id) FROM score_selection)=2;

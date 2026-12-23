@@ -318,7 +318,7 @@ export function Evaluate({
         lost(false);
       }
     } catch (e) {
-      if (e instanceof Unpaired) denied(true);
+      if (e instanceof Unpaired) denied(false);
       else lost(true);
     }
   }, [path, denied]);
@@ -369,7 +369,7 @@ export function Evaluate({
       open(response.job_id);
       confirm(false);
     } catch (e) {
-      if (e instanceof Unpaired) denied(true);
+      if (e instanceof Unpaired) denied(false);
       else fail(true);
     } finally {
       await load();

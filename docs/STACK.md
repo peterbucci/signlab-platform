@@ -24,7 +24,7 @@ health checks and returns with the containers running.
 - One worker polls once per second with a maximum of one active task, one CPU, one native
   thread per configured library, 768 MiB and 128 processes/threads. Its health check requires
   a recent successful exchange. The locked intake group adds CPU extraction. Training and camera runtimes stay outside this image.
-- The separate [training worker](TRAIN.md) consumes one fit at a time on one CPU with
+- The separate [training worker](TRAIN.md) consumes one fit or [evaluation](STUDIO_EVALUATION.md) at a time on one CPU with
   3 GiB and 128 processes/threads. It uses the existing results volume, without the
   intake mount or MediaPipe. The first build also downloads the locked TensorFlow wheel.
 - The launcher keeps database credentials and a catalog token in a local user profile outside

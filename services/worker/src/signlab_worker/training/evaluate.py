@@ -12,6 +12,7 @@ import numpy as np
 import tensorflow as tf
 from signlab_contracts import evaluation
 from signlab_contracts.evaluation import (
+    Cohort,
     Metrics,
     Report,
     ScoreClaim,
@@ -40,10 +41,9 @@ from .paired_metrics import classification
 from .registry import summary
 
 
-def holdout(job: ScoreClaim, development: Prepared) -> tuple[FloatArray, list[int]]:
+def holdout(key: Cohort, development: Prepared) -> tuple[FloatArray, list[int]]:
     verify_desktop("v2")
     seen = {fingerprint(row) for x, _ in (development.train, development.validation) for row in x}
-    key = job.request.cohort
     rows = []
     labels = []
     for i, (_, _, expected, label) in enumerate(members(key)):
@@ -57,7 +57,13 @@ def holdout(job: ScoreClaim, development: Prepared) -> tuple[FloatArray, list[in
         seen.add(identity)
         rows.append(row)
         labels.append(LABELS.index(label))
-    return np.stack(rows), labels
+    batch = np.stack(rows)
+    if (
+        hashlib.sha256(batch.astype("<f4", copy=False).tobytes()).hexdigest()
+        != evaluation.TENSORS[key]
+    ):
+        raise ValueError("Changed evaluation features")
+    return batch, labels
 
 
 def execute(
@@ -97,7 +103,8 @@ def execute(
             or model.count_params() != doc.parameters
         ):
             raise ValueError("Incompatible model")
-    x, truth = holdout(job, data)
+    x, truth = holdout(req.cohort, data)
+    tensor = hashlib.sha256(x.astype("<f4", copy=False).tobytes()).hexdigest()
     # score_clips checks before warm-up and then before each recording.
     finished = -1
 
@@ -129,7 +136,7 @@ def execute(
         request=req,
         job_id=job.job_id,
         attempt_id=job.attempt_id,
-        tensor=hashlib.sha256(x.astype("<f4", copy=False).tobytes()).hexdigest(),
+        tensor=tensor,
         runtime=runtime(),
         scorer=digest(
             [
