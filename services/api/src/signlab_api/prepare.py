@@ -48,12 +48,28 @@ class Entry(BaseModel):
     summary: Summary | None
     processed_id: UUID | None
     inherited: bool
+    available: bool | None = None
+
+
+def available(output: Output) -> bool:
+    """A successful receipt survives loss of its mounted bytes. Recheck before reuse."""
+    try:
+        stored = private().verify("processed-" + output.version)
+        return stored.sha256 == output.sha256 and stored.size_bytes == output.size
+    except (StorageError, OSError, ValueError):
+        return False
 
 
 @browser.get("/{rev}/prepare")
 def history(rev: UUID) -> list[Entry]:
     rows = query(jobs.call, "prepare_list", rev)
-    return [Entry.model_validate_json(encode(row)) for row in (rows or {})["items"]]
+    entries = [Entry.model_validate_json(encode(row)) for row in (rows or {})["items"]]
+    # Only the newest processed dataset is offered as a handoff. Bound disk work on refresh.
+    for entry in entries:
+        if entry.processed_id and entry.summary and entry.summary.output:
+            entry.available = available(entry.summary.output)
+            break
+    return entries
 
 
 def recipe_for(plan: FeaturePlan, batch: dict[str, Any]) -> Recipe:

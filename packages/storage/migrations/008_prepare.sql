@@ -109,7 +109,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp A
 $$;
 REVOKE ALL ON FUNCTION prepare_list FROM PUBLIC;
 
-CREATE FUNCTION prepare_submit(rev uuid,k text,body jsonb,recipe jsonb,refs jsonb) RETURNS jsonb
+CREATE FUNCTION prepare_submit(rev uuid,k text,payload jsonb,plan_doc jsonb,refs jsonb) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE e uuid; s studio_revision; j execution_job; prev execution_job; pin text; approved text;
 BEGIN
@@ -117,19 +117,19 @@ BEGIN
     PERFORM pg_advisory_xact_lock(110,hashtext(e::text));
     SELECT * INTO j FROM execution_job WHERE request_key=k;
     IF FOUND THEN
-        IF j.revision_id<>rev OR (j.request-'expected')<>(body-'expected') THEN
+        IF j.revision_id<>rev OR (j.request-'expected')<>(payload-'expected') THEN
             RAISE EXCEPTION 'conflicting_submission' USING ERRCODE='23514';
         END IF;
         RETURN job_status(j.id);
     END IF;
     SELECT * INTO s FROM studio_revision WHERE id=rev;
     IF NOT FOUND OR rev<>(SELECT id FROM experiment_revision WHERE experiment_id=e ORDER BY revision DESC LIMIT 1)
-        OR body->>'format'<>'studio-prepare/1' OR body->>'handler' NOT IN ('preview','build')
+        OR payload->>'format'<>'studio-prepare/1' OR payload->>'handler' NOT IN ('preview','build')
         OR NOT EXISTS (
             SELECT FROM execution_job x JOIN stream_batch b ON x.id=b.job_id
             JOIN source_offer o ON o.version_id=s.version_id
-            WHERE x.id=(body->>'batch')::uuid AND x.status='succeeded' AND b.receipt=body->>'receipt'
-            AND o.digest=body->>'manifest_id' AND o.body->'development'->>'permission' IS NOT NULL
+            WHERE x.id=(payload->>'batch')::uuid AND x.status='succeeded' AND b.receipt=payload->>'receipt'
+            AND o.digest=payload->>'manifest_id' AND o.body->'development'->>'permission' IS NOT NULL
             AND (x.id=s.reuse_job OR x.revision_id=rev)
             AND NOT EXISTS (SELECT FROM jsonb_array_elements(refs) u WHERE NOT (
                 u->>'stream'=ANY(s.streams) AND EXISTS(SELECT FROM stream_member m
@@ -137,26 +137,26 @@ BEGIN
         ) THEN RAISE EXCEPTION 'invalid_selection' USING ERRCODE='23514'; END IF;
     SELECT * INTO j FROM execution_job WHERE revision_id=rev AND status IN ('queued','running');
     IF FOUND THEN
-        IF (j.request-'expected')=(body-'expected') THEN RETURN job_status(j.id); END IF;
+        IF (j.request-'expected')=(payload-'expected') THEN RETURN job_status(j.id); END IF;
         RAISE EXCEPTION 'busy_revision' USING ERRCODE='23514';
     END IF;
-    pin:=body->>'plan_sha256';
-    IF body->>'handler'='build' THEN
+    pin:=payload->>'plan_sha256';
+    IF payload->>'handler'='build' THEN
         SELECT x.* INTO prev FROM execution_job x JOIN prepare_history h ON h.job_id=x.id
             WHERE h.revision_id=rev AND x.request->>'handler'='preview' ORDER BY x.created_at DESC LIMIT 1;
-        IF NOT FOUND OR prev.status<>'succeeded' OR prev.id IS DISTINCT FROM (body->>'preview')::uuid
-           OR (prev.request-'handler'-'preview')<>(body-'handler'-'preview') THEN
+        IF NOT FOUND OR prev.status<>'succeeded' OR prev.id IS DISTINCT FROM (payload->>'preview')::uuid
+           OR (prev.request-'handler'-'preview')<>(payload-'handler'-'preview') THEN
             RAISE EXCEPTION 'preview_required' USING ERRCODE='23514';
         END IF;
         SELECT signature INTO STRICT approved FROM prepare_result WHERE job_id=prev.id;
-        body:=jsonb_set(body,'{expected}',to_jsonb(approved));
+        payload:=jsonb_set(payload,'{expected}',to_jsonb(approved));
     END IF;
-    INSERT INTO feature_plan VALUES(pin,recipe) ON CONFLICT DO NOTHING;
-    IF NOT EXISTS(SELECT FROM feature_plan p WHERE p.sha256=pin AND p.recipe=$4) THEN
+    INSERT INTO feature_plan VALUES(pin,plan_doc) ON CONFLICT DO NOTHING;
+    IF NOT EXISTS(SELECT FROM feature_plan p WHERE p.sha256=pin AND p.recipe=plan_doc) THEN
         RAISE EXCEPTION 'plan_changed' USING ERRCODE='23514';
     END IF;
     INSERT INTO execution_job(revision_id,stage,request_key,request,status,max_attempts,event_seq)
-        VALUES(rev,'preprocessing',k,body,'queued',2,1) RETURNING * INTO j;
+        VALUES(rev,'preprocessing',k,payload,'queued',2,1) RETURNING * INTO j;
     INSERT INTO prepare_task VALUES(j.id,pin,refs);
     INSERT INTO prepare_history VALUES(rev,j.id);
     PERFORM record_transition(j,'submitted');

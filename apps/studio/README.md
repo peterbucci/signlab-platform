@@ -19,8 +19,10 @@ inspection work offline. The browser loads no ML runtime and sends no recordings
 The [workspace rehearsal](../../docs/INTAKE.md) uses generated fixtures. Run
 `python tools/studio.py fixtures`, then `python tools/studio.py pair` and open
 [Experiments](http://127.0.0.1:5180/#experiments). Install the pinned MediaPipe tasks with
-`python tools/studio.py tasks` before extracting video. Prepare through Register remain
-disconnected.
+`python tools/studio.py tasks` before extracting video. For [Prepare](../../docs/PREPARE.md), use
+`python tools/studio.py prepare-fixtures` and register **Five signs development**.
+The worker builds verified features from a reviewed grouped split. Model through
+Register remain disconnected.
 
 ## Jobs & lineage
 

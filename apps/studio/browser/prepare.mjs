@@ -127,7 +127,11 @@ try {
   await page.reload();
   await title("New feature version").waitFor();
   const originalBatch = (await history())[0];
-  assert.ok(originalBatch.processed_id && !originalBatch.summary.output.cache_hit);
+  assert.ok(
+    originalBatch.available &&
+      originalBatch.processed_id &&
+      !originalBatch.summary.output.cache_hit,
+  );
   await page.getByText("Feature lineage", { exact: true }).click();
   await shot("14-registered");
   await run("Repeat build", "ONE");

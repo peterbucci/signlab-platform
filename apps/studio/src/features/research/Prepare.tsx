@@ -25,6 +25,7 @@ interface Entry {
   recipe: FeaturePlan;
   processed_id: string | null;
   inherited: boolean;
+  available: boolean | null;
   summary: {
     pins: {
       eligible: number[];
@@ -154,7 +155,7 @@ function Panel({
   const approved =
     first?.digest === hash && first.sample === sample && first.summary?.preview ? first : undefined;
   const prior = history.find((r) => r.processed_id);
-  const result = history.find((r) => r.processed_id && r.parent === approved?.job.job_id);
+  const result = prior?.available && prior.parent === approved?.job.job_id ? prior : undefined;
   const view = approved?.summary?.preview ?? null;
   const samples = batch.units.filter((u) => u.stream === "hands");
   const issue = problem(plan);
@@ -287,7 +288,7 @@ function Panel({
             </label>
             <small>
               {binding(plan) === "Desktop v1"
-                ? "Legacy live replay uses blockwise wrist subtraction. Historical training used a different operation order."
+                ? "Legacy live replay uses blockwise wrist subtraction. Historical training centered, scaled and smoothed before sampling. Both live plans interpolate first."
                 : binding(plan) === "Desktop v2"
                   ? "Corrected XYZ wrist centering · 63 positions followed by 63 velocities."
                   : "Custom layouts require a matching model and mask contract."}
@@ -391,8 +392,8 @@ function Panel({
                 )}
                 {result && (
                   <p>
-                    Ready for Model when #26 is connected. The processed version stays linked to
-                    this experiment.
+                    The processed dataset is saved. Model configuration will use this version when
+                    connected.
                   </p>
                 )}
                 {!active && (
@@ -462,9 +463,15 @@ function Panel({
               denied={denied}
             />
           )}
+          {prior?.available === false && (
+            <p role="alert" className="notice">
+              The saved output could not be verified. Restore the original managed artifact before
+              reuse. Its receipt is preserved.
+            </p>
+          )}
           {prior && prior !== result && (
             <details>
-              <summary>Previous verified dataset</summary>
+              <summary>Previous dataset receipt</summary>
               <Published entry={prior} />
             </details>
           )}
@@ -478,6 +485,11 @@ function Panel({
                     {state(r.job)}
                   </a>
                   {r.inherited ? " · Reused" : ""}
+                  {r.processed_id && (
+                    <small>
+                      Dataset <code>{r.processed_id}</code>
+                    </small>
+                  )}
                 </p>
               ))}
             </section>
@@ -496,11 +508,13 @@ function Published({ entry }: { entry: Entry }) {
     <section>
       <span className="job-eyebrow">Processed dataset</span>
       <h2>
-        {entry.inherited
-          ? "Reused from original"
-          : output.cache_hit
-            ? "Verified cache hit"
-            : "New feature version"}
+        {entry.available === false
+          ? "Output unavailable"
+          : entry.inherited
+            ? "Reused from original"
+            : output.cache_hit
+              ? "Verified cache hit"
+              : "New feature version"}
       </h2>
       <p>
         {pins.eligible.length} samples · {output.size.toLocaleString()} bytes

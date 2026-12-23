@@ -5,12 +5,10 @@ the reviewed split, processing code and recipe fixed. A different classifier can
 the same private dataset version. To study a change in features, make a new version of the
 recipe and keep the classifier fixed.
 
-[Studio](../apps/studio/README.md) runs locally at `http://127.0.0.1:5180`. It saves versions
-in this browser and exports a recipe as JSON. The Python worker handles authorized samples
-and durable dataset publication. For now, exchange recipes and preview summaries by file.
-[Job submission](https://github.com/peterbucci/signlab-platform/issues/20) and
-[Studio source selection](https://github.com/peterbucci/signlab-platform/issues/23) are
-separate integration work. The browser demo and live camera stay independent.
+[Studio Prepare](PREPARE.md) saves immutable plans, previews authorized registered
+samples and builds processed versions through the private queue. The standalone editor
+retains local version history and optional file exchange. The browser demo and live
+camera stay independent.
 
 ## Try the full path with synthetic data
 
