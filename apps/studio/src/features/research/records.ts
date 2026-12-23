@@ -63,7 +63,7 @@ export const stages = [
   "Select a registered version",
   "Requires an authorized dataset",
   "Requires approved development streams and a grouped split",
-  "Requires verified features and #26",
+  "Review a verified processed dataset and configure a graph",
   "Requires a split, configuration and #27",
   "Requires a trained model and #111",
   "Requires a reviewed evaluation",

@@ -1,7 +1,7 @@
 # Prepare an experiment in Studio
 
-Dataset → Extract → **Prepare** produces a verified, development-only input for a future Model
-stage. Registration, extraction, preview and materialization are explicit actions. Refreshing
+Dataset → Extract → **Prepare** produces a verified, development-only input for the [Model
+stage](MODEL_STAGE.md). Registration, extraction, preview and materialization are explicit actions. Refreshing
 a page, pairing again and duplicating an experiment never start work. The independent test
 set stays sealed. No model is trained or evaluated here.
 
@@ -124,11 +124,11 @@ wrapper pauses after the second progress event for reload, API restart and cance
 or raises a write interruption. [SQL assertions](../tests/catalog_prepare.sql) check
 publication, exclusion, lineage, cache identity and absence of downstream jobs.
 
-For #26 resolve the selected revision via `prepare_history` → `prepare_result.processed_id`
+The Model stage resolves the selected revision via `prepare_history` → `prepare_result.processed_id`
 → `preprocessing`. Keep the chosen UUID explicit when several outputs exist. Reverify
 the private artifact and bind exact plan, ordered channels, dtype, time axis, masks,
 vocabulary, grouped split, eligible order and code identity through #102 compatibility
 checks. Start with Dense + Attention on A. Version configuration separately from each
 seed-specific run and execution attempt. Do not mutate a saved experiment revision.
-Model, Train, Evaluate and Register remain disconnected. Keep #110 open until a full
+Train, Evaluate and Register remain disconnected. Keep #110 open until a full
 run, registered evaluation and compatible fork are independently verified.

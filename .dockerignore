@@ -20,6 +20,11 @@
 !packages/contracts/features/presets.json
 !packages/contracts/features/schema.json
 !packages/contracts/features/types.ts
+!packages/contracts/architectures/presets.json
+!packages/contracts/architectures/schema.json
+!packages/contracts/architectures/types.ts
+!packages/contracts/src/signlab_contracts/architectures.py
+!packages/contracts/src/signlab_contracts/model_stage.py
 !packages/contracts/src/signlab_contracts/synthetic.py
 !packages/contracts/src/signlab_contracts/jobs.py
 !packages/contracts/synthetic/manifest.json
@@ -29,6 +34,7 @@
 !services/api/tests/test_api.py
 !services/api/tests/test_catalog.py
 !services/api/tests/test_monitor.py
+!services/api/tests/test_model_stage.py
 !packages/storage/src/signlab_storage/*.py
 !packages/storage/migrations/*.sql
 !packages/contracts/desktop/desktop-pos-vel-30-v1.json
@@ -51,6 +57,10 @@
 !services/worker/src/signlab_worker/prepare.py
 !services/worker/src/signlab_worker/desktop_preprocessing.py
 !services/worker/src/signlab_worker/features/*.py
+!services/worker/src/signlab_worker/training/graphs.py
+!services/worker/src/signlab_worker/training/records.py
+!services/worker/src/signlab_worker/training/registry.py
+!services/worker/src/signlab_worker/training/studio.py
 !services/worker/src/signlab_worker/training/inputs.py
 !services/worker/src/signlab_worker/training/splits.py
 !packages/contracts/landmarks/mediapipe-tasks-1.0.1.lock.json

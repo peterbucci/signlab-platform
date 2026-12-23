@@ -296,3 +296,29 @@
 .prepare-grid .preview-summary td {
   padding: 0.38rem 0.2rem;
 }
+
+.model-edit {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.model-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: 0 0.85rem;
+}
+.model-entry {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.6rem;
+  border-top: 1px solid var(--edge);
+  margin-top: 0.8rem;
+  padding-top: 0.8rem;
+}
+.model-order {
+  max-height: 18rem;
+  overflow: auto;
+}
