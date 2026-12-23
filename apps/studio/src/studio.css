@@ -1,26 +1,12 @@
 :root {
-  font:
-    16px/1.5 system-ui,
-    sans-serif;
-  color: #162d38;
-  background: #f3f6f6;
-  --accent: #086e64;
-  --edge: #d5dfdf;
+  --accent: var(--green);
+  --edge: var(--line);
 }
-* {
-  box-sizing: border-box;
-  min-width: 0;
-}
-body,
-h1,
-h2,
-p,
 dl,
 dd,
 fieldset {
   margin: 0;
 }
-header,
 .row,
 .toolbar,
 .actions,
@@ -30,76 +16,8 @@ header,
   flex-wrap: wrap;
   gap: 0.7rem;
 }
-header,
 .row {
   justify-content: space-between;
-}
-header {
-  background: #102e3e;
-  color: white;
-  padding: 0 max(5%, calc((100% - 75rem) / 2));
-  font-size: 1.25rem;
-}
-header nav {
-  display: flex;
-  gap: 1.5rem;
-  margin: 0 auto 0 2rem;
-}
-header a {
-  color: #c0d4de;
-  text-decoration: none;
-  font-size: 0.94rem;
-  font-weight: 600;
-  padding: 1.2rem 0 1rem;
-  border-bottom: 3px solid transparent;
-}
-header a:hover,
-header [aria-current] {
-  color: white;
-  border-color: #96ebd3;
-}
-@media (max-width: 790px) {
-  header {
-    padding-top: 0.65rem;
-    gap: 0;
-  }
-  header nav {
-    order: 1;
-    gap: clamp(0.55rem, 3vw, 1.5rem);
-    flex-wrap: wrap;
-    margin: 0;
-    width: 100%;
-  }
-  header a {
-    font-size: clamp(0.8rem, 3.6vw, 0.94rem);
-    padding: 0.7rem 0;
-  }
-  header span {
-    font-size: 0.78rem;
-  }
-}
-header b {
-  color: #96ebd3;
-}
-header span {
-  font-size: 0.875rem;
-  color: #daf8f1;
-}
-main {
-  width: min(90%, 75rem);
-  margin: 2rem auto;
-}
-h1 {
-  font-size: clamp(1.7rem, 4vw, 2.25rem);
-  letter-spacing: -0.04em;
-}
-h2 {
-  font-size: 1.125rem;
-  letter-spacing: -0.02em;
-}
-p {
-  color: #52636a;
-  margin: 0.45rem 0;
 }
 .columns {
   display: grid;

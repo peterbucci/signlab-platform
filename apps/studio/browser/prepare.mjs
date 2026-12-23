@@ -57,6 +57,7 @@ try {
   const source = (await api("datasets")).find((s) => s.train);
   assert.equal(source.train, 16);
   await nav("Experiments");
+  await click("New experiment");
   await page.getByLabel("Experiment name").fill("Desktop motion study");
   await click("Create experiment");
   await title("Desktop motion study").waitFor();

@@ -1,0 +1,88 @@
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { chromium } from "playwright";
+import { preview } from "vite";
+
+// Measure the approved document in a separate page. Never mount its content or
+// supply invented experiments to Studio. Vite preview has no private API.
+const app = await preview({ preview: { host: "127.0.0.1", port: 0 } });
+const browser = await chromium.launch();
+try {
+  const page = await browser.newPage();
+  const approved = await browser.newPage();
+  const writes = [];
+  page.on("request", (r) => {
+    if (r.method() !== "GET") writes.push(r.method());
+  });
+  page.setDefaultTimeout(8000);
+  await approved.goto(
+    new URL("../../../docs/design/v2/SignLab-Studio-v2.html", import.meta.url).href,
+  );
+  await page.goto(app.resolvedUrls.local[0]);
+  await page.getByRole("heading", { name: "Connection interrupted" }).waitFor();
+  async function measure(documentPage) {
+    return documentPage.evaluate(() => {
+      const size = (selector) => {
+        const node = document.querySelector(selector);
+        const rect = node.getBoundingClientRect();
+        const style = getComputedStyle(node);
+        return [
+          Math.round(rect.x),
+          Math.round(rect.width),
+          Math.round(rect.height),
+          style.backgroundColor,
+          style.borderRadius,
+          style.fontSize,
+          style.fontFamily,
+        ];
+      };
+      return [
+        "#side",
+        "header",
+        ".heading h1",
+        ".hero",
+        ".flow",
+        ".flow a:nth-child(4) .point",
+      ].map(size);
+    });
+  }
+  for (const [width, height] of [
+    [1440, 940],
+    [390, 844],
+  ]) {
+    await Promise.all([approved, page].map((t) => t.setViewportSize({ width, height })));
+    const expected = await measure(approved);
+    const actual = await measure(page);
+    // Text lengths and platform font metrics can change line wrapping. Check
+    // the type, insets and height of the controls, and the width of the hero.
+    for (let i = 0; i < actual.length; i++) {
+      const style = (box) => box.filter((_, j) => !((i === 2 && j === 1) || (i === 3 && j === 2)));
+      assert.deepEqual(style(actual[i]), style(expected[i]), "V2 element " + i + " at " + width);
+    }
+    assert.equal(await page.locator(".flow a").count(), 7);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  }
+  await page.getByRole("button", { name: "Open menu" }).click();
+  await page.getByRole("link", { name: "Jobs & lineage", exact: true }).waitFor();
+  await page.keyboard.press("Escape");
+  await page.locator("#mobile:focus").waitFor();
+  await page.getByRole("button", { name: "Open menu" }).click();
+  await page.getByRole("link", { name: "Camera lab", exact: true }).click();
+  await page.getByRole("button", { name: "Accuracy test", exact: true }).click();
+  assert.equal(
+    await page.getByRole("link", { name: /Accuracy test/ }).getAttribute("href"),
+    "http://127.0.0.1:4176/#/accuracy",
+  );
+  await page.addScriptTag({ path: createRequire(import.meta.url).resolve("axe-core/axe.min.js") });
+  assert.deepEqual(
+    await page.evaluate(async () => (await window.axe.run()).violations.map((v) => v.id)),
+    [],
+  );
+  assert.deepEqual(writes, []);
+  console.log(
+    "Approved Studio shell, keyboard, camera boundary and read-only offline navigation passed.",
+  );
+} finally {
+  await browser.close();
+  await app.close();
+}

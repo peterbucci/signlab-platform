@@ -1,3 +1,4 @@
+import { Chrome, Camera } from "./Chrome";
 import { lazy, Suspense, useEffect, useSyncExternalStore } from "react";
 import { Workspace } from "../features/plans/Workspace";
 import { LoadBoundary } from "./LoadBoundary";
@@ -29,11 +30,18 @@ function subscribe(listener: () => void) {
 }
 
 export function App() {
-  const hash = useSyncExternalStore(subscribe, () => window.location.hash);
-  const route = hash.split("?")[0];
+  const hash = useSyncExternalStore(subscribe, () => window.location.hash || "#experiments");
+  const route = hash.split("?")[0] ?? "";
+  const plans = route === "#plans";
+  const camera = route === "#camera";
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [route]);
   const study = studies.find((s) => s.route === route);
   const research =
     route === "#datasets" ||
+    route === "#compare" ||
+    route === "#library" ||
     route === "#experiments" ||
     route?.startsWith("#experiments/") === true;
   const results = !!study;
@@ -46,46 +54,17 @@ export function App() {
           ? "Jobs & lineage"
           : results
             ? "Results"
-            : "Feature plans") + " · SignLab Studio";
-  }, [results, jobs, research]);
+            : camera
+              ? "Camera lab"
+              : "Feature plans") + " · SignLab Studio";
+  }, [results, jobs, research, camera]);
 
   return (
-    <>
-      <header>
-        <div>
-          <b>SignLab</b> Studio
-        </div>
-        <nav aria-label="Studio">
-          <a
-            href="#experiments"
-            aria-current={research && route !== "#datasets" ? "page" : undefined}
-          >
-            Experiments
-          </a>
-          <a href="#datasets" aria-current={route === "#datasets" ? "page" : undefined}>
-            Datasets
-          </a>
-          <a href="#plans" aria-current={!results && !jobs && !research ? "page" : undefined}>
-            Feature plans
-          </a>
-          <a href={jobs ? hash : "#jobs"} aria-current={jobs ? "page" : undefined}>
-            Jobs &amp; lineage
-          </a>
-          <a href={results ? hash : "#results"} aria-current={results ? "page" : undefined}>
-            Results
-          </a>
-        </nav>
-        <a
-          href="http://127.0.0.1:4176/"
-          target="_blank"
-          rel="noreferrer"
-          title="Start the local recognition tools separately"
-        >
-          Local recognition ↗
-        </a>
-      </header>
+    <div className="shell">
+      {!research && <Chrome key={route} route={results ? "#results" : jobs ? "#jobs" : route} />}
+      {camera && <Camera />}
       {/* Keep drafts, preview files and in-progress edits intact across navigation. */}
-      <Workspace hidden={results || jobs || research} />
+      <Workspace hidden={!plans} />
       {research && (
         <LoadBoundary key="research">
           <Suspense fallback={<p role="status">Loading workspace…</p>}>
@@ -120,6 +99,12 @@ export function App() {
           </LoadBoundary>
         </main>
       )}
-    </>
+      {!research && !camera && !plans && !jobs && !results && (
+        <main>
+          <h1>Workspace unavailable</h1>
+          <a href="#experiments">Return to experiments</a>
+        </main>
+      )}
+    </div>
   );
 }

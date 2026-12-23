@@ -22,10 +22,15 @@ try {
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e)));
   await page.goto(app.resolvedUrls.local[0]);
+  await page
+    .getByRole("navigation", { name: "Studio" })
+    .getByRole("link", { name: "Camera lab" })
+    .click();
   const recognition = page.getByRole("link", { name: /Local recognition/ });
   assert.equal(await recognition.getAttribute("href"), "http://127.0.0.1:4176/");
   assert.equal(await recognition.getAttribute("rel"), "noreferrer");
   assert.equal(await recognition.getAttribute("target"), "_blank");
+  await page.getByRole("link", { name: "Feature plans", exact: true }).click();
   const file = page.getByLabel("Preview file");
   async function upload(preset) {
     const report = {

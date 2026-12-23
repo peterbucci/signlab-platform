@@ -48,12 +48,19 @@ try {
   await page.goto(root + "/#experiments");
   await page.getByLabel("Pairing code").fill(readFileSync(0, "utf8").trim());
   await click("Connect Studio");
+  await click("New experiment");
   await page.getByLabel("Experiment name").fill("Hand motion baseline");
   await shot("01-new-experiment");
   await click("Create experiment");
   await title("Hand motion baseline").waitFor();
   const original = page.url();
   await title("Choose a dataset version").waitFor();
+  // Draft versions and pending sources both carry null IDs. Never join the two.
+  await nav("Experiments");
+  await page
+    .locator(".item.selected")
+    .getByText(/Choose a dataset/)
+    .waitFor();
   await nav("Datasets");
   await btn("Register raw version").waitFor();
   await shot("02-source-review");

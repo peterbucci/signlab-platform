@@ -1,6 +1,7 @@
+import { Workflow, StageHeading, Lineage } from "./Workflow";
 import { useEffect, useState } from "react";
 import { request, Unpaired } from "../../api/monitor";
-import { steps, type Study } from "./records";
+import { type Study } from "./records";
 import {
   bounds,
   compatible,
@@ -42,19 +43,16 @@ export function Model({ item, denied }: Props) {
   const base = "#experiments/" + item.experiment_id;
   return (
     <>
-      <div className="row study-title">
-        <a href={base + "/prepare"}>← Prepare</a>
-        <a href={base}>Experiment overview</a>
-      </div>
-      <span className="job-eyebrow">
-        {item.name} · Revision {item.revision}
-      </span>
-      <h1>Configure model</h1>
-      {workspace?.history.length && workspace.binding ? (
-        <a href={base + "/train"}>Open Train →</a>
-      ) : null}
+      <StageHeading item={item} index={3}>
+        {workspace?.history.length && workspace.binding ? (
+          <a className="btn primary" href={base + "/train"}>
+            Open Train →
+          </a>
+        ) : null}
+      </StageHeading>{" "}
       {workspace ? (
         <Editor
+          item={item}
           key={workspace.history[0]?.ordinal ?? 0}
           data={workspace}
           save={async (body) => {
@@ -250,10 +248,12 @@ function Graph({ arch, change }: { arch: Architecture; change: (a: Architecture)
 }
 
 function Editor({
+  item,
   data,
   save,
   denied,
 }: {
+  item: Study;
   data: Workspace;
   save: (body: unknown) => Promise<void>;
   denied: Props["denied"];
@@ -306,73 +306,13 @@ function Editor({
   const state = !ready ? "Blocked" : saved ? "Saved" : "Draft";
   return (
     <>
-      <ol className="milestones" aria-label="Experiment stages">
-        {steps.map((step, i) => (
-          <li key={step} className={i === 3 ? "current" : i < 3 && data.job ? "done" : ""}>
-            <span>0{i + 1}</span>
-            <strong>{step}</strong>
-            <small>
-              {[
-                data.job ? "Selected" : "Review",
-                data.job ? "Registered" : "Review",
-                data.job ? "Prepared" : "Review",
-                state,
-              ][i] ??
-                (i === 4
-                  ? ready && latest
-                    ? "Review"
-                    : "Blocked"
-                  : i === 5
-                    ? "Needs model"
-                    : "After report")}
-            </small>
-          </li>
-        ))}
-      </ol>
+      <Workflow
+        item={{ ...item, configured: !!latest }}
+        current={3}
+        labels={{ 3: state }}
+        limit={!ready || !latest ? 3 : undefined}
+      />
       <div className="study-grid">
-        <div>
-          <Input data={data} />
-          <section>
-            <span className="job-eyebrow">Version history</span>
-            <h2>Saved configurations · {data.history.length}</h2>
-            {!latest ? (
-              <p>Your first save pins this input, graph and run settings together.</p>
-            ) : (
-              data.history.map((v) => (
-                <div className="model-entry" key={v.ordinal}>
-                  <div>
-                    <strong>{families[v.options.architecture.id][0]}</strong>
-                    <small>
-                      {v.inherited ? "Inherited · " : ""}Seeds {v.options.training.seeds.join(", ")}{" "}
-                      · {v.options.training.epochs} epochs
-                    </small>
-                    <small>
-                      <code>{v.id.slice(0, 8)}</code> · Input{" "}
-                      <code>{v.processed_id.slice(0, 8)}</code>
-                    </small>
-                  </div>
-                  <button disabled={busy} onClick={() => open(v)}>
-                    Open version {v.ordinal}
-                  </button>
-                </div>
-              ))
-            )}
-            {selected && (
-              <details>
-                <summary>Version {selected.ordinal} identity</summary>
-                <p>
-                  Configuration <code>{selected.id}</code>
-                </p>
-                <p>
-                  SHA-256 <code>{selected.sha256}</code>
-                </p>
-                <p>
-                  Prepare job <code>{selected.job}</code>
-                </p>
-              </details>
-            )}
-          </section>
-        </div>
         <div>
           <section className="configure">
             <div className="row">
@@ -463,6 +403,50 @@ function Editor({
               Browser inference is unverified for new configurations. The earlier Dense browser
               export has separate approval. A save creates no weights.
             </small>
+          </section>
+        </div>
+        <div>
+          <Lineage item={{ ...item, configured: !!latest }} />
+          <Input data={data} />
+          <section>
+            <span className="job-eyebrow">Version history</span>
+            <h2>Saved configurations · {data.history.length}</h2>
+            {!latest ? (
+              <p>Your first save pins this input, graph and run settings together.</p>
+            ) : (
+              data.history.map((v) => (
+                <div className="model-entry" key={v.ordinal}>
+                  <div>
+                    <strong>{families[v.options.architecture.id][0]}</strong>
+                    <small>
+                      {v.inherited ? "Inherited · " : ""}Seeds {v.options.training.seeds.join(", ")}{" "}
+                      · {v.options.training.epochs} epochs
+                    </small>
+                    <small>
+                      <code>{v.id.slice(0, 8)}</code> · Input{" "}
+                      <code>{v.processed_id.slice(0, 8)}</code>
+                    </small>
+                  </div>
+                  <button disabled={busy} onClick={() => open(v)}>
+                    Open version {v.ordinal}
+                  </button>
+                </div>
+              ))
+            )}
+            {selected && (
+              <details>
+                <summary>Version {selected.ordinal} identity</summary>
+                <p>
+                  Configuration <code>{selected.id}</code>
+                </p>
+                <p>
+                  SHA-256 <code>{selected.sha256}</code>
+                </p>
+                <p>
+                  Prepare job <code>{selected.job}</code>
+                </p>
+              </details>
+            )}
           </section>
         </div>
       </div>

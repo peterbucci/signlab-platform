@@ -40,7 +40,7 @@ export function Pairing({ ready }: { ready: () => void }) {
           Pairing code
           <input name="code" type="password" autoComplete="off" required maxLength={80} />
         </label>
-        <button className="primary">Connect Studio</button>
+        <button className="btn primary">Connect Studio</button>
       </form>
       {invalid && <p role="alert">Could not connect. Check the stack and request a fresh code.</p>}
     </section>
@@ -200,13 +200,14 @@ export default function Monitor({ hash }: { hash: string }) {
 
   return (
     <main className="jobs">
-      <div className="row">
+      <div className="between heading">
         <div>
-          <span className="job-eyebrow">Workspace</span>
+          <span className="eyebrow">Workspace</span>
           <h1>Jobs &amp; lineage</h1>
+          <p className="lead">Attempts stay attached to the experiment, including retries.</p>
         </div>
         {access === "ready" && (
-          <button className="primary" disabled={busy} onClick={() => void start()}>
+          <button className="btn primary" disabled={busy} onClick={() => void start()}>
             {busy ? "Submitting…" : error ? "Check submission" : "Run synthetic check"}
           </button>
         )}

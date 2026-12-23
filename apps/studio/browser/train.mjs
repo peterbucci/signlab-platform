@@ -100,6 +100,7 @@ try {
   await page.getByLabel("Pairing code").fill(await next());
   await btn("Connect Studio").click();
   await title("Experiments").waitFor();
+  await page.locator("#pick").waitFor();
   const items = await api("experiments");
   const branch = items.find((r) => r.name === "Model branch");
   const original = items.find((r) => r.name === "Desktop motion study");

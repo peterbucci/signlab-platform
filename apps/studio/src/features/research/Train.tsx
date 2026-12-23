@@ -1,7 +1,8 @@
+import { Workflow, StageHeading, Lineage } from "./Workflow";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { request, Unpaired, state, terminal, type Summary } from "../../api/monitor";
 import { Selected } from "../jobs/Monitor";
-import { steps, type Study } from "./records";
+import { type Study } from "./records";
 import { compatible, families, type Family, type Workspace } from "./models";
 import "./train.css";
 
@@ -387,14 +388,7 @@ export function Train({ item, denied }: Props) {
   const origin = history?.dataset?.origin;
   return (
     <>
-      <div className="row study-title">
-        <a href={base + "/model"}>← Model</a>
-        <a href={base}>Experiment overview</a>
-      </div>
-      <span className="job-eyebrow">
-        {item.name} · Revision {item.revision}
-      </span>
-      <h1>Train model</h1>
+      <StageHeading item={item} index={4}></StageHeading>
       {offline && (
         <p role="alert">
           Connection lost. Showing the last confirmed values while Studio reconnects.
@@ -410,24 +404,19 @@ export function Train({ item, denied }: Props) {
         <p role="status">Checking saved model and input…</p>
       ) : (
         <>
-          <ol className="milestones" aria-label="Experiment stages">
-            {steps.map((step, i) => (
-              <li key={step} className={i === 4 ? "current" : i < 4 && chosen ? "done" : ""}>
-                <span>0{i + 1}</span>
-                <strong>{step}</strong>
-                <small>
-                  {[
-                    origin ? "Selected" : "Review",
-                    data.job ? "Registered" : "Review",
-                    binding ? "Verified" : "Review",
-                    chosen ? "Saved" : "Review",
-                    active ? "Active" : chosen ? "Ready" : "Blocked",
-                  ][i] ??
-                    (i === 5 ? (selected?.model_id ? "Ready" : "Needs model") : "After report")}
-                </small>
-              </li>
-            ))}
-          </ol>
+          <Workflow
+            item={{ ...item, trained: history.runs.some((r) => !!r.model_id) }}
+            current={4}
+            labels={{
+              4: active
+                ? "Active"
+                : chosen
+                  ? selected?.model_id
+                    ? "Trained"
+                    : "Ready"
+                  : "Blocked",
+            }}
+          />
           <p className="fit-disclosure">
             {origin === "synthetic"
               ? "Generated data · Infrastructure and reproducibility only. These scores do not measure sign recognition."
@@ -584,6 +573,7 @@ export function Train({ item, denied }: Props) {
                   </p>
                 </section>
               )}
+              <Lineage item={{ ...item, trained: history.runs.some((r) => !!r.model_id) }} />{" "}
             </div>
           </div>
         </>
