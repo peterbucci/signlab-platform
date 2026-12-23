@@ -80,7 +80,8 @@ def verify_order(doc: Report, recipe: Recipe, processed_id: str) -> Binding:
         raise TypeError
     samples = arm["samples"]
     if (
-        projection["format"] != "studio-projection/1"
+        len(members) != len(offer.clips)
+        or projection["format"] != "studio-projection/1"
         or projection["contract"] != desktop_layout()
         or arm["purpose"] != "development"
         or arm["format"] != "signlab-desktop-training/1"

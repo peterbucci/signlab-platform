@@ -35,3 +35,24 @@ BEGIN
     RAISE NOTICE 'Two immutable prepared outputs. One extraction, one grouped split, twenty shared inputs, verified retry and duplicate lineage.';
 END
 $$;
+
+-- Exercise a missing managed artifact in this isolated database without touching its files.
+BEGIN;
+DO $$
+DECLARE fork uuid; artifact_key text;
+BEGIN
+    SELECT id INTO STRICT fork FROM studio_revision WHERE name='Model branch';
+    SELECT p.output_id INTO STRICT artifact_key FROM preprocessing p
+        WHERE p.id=(model_source(fork)->>'processed_id')::uuid;
+    INSERT INTO artifact_check(artifact_id,state) VALUES(artifact_key,'missing');
+    ASSERT model_source(fork) IS NULL;
+    ASSERT jsonb_array_length(studio_model(fork)->'history')=9;
+    BEGIN
+        UPDATE studio_model_version SET ordinal=100 WHERE revision_id=fork AND ordinal=1;
+        RAISE EXCEPTION 'version change succeeded';
+    EXCEPTION WHEN check_violation THEN
+        ASSERT SQLERRM='immutable_reference';
+    END;
+END
+$$;
+ROLLBACK;

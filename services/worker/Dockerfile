@@ -8,6 +8,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends libegl1 libgles
 COPY packages/storage/src/ /repo/packages/storage/src/
 COPY packages/contracts/landmarks/ /repo/packages/contracts/landmarks/
 COPY packages/contracts/src/signlab_contracts/features.py packages/contracts/src/signlab_contracts/presets.py packages/contracts/src/signlab_contracts/prepare.py /contracts/signlab_contracts/
+COPY packages/contracts/src/signlab_contracts/architectures.py packages/contracts/src/signlab_contracts/model_stage.py /contracts/signlab_contracts/
 COPY packages/contracts/src/signlab_contracts/intake.py /contracts/signlab_contracts/
 COPY services/worker/src/signlab_worker/extraction/ /repo/services/worker/src/signlab_worker/extraction/
 COPY packages/contracts/desktop/ /repo/packages/contracts/desktop/

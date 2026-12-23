@@ -57,6 +57,10 @@
 !services/worker/src/signlab_worker/prepare.py
 !services/worker/src/signlab_worker/desktop_preprocessing.py
 !services/worker/src/signlab_worker/features/*.py
+!services/worker/src/signlab_worker/training/graphs.py
+!services/worker/src/signlab_worker/training/records.py
+!services/worker/src/signlab_worker/training/registry.py
+!services/worker/src/signlab_worker/training/studio.py
 !services/worker/src/signlab_worker/training/inputs.py
 !services/worker/src/signlab_worker/training/splits.py
 !packages/contracts/landmarks/mediapipe-tasks-1.0.1.lock.json

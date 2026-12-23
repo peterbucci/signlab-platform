@@ -16,7 +16,8 @@ def validate_settings(raw: bytes, *, order: bytes, receipt: bytes) -> tuple[Expe
     binding = settings.binding
     projection = json.loads(order)
     if (
-        digest(projection) != binding.order
+        projection["format"] != "studio-projection/1"
+        or digest(projection) != binding.order
         or projection["contract"] != binding.features
         or projection["binding"] != binding.sources
     ):
@@ -26,7 +27,10 @@ def validate_settings(raw: bytes, *, order: bytes, receipt: bytes) -> tuple[Expe
     _check_split(arm)
     split.require_arm(arm)
     if (
-        arm.plan != binding.features["plan_sha256"]
+        arm.format != "signlab-desktop-training/1"
+        or split.grouping != "explicit"
+        or split.unknown_sessions != 0
+        or arm.plan != binding.features["plan_sha256"]
         or split.eligible_sha256 != binding.eligible_sha256
         or split.source_sha256 != arm.dataset_id
     ):

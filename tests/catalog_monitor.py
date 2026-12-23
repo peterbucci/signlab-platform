@@ -364,3 +364,16 @@ def check_prepare(studio, compose, operator, scratch, chrome):
         "ON_ERROR_STOP=1",
         data=(Path(__file__).parent / "catalog_prepare.sql").read_bytes(),
     )
+
+    # Test-only bridge. The worker receives sanitized settings over stdin, never DB access.
+    rows = compose(
+        "exec", "-T", "postgres", "psql", "-U", "signlab", "-v", "ON_ERROR_STOP=1",
+        "-Atc", "SELECT jsonb_object_agg(c.sha256,c.settings) FROM model_configuration c "
+        "WHERE EXISTS (SELECT FROM studio_model_version m WHERE m.configuration_id=c.id)",
+        capture=True,
+    )
+    compose(
+        "exec", "-T", "worker", "python", "-c",
+        (Path(__file__).parent / "catalog_model.py").read_text(encoding="utf-8"),
+        data=rows,
+    )

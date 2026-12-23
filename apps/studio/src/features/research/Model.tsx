@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { request, Unpaired } from "../../api/monitor";
 import { steps, type Study } from "./records";
 import {
+  bounds,
   compatible,
   families,
   ids,
@@ -195,17 +196,31 @@ function Graph({ arch, change }: { arch: Architecture; change: (a: Architecture)
       ) : (
         <>
           <div className="model-fields">
-            {options.map(([key, value]) => (
-              <label key={key}>
-                {fields[key]}
-                <input
-                  type="number"
-                  step={key === "dropout" ? "any" : 1}
-                  value={Number.isFinite(value) ? Number(value) : ""}
-                  onChange={(e) => change({ ...arch, [key]: e.target.valueAsNumber })}
-                />
-              </label>
-            ))}
+            {options.map(([key, value]) => {
+              const range = bounds(arch.id, key);
+              return (
+                <label key={key}>
+                  {fields[key]}
+                  <input
+                    type="number"
+                    aria-label={fields[key]}
+                    min={range?.minimum}
+                    max={range?.maximum}
+                    step={key === "dropout" ? "any" : 1}
+                    value={Number.isFinite(value) ? Number(value) : ""}
+                    onChange={(e) => change({ ...arch, [key]: e.target.valueAsNumber })}
+                  />
+                  {range && (
+                    <small>
+                      {range.minimum}{" "}
+                      {range.exclusiveMaximum
+                        ? "to below " + range.exclusiveMaximum
+                        : "to " + range.maximum}
+                    </small>
+                  )}
+                </label>
+              );
+            })}
           </div>
           <button type="button" disabled={same(arch, original)} onClick={() => change(original)}>
             Reset architecture
@@ -352,13 +367,13 @@ function Editor({
           <section className="configure">
             <div className="row">
               <span className="job-eyebrow">04 · Model</span>
-              <strong role="status">
+              <span className="tag" role="status">
                 {saved
                   ? "Saved version " + latest.ordinal
                   : selected
                     ? "Draft from version " + selected.ordinal
                     : "Unsaved draft"}
-              </strong>
+              </span>
             </div>
             <fieldset className="model-edit" disabled={busy}>
               <Graph arch={arch} change={change} />
@@ -435,8 +450,8 @@ function Editor({
               no benchmark result.
             </p>
             <small>
-              Browser inference requires a separately reviewed export. Saving a configuration does
-              not register a model.
+              Browser inference is unverified for new configurations. The earlier Dense browser
+              export has separate approval. A save creates no weights.
             </small>
           </section>
         </div>

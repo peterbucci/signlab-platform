@@ -122,12 +122,38 @@ export function compatible(b: Binding) {
       JSON.stringify([projected.shape, projected.streams, projected.channels, labels])
   );
 }
+interface Bounds {
+  minimum: number;
+  maximum?: number;
+  exclusiveMaximum?: number;
+}
+export function bounds(id: Family, key: string): Bounds | undefined {
+  const defs = schema.$defs;
+  const properties: Record<string, unknown> =
+    id === "mamba-v1"
+      ? defs.Mamba.properties
+      : id === "gru-v1"
+        ? defs.GRU.properties
+        : defs.Encoder.properties;
+  const value = properties[key];
+  return value && typeof value === "object" && "minimum" in value ? (value as Bounds) : undefined;
+}
 export function parseSeeds(value: string) {
   return value.split(",").map((x) => (/^\d+$/.test(x.trim()) ? Number(x) : NaN));
 }
 export function issue(architecture: unknown, t: typeof schedule) {
-  if (!valid(architecture))
-    return "Check the architecture ranges. Encoder width must be divisible by the number of heads.";
+  if (!valid(architecture)) {
+    const a = architecture as Partial<Architecture> | null;
+    if (
+      a &&
+      (a.id === "transformer-v1" || a.id === "cnn-transformer-v1") &&
+      a.width &&
+      a.heads &&
+      a.width % a.heads
+    )
+      return "Encoder width must be divisible by the number of heads.";
+    return "Use the displayed ranges. Only dropout accepts fractional values.";
+  }
   const { epochs, seeds, ...fixed } = t;
   if (
     Object.keys(fixed).length !== 6 ||
