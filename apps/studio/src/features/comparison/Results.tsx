@@ -175,7 +175,7 @@ export default function Results({ hash }: { hash: string }) {
               </a>
             ))}
           </nav>
-          <div className="report">
+          <div className="report" tabIndex={0} role="region" aria-label="Research report">
             <LoadBoundary key={selected.view}>
               <Suspense fallback={<p role="status">Loading {panels[selected.view]}…</p>}>
                 <Panel selected={selected} />

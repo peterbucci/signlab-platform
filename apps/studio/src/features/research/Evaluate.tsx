@@ -1,8 +1,10 @@
+import { comparable } from "./comparable";
+import { Workflow } from "./Workflow";
 import { useState, useCallback, useEffect, useRef } from "react";
 import { request, Unpaired, terminal, state, type Summary } from "../../api/monitor";
 import { Selected } from "../jobs/Monitor";
 import { Counts } from "../comparison/Counts";
-import { steps, type Study } from "./records";
+import { type Study } from "./records";
 import { families, type Family } from "./models";
 import type { History } from "./Train";
 import "./train.css";
@@ -40,7 +42,7 @@ interface Metrics {
   excluded: number;
   failed: number;
 }
-interface Entry {
+export interface Entry {
   job: Summary;
   experiment: string;
   selection: Selection;
@@ -110,22 +112,14 @@ function Overview({ entry }: { entry: Entry }) {
   );
 }
 
-function Results({ entry, entries }: { entry: Entry; entries: Entry[] }) {
+export function Results({ entry, entries }: { entry: Entry; entries: Entry[] }) {
   const [mode, display] = useState<"counts" | "rows" | "columns">("counts");
   const [compare, choose] = useState("");
   const report = entry.report;
   const s = entry.selection;
   if (!report) return null;
   const m = report.metrics;
-  const matches = entries.filter(
-    (e) =>
-      e.report &&
-      e.evaluation_id !== entry.evaluation_id &&
-      e.selection.protocol === s.protocol &&
-      e.selection.split === s.split &&
-      e.report.tensor === report.tensor &&
-      e.report.scorer === report.scorer,
-  );
+  const matches = entries.filter((e) => comparable(entry, e));
   const peer = matches.find((e) => e.evaluation_id === compare);
   return (
     <section className="configure score-results">
@@ -383,9 +377,10 @@ export function Evaluate({
         <a href={base}>Experiment overview</a>
       </div>
       <span className="job-eyebrow">
-        {item.name} · Revision {item.revision}
+        {item.name} / Step 6 of 7 · Revision {item.revision}
       </span>
       <h1>Evaluate checkpoint</h1>
+      <p className="lead">Choose a registered checkpoint and freeze the independent protocol.</p>
       {offline && <p role="alert">Connection lost. Reconnecting to saved reports…</p>}
       {error && (
         <p role="alert">
@@ -395,32 +390,14 @@ export function Evaluate({
       )}
       {data && (
         <>
-          <ol className="milestones" aria-label="Experiment stages">
-            {steps.map((step, i) => (
-              <li
-                key={step}
-                className={current?.report || (i < 5 && run) ? "done" : i === 5 ? "current" : ""}
-              >
-                <span>0{i + 1}</span>
-                <strong>{step}</strong>
-                <small>
-                  {i < 5
-                    ? run
-                      ? "Verified"
-                      : "Review"
-                    : i === 5
-                      ? current
-                        ? state(current.job)
-                        : run
-                          ? "Ready"
-                          : "Blocked"
-                      : current?.report
-                        ? "Private"
-                        : "After report"}
-                </small>
-              </li>
-            ))}
-          </ol>
+          <Workflow
+            item={{ ...item, evaluated: own.some((e) => !!e.report) }}
+            current={5}
+            labels={{
+              5: current ? state(current.job) : run ? "Ready" : "Blocked",
+              6: current?.report ? "Private" : undefined,
+            }}
+          />
           <p className="fit-disclosure">
             <strong>Generated groups only · Infrastructure verification.</strong> This measures
             performance on unseen generated recordings. Training validation, real-world recognition

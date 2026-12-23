@@ -63,6 +63,7 @@ try {
   await page.getByLabel("Pairing code").fill(await next());
   await btn("Connect Studio").click();
   await title("Experiments").waitFor();
+  await page.locator("#pick").waitFor();
   const original = (await api("experiments")).find((r) => r.name === "Desktop motion study");
   const url = root + "/#experiments/" + original.experiment_id;
   const path = "experiments/" + original.id;
@@ -196,6 +197,40 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   await shot("46-evaluation-mobile");
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= 390));
+  // Revisit the saved reports through Studio, including the compact navigation.
+  await page.getByRole("button", { name: "Open menu" }).click();
+  await link("Experiments");
+  await page.locator("#pick").waitFor();
+  assert.equal(await page.locator(".flow a").count(), 7);
+  await shot("47-studio-mobile");
+  await page.setViewportSize({ width: 1440, height: 940 });
+  await shot("48-studio-dashboard");
+  await link("Model registry");
+  for (const saved of [originalEntry, entry]) {
+    await page
+      .getByText("Model · " + saved.selection.model_id, { exact: true })
+      .first()
+      .waitFor({ state: "attached" });
+  }
+  await shot("49-studio-library");
+  await link("Compare");
+  for (const saved of [originalEntry, entry]) {
+    await page
+      .locator("label.choice")
+      .filter({ hasText: saved.evaluation_id.slice(0, 8) })
+      .getByRole("checkbox")
+      .check();
+  }
+  await title("Independent reports").waitFor();
+  assert.equal(await page.locator(".compareRows tbody tr").first().locator("td").count(), 2);
+  await shot("50-studio-comparison");
+  await page.goto(root + "/#experiments/" + fork.experiment_id + "/register");
+  await page.getByText("Report · " + entry.evaluation_id, { exact: true }).waitFor();
+  await page.reload();
+  await page.getByText("Report · " + entry.evaluation_id, { exact: true }).waitFor();
+  await shot("51-studio-registration");
+  await link("Jobs & lineage");
+  await title("Recent jobs").waitFor();
   assert.equal(writes, 0);
   assert.equal((await api(copied + "/evaluate")).entries.length, 2);
   assert.deepEqual(errors, []);

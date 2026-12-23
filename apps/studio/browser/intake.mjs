@@ -48,6 +48,7 @@ try {
   await page.goto(root + "/#experiments");
   await page.getByLabel("Pairing code").fill(readFileSync(0, "utf8").trim());
   await click("Connect Studio");
+  await click("New experiment");
   await page.getByLabel("Experiment name").fill("Hand motion baseline");
   await shot("01-new-experiment");
   await click("Create experiment");

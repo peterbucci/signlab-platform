@@ -130,10 +130,12 @@ export function Coverage({ source: s }: { source: Source }) {
 }
 
 export function Catalog({
+  start,
   sources,
   register,
   busy,
 }: {
+  start: (s: Source) => void;
   sources: Source[];
   register: (s: Source) => void;
   busy: boolean;
@@ -144,7 +146,7 @@ export function Catalog({
     <>
       <div className="row">
         <div>
-          <span className="job-eyebrow">Workspace · Resources</span>
+          <span className="job-eyebrow">Workspace resources</span>
           <h1>Datasets</h1>
         </div>
         <a href="#experiments">Back to experiments →</a>
@@ -158,7 +160,7 @@ export function Catalog({
           the dry run.
         </p>
       </section>
-      <div className="source-grid">
+      <div className="source-grid pair">
         {waiting.map((s) => (
           <section key={s.digest}>
             <span className="job-eyebrow">Dry run</span>
@@ -170,10 +172,13 @@ export function Catalog({
         ))}
       </div>
       <h2 className="divider">Registered versions · {available.length}</h2>
-      <div className="source-grid">
+      <div className="source-grid pair">
         {available.map((s) => (
           <section key={s.id}>
-            <small>Version {s.id?.slice(0, 8)}</small>
+            <div className="between">
+              <span className="eyebrow">DS-{s.id?.slice(0, 8)}</span>
+              <span className="pill good">Registered</span>
+            </div>
             <Coverage source={s} />
             <details>
               <summary>
@@ -188,6 +193,9 @@ export function Catalog({
                 <Output key={b.job} batch={b} kinds={b.streams} />
               ))}
             </details>
+            <button className="btn primary space" onClick={() => start(s)}>
+              Use dataset →
+            </button>
           </section>
         ))}
       </div>

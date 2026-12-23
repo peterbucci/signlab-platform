@@ -1,3 +1,4 @@
+import { Workflow, Lineage } from "./Workflow";
 import { useState, useCallback, useEffect, useRef } from "react";
 import { request, state, terminal, Unpaired, type Summary } from "../../api/monitor";
 import { Selected } from "../jobs/Monitor";
@@ -15,7 +16,7 @@ import {
 } from "../plans/contract";
 import { read } from "../plans/history";
 import { verifyPreview } from "../plans/preview";
-import { steps, type Source, type Study, type Batch } from "./records";
+import { type Source, type Study, type Batch } from "./records";
 
 interface Entry {
   job: Summary;
@@ -89,7 +90,9 @@ export function Prepare({
       <a href={"#experiments/" + item.experiment_id}>← Dataset and extraction</a>
       <div className="row study-title">
         <div>
-          <h1>{item.name}</h1>
+          <div className="eyebrow">{item.name} / Step 3 of 7</div>
+          <h1>Preprocessing</h1>
+          <p className="lead">Build model-ready sequences from registered landmarks.</p>
           <small>
             Revision {item.revision} · {source?.dataset} · {source?.id?.slice(0, 8)}
           </small>
@@ -224,46 +227,26 @@ function Panel({
   const changed = latest && (latest.digest !== hash || latest.sample !== sample);
   return (
     <>
-      <ol className="milestones" aria-label="Experiment stages">
-        {steps.map((step, i) => (
-          <li
-            key={step}
-            className={i < 2 || (i === 2 && result) ? "done" : i === 2 ? "current" : ""}
-          >
-            <span>0{i + 1}</span>
-            <strong>{step}</strong>
-            <small>
-              {i === 0
-                ? "Selected"
-                : i === 1
-                  ? "Registered"
-                  : i === 2
-                    ? changed
-                      ? "Unsaved"
-                      : active && current
-                        ? state(current)
-                        : result
-                          ? "Prepared"
-                          : blocked
-                            ? "Blocked"
-                            : failed
-                              ? "Retry"
-                              : approved
-                                ? "Previewed"
-                                : "Configure"
-                    : i === 3
-                      ? result
-                        ? "Review"
-                        : "Blocked"
-                      : i === 4
-                        ? "Needs model"
-                        : i === 5
-                          ? "Needs model"
-                          : "After report"}
-            </small>
-          </li>
-        ))}
-      </ol>
+      <Workflow
+        item={{ ...item, preparing: result ? "registered" : item.preparing }}
+        current={2}
+        labels={{
+          2: changed
+            ? "Unsaved"
+            : active && current
+              ? state(current)
+              : result
+                ? "Prepared"
+                : blocked
+                  ? "Blocked"
+                  : failed
+                    ? "Retry"
+                    : approved
+                      ? "Previewed"
+                      : "Configure",
+        }}
+        limit={changed || !result ? 2 : undefined}
+      />
       <div className="study-grid prepare-grid">
         <div>
           <section>
@@ -370,6 +353,7 @@ function Panel({
           {!issue && <Output plan={plan} managed={null} />}
         </div>
         <div>
+          <Lineage item={item} />
           <section className="next-step">
             <span className="job-eyebrow">Next action</span>
             <h2>

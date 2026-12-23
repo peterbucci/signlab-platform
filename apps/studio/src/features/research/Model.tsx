@@ -1,6 +1,7 @@
+import { Workflow } from "./Workflow";
 import { useEffect, useState } from "react";
 import { request, Unpaired } from "../../api/monitor";
-import { steps, type Study } from "./records";
+import { type Study } from "./records";
 import {
   bounds,
   compatible,
@@ -47,14 +48,16 @@ export function Model({ item, denied }: Props) {
         <a href={base}>Experiment overview</a>
       </div>
       <span className="job-eyebrow">
-        {item.name} · Revision {item.revision}
+        {item.name} / Step 4 of 7 · Revision {item.revision}
       </span>
       <h1>Configure model</h1>
+      <p className="lead">Inspect the processed inputs and save a versioned configuration.</p>
       {workspace?.history.length && workspace.binding ? (
         <a href={base + "/train"}>Open Train →</a>
       ) : null}
       {workspace ? (
         <Editor
+          item={item}
           key={workspace.history[0]?.ordinal ?? 0}
           data={workspace}
           save={async (body) => {
@@ -250,10 +253,12 @@ function Graph({ arch, change }: { arch: Architecture; change: (a: Architecture)
 }
 
 function Editor({
+  item,
   data,
   save,
   denied,
 }: {
+  item: Study;
   data: Workspace;
   save: (body: unknown) => Promise<void>;
   denied: Props["denied"];
@@ -306,29 +311,12 @@ function Editor({
   const state = !ready ? "Blocked" : saved ? "Saved" : "Draft";
   return (
     <>
-      <ol className="milestones" aria-label="Experiment stages">
-        {steps.map((step, i) => (
-          <li key={step} className={i === 3 ? "current" : i < 3 && data.job ? "done" : ""}>
-            <span>0{i + 1}</span>
-            <strong>{step}</strong>
-            <small>
-              {[
-                data.job ? "Selected" : "Review",
-                data.job ? "Registered" : "Review",
-                data.job ? "Prepared" : "Review",
-                state,
-              ][i] ??
-                (i === 4
-                  ? ready && latest
-                    ? "Review"
-                    : "Blocked"
-                  : i === 5
-                    ? "Needs model"
-                    : "After report")}
-            </small>
-          </li>
-        ))}
-      </ol>
+      <Workflow
+        item={{ ...item, configured: !!latest }}
+        current={3}
+        labels={{ 3: state }}
+        limit={!ready || !latest ? 3 : undefined}
+      />
       <div className="study-grid">
         <div>
           <Input data={data} />

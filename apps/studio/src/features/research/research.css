@@ -1,5 +1,4 @@
 .research {
-  max-width: 1160px;
   overflow-wrap: anywhere;
 }
 .research button.primary:disabled {
@@ -19,54 +18,6 @@
   margin: 1.15rem 0 1.6rem;
   align-items: center;
 }
-.new-study,
-.study-card {
-  display: flex;
-  gap: 1rem;
-  justify-content: space-between;
-  background: white;
-  border: 1px solid #d0e1da;
-  border-radius: 13px;
-}
-.new-study {
-  align-items: end;
-  padding: 1.35rem;
-  max-width: 50rem;
-  flex-wrap: wrap;
-  margin-top: 1.5rem;
-  border-top: 3px solid var(--accent);
-}
-.new-study label {
-  flex: 1 1 16rem;
-}
-.new-study input,
-.configure input,
-.configure select {
-  margin-top: 0.45rem;
-  width: 100%;
-}
-.research .divider {
-  margin: 2rem 0 0.5rem;
-}
-.study-card {
-  align-items: center;
-  padding: 1.1rem;
-  margin-top: 0.7rem;
-  text-decoration: none;
-  flex-wrap: wrap;
-}
-.study-card:hover {
-  border-color: #00685a;
-  background: #f6fffa;
-}
-.study-card span {
-  font-size: 0.88rem;
-  text-transform: capitalize;
-}
-.study-card strong {
-  color: #14362e;
-  font-size: 1.1rem;
-}
 .source-grid,
 .study-grid {
   display: grid;
@@ -77,47 +28,7 @@
 .study-grid {
   grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
 }
-.research .milestones {
-  list-style: none;
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  background: white;
-  border: 1px solid var(--edge);
-  border-radius: 13px;
-  overflow: hidden;
-  padding: 0;
-  margin: 0;
-}
-.milestones li {
-  padding: 0.9rem 1rem;
-  border-top: 3px solid transparent;
-  color: #50625f;
-}
-.milestones li + li {
-  border-left: 1px solid var(--edge);
-}
-.milestones .done {
-  background: #e1f3eb;
-  color: #065746;
-}
-.milestones .current {
-  background: #fff;
-  border-top-color: var(--accent);
-  color: #005e51;
-}
-.milestones span {
-  font-size: 0.72rem;
-  letter-spacing: 0.1em;
-  font-weight: 700;
-}
-.milestones strong {
-  display: block;
-  font-size: 0.98rem;
-  margin: 0.18rem 0;
-}
-.milestones small {
-  text-transform: capitalize;
-}
+
 .research summary {
   font-weight: 600;
   color: #006858;
@@ -224,12 +135,6 @@
   margin: 1rem 0;
 }
 @media (max-width: 1050px) {
-  .research .milestones {
-    grid-template-columns: repeat(auto-fit, minmax(115px, 1fr));
-  }
-  .milestones li {
-    padding: 0.5rem;
-  }
   .study-grid,
   .source-grid {
     grid-template-columns: 1fr;
@@ -241,17 +146,6 @@
   }
 }
 @media (max-width: 550px) {
-  .research .milestones {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .milestones li {
-    padding: 0.4rem 0.7rem;
-  }
-  .milestones strong {
-    display: inline-block;
-    margin-left: 0.4rem;
-    font-size: 0.86rem;
-  }
   .research section {
     padding: 0.95rem;
   }
