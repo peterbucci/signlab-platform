@@ -26,8 +26,15 @@ export function Details({
   const [showAll, setAll] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const { job, events } = batch;
-  const intake = job.handler === "raw" || job.handler === "video";
-  const work = job.handler === "raw" ? "Registering raw hands" : "Extracting landmarks";
+  const preparing = job.handler === "preview" || job.handler === "build";
+  const intake = preparing || job.handler === "raw" || job.handler === "video";
+  const work = preparing
+    ? job.handler === "preview"
+      ? "Checking samples"
+      : "Building features"
+    : job.handler === "raw"
+      ? "Registering raw hands"
+      : "Extracting landmarks";
   const latest = events
     .slice()
     .reverse()
@@ -46,8 +53,16 @@ export function Details({
       <section className="job-lead">
         <div className="row">
           <span className="job-eyebrow">
-            {intake ? (job.handler === "raw" ? "Raw landmarks" : "MediaPipe video") : "Synthetic"} ·{" "}
-            {title}
+            {preparing
+              ? job.handler === "preview"
+                ? "Feature preview"
+                : "Feature batch"
+              : intake
+                ? job.handler === "raw"
+                  ? "Raw landmarks"
+                  : "MediaPipe video"
+                : "Synthetic"}{" "}
+            · {title}
           </span>
           <span className={"job-state " + job.status}>{state(job)}</span>
         </div>

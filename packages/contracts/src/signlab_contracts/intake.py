@@ -22,7 +22,14 @@ class SourceRef(Wire):
     frames: int | None = Field(default=None, ge=1, le=18000)
 
 
+class Development(Wire):
+    permission: Digest
+    coordinates: Literal["unmirrored-image-xyz"]
+    partitions: list[Literal["train", "validation"]] = Field(min_length=10, max_length=63)
+
+
 class Offer(Wire):
+    development: Development | None = None
     format: Literal["studio-source/1"]
     dataset: Name
     origin: Literal["synthetic", "licensed", "participant"]
@@ -43,6 +50,11 @@ class Offer(Wire):
             for c in self.clips
         ):
             raise ValueError("inconsistent_inventory")
+        if self.development and (
+            len(self.clips) != len(self.development.partitions)
+            or any(not c.signer or not c.session for c in self.clips)
+        ):
+            raise ValueError("missing_groups")
         return self
 
 

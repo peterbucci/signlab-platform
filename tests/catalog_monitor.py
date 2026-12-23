@@ -197,6 +197,7 @@ def check_browser(studio, compose, operator):
             "package-lock.json",
             "browser/monitor.mjs",
             "browser/intake.mjs",
+            "browser/prepare.mjs",
         ):
             shutil.copy(src / name, scratch)
         subprocess.run(
@@ -277,3 +278,88 @@ def check_browser(studio, compose, operator):
             "ON_ERROR_STOP=1",
             data=(Path(__file__).parent / "catalog_intake.sql").read_bytes(),
         )
+
+        check_prepare(studio, compose, operator, scratch, chrome)
+
+
+def check_prepare(studio, compose, operator, scratch, chrome):
+    from concurrent.futures import ThreadPoolExecutor
+
+    compose(
+        "exec",
+        "-T",
+        "worker",
+        "python",
+        "-m",
+        "signlab_worker.intake",
+        "prepare-fixtures",
+    )
+    compose("stop", "worker")
+    end = str(int(time.time()) + 300)
+    pair = (
+        end
+        + "."
+        + hmac.digest(operator.encode(), f"pair/{end}".encode(), "sha256").hex()
+    )
+    with (
+        ThreadPoolExecutor(max_workers=1) as pool,
+        subprocess.Popen(
+            ["node", "prepare.mjs", studio, chrome or ""],
+            cwd=scratch,
+            text=True,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+        ) as browser,
+    ):
+        browser.stdin.write(pair + "\n")
+        browser.stdin.close()
+        run = None
+        restarted = False
+        for line in browser.stdout:
+            action = line.strip()
+            if action in {"ONE", "PAUSE", "CANCEL", "FAIL", "RESUME"}:
+                if run:
+                    run.result(timeout=40)
+                if action == "RESUME":
+                    compose("start", "worker")
+                    continue
+                script = (
+                    b"from signlab_worker.runner import consume_once; consume_once()"
+                    if action == "ONE"
+                    else (
+                        Path(__file__).parent / "catalog_prepare_consumer.py"
+                    ).read_bytes()
+                )
+                run = pool.submit(
+                    compose,
+                    "run",
+                    "--rm",
+                    "--no-deps",
+                    "-T",
+                    "-e",
+                    "CHECK_MODE=" + action,
+                    "--entrypoint",
+                    "python",
+                    "worker",
+                    "-",
+                    data=script,
+                )
+            elif action == "RESTART":
+                compose("restart", "--timeout", "1", "api")
+                restarted = True
+            else:
+                print(line.rstrip(), flush=True)
+        if run:
+            run.result(timeout=40)
+        assert browser.wait(timeout=8) == 0 and restarted, "Prepare rehearsal failed"
+    compose(
+        "exec",
+        "-T",
+        "postgres",
+        "psql",
+        "-U",
+        "signlab",
+        "-v",
+        "ON_ERROR_STOP=1",
+        data=(Path(__file__).parent / "catalog_prepare.sql").read_bytes(),
+    )

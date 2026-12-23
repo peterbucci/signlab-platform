@@ -1,7 +1,7 @@
 # Studio experiments and dataset intake
 
 The first two stages use [durable execution](JOBS.md) and [event recovery](MONITOR.md).
-The standalone feature editor and historical comparisons remain available. Prepare, Model,
+The standalone feature editor and historical comparisons remain available. [Prepare](PREPARE.md) follows extraction. Model,
 Train, Evaluate and Register are disconnected. No draft, cache entry or successful extraction
 implies a trained model or a valid evaluation.
 
@@ -119,7 +119,7 @@ Never publish its contents, raw worker logs, credentials, downloaded tasks or re
   a fresh review and version. Cached valid units survive interruption. Cancellation
   revokes publication immediately. Native work may finish the current clip before stopping.
 
-## Contracts and #24 handoff
+## Contracts and Prepare
 
 [Migration 007](../packages/storage/migrations/007_workspace.sql) adds restricted functions.
 Only the dispatcher executes them. No new database login, table grants, model runtime
@@ -134,18 +134,15 @@ in FastAPI or incoming media endpoint is required.
 | Worker `/queue/{job}/publish` and `/failed-clips` | Hash and verify the bounded receipt and each pinned stream before the final lease check. Register all units together, or record failed ordinals with no batch. |
 
 The worker processes one job at a time on one CPU with 768 MiB and 128 process/thread
-slots for native libraries. The HTTP request cap stays 4 KiB. A multi-stream receipt
+slots for native libraries. Intake requests stay bounded to 4 KiB. A multi-stream receipt
 can occupy up to 128 KiB on the result volume. Only its digest crosses the completion
 endpoint. PostgreSQL holds source and stream metadata, job lineage, quality counters,
 content hashes and output references. Source media, arrays and full time series stay in
 the private store.
 
-For #24 resolve the selected revision's successful or reused batch through
-`stream_member` and `extraction`. Filter by the revision's selected streams. Use
-`artifact_id` to open a verified #63 manifest. The `processed-` prefix identifies a
-store-managed publication. Read the manifest format to distinguish raw-f32/1 and #75
-stream data from features. Reject absent, changed or all-masked required inputs.
-Pin split, plan, statistics and extraction IDs in the derived feature version.
+[Prepare](PREPARE.md) resolves a successful or reused batch through the selected
+revision and registered extraction IDs. Existing extraction-only reviews remain
+restricted. An explicitly reviewed development version is required for feature jobs.
 
 Keep #110 open through corrected v2 preparation, versioned model configuration, grouped
 splits, seed-specific training, evaluation and registration. Require a verified complete

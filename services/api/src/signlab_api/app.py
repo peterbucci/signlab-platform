@@ -12,6 +12,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from signlab_api.catalog import router as catalog
 from signlab_api.jobs import router as jobs
 from signlab_api.monitor import router as monitor
+from signlab_api.prepare import router as prepare
 from signlab_api.studio import router as studio
 
 
@@ -20,8 +21,8 @@ def probe_database() -> bool:
     try:
         with psycopg.connect(connect_timeout=2, options="-c statement_timeout=2000") as db:
             return db.execute("SELECT count(*),max(version) FROM catalog_migration").fetchone() == (
-                7,
-                7,
+                8,
+                8,
             )
     except psycopg.Error:
         return False
@@ -38,7 +39,10 @@ def create_app(check: Callable[[], bool] = probe_database) -> FastAPI:
             size = request.headers.get("content-length", "")
             if not size.isdecimal() or "transfer-encoding" in request.headers:
                 return JSONResponse({"detail": "length_required"}, status_code=411)
-            if len(size) > 4 or int(size) > 4096:
+            recipe = request.url.path.startswith(
+                "/monitor/experiments/"
+            ) and request.url.path.endswith("/prepare")
+            if len(size) > 5 or int(size) > (65536 if recipe else 4096):
                 return JSONResponse({"detail": "input_too_large"}, status_code=413)
         return await call_next(request)
 
@@ -55,5 +59,6 @@ def create_app(check: Callable[[], bool] = probe_database) -> FastAPI:
     app.include_router(jobs)
     app.include_router(monitor)
     app.include_router(studio)
+    app.include_router(prepare)
     app.include_router(catalog)
     return app

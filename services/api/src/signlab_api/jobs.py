@@ -26,6 +26,7 @@ from signlab_contracts.jobs import (
     Ticket,
     fingerprint,
 )
+from signlab_contracts.prepare import PrepareClaim
 from signlab_storage import jobs
 
 
@@ -57,7 +58,7 @@ worker = APIRouter(prefix="/queue", dependencies=[Depends(authorize("SIGNLAB_TOK
 
 
 class Status(BaseModel):
-    handler: Literal["synthetic", "raw", "video"] = "synthetic"
+    handler: Literal["synthetic", "raw", "video", "preview", "build"] = "synthetic"
     job_id: UUID
     run_id: UUID | None
     stage: Literal["extraction", "preprocessing", "training", "evaluation", "export"]
@@ -104,9 +105,11 @@ def cancel(job_id: UUID) -> Status:
     return known(query(jobs.call, "job_cancel", job_id))
 
 
-@worker.post("/claim", response_model=Claim | IntakeClaim, responses={204: {}})
-def claim() -> Claim | IntakeClaim | Response:
+@worker.post("/claim", response_model=Claim | IntakeClaim | PrepareClaim, responses={204: {}})
+def claim() -> Claim | IntakeClaim | PrepareClaim | Response:
     row = query(jobs.call, "job_claim")
+    if row and row["request"]["format"] == "studio-prepare/1":
+        return PrepareClaim.model_validate(row)
     if row and row["request"]["format"] == "studio-extract/1":
         return IntakeClaim.model_validate(row)
     return Claim.model_validate(row) if row else Response(status_code=204)

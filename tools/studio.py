@@ -111,7 +111,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "action",
-        choices=["up", "down", "check", "index", "pair", "fixtures", "intake", "tasks"],
+        choices=["up", "down", "check", "index", "pair", "fixtures", "intake", "tasks", "prepare-fixtures"],
         nargs="?",
         default="up",
     )
@@ -176,7 +176,7 @@ def launch(action: str, version: str | None, project: str, path: Path, token: st
     if action == "down":
         compose("down")
         return
-    if action in ("fixtures", "intake", "tasks"):
+    if action in ("fixtures", "intake", "tasks", "prepare-fixtures"):
         if action == "intake" and not os.environ.get("SIGNLAB_INBOX"):
             raise SystemExit("Start the stack with an explicit SIGNLAB_INBOX first")
         compose("exec", "-T", "worker", "python", "-m", "signlab_worker.intake", action)

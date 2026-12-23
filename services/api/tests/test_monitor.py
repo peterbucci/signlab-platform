@@ -20,6 +20,9 @@ def test_monitor_authorization_and_expiry(monkeypatch: pytest.MonkeyPatch) -> No
         assert client.get("/monitor/jobs").status_code == 401
         assert client.post("/monitor/session", json={"code": "private"}).status_code == 403
         client.headers.update({"Origin": "http://localhost"})
+        route = f"/monitor/experiments/{uuid4()}/prepare"
+        assert client.get(route).status_code == 401
+        assert client.post(route, json={}).status_code == 401
         for offset in [-1, 30]:
             end = str(int(time.time()) + offset)
             code = end + "." + signed("pair", end)
@@ -32,6 +35,13 @@ def test_monitor_authorization_and_expiry(monkeypatch: pytest.MonkeyPatch) -> No
                 assert "HttpOnly" in response.headers["set-cookie"]
         monkeypatch.setattr(jobs, "call", lambda *args: {"items": []})
         assert client.get("/monitor/jobs").json() == {"items": []}
+        assert client.get(route).json() == []
+        assert client.post(route, content=b" " * 65537).status_code == 413
+        assert client.post("/monitor/check", content=b" " * 4097).status_code == 413
+        assert client.post(route, headers={"Origin": "http://other"}, json={}).status_code == 403
+        # The paired cookie never authorizes obtaining a worker recipe or publishing features.
+        for operation in ["recipe", "features"]:
+            assert client.post(f"/queue/{uuid4()}/{operation}", json={}).status_code == 401
         assert client.post("/jobs", json={}).status_code == 401
         assert client.post("/monitor/check", headers={"Origin": "http://other"}).status_code == 403
         assert (

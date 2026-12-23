@@ -7,8 +7,13 @@ RUN uv sync --locked --only-group intake --no-cache
 RUN apt-get update && apt-get install -y --no-install-recommends libegl1 libgles2 libgl1 libportaudio2 libglib2.0-0t64
 COPY packages/storage/src/ /repo/packages/storage/src/
 COPY packages/contracts/landmarks/ /repo/packages/contracts/landmarks/
+COPY packages/contracts/src/signlab_contracts/features.py packages/contracts/src/signlab_contracts/presets.py packages/contracts/src/signlab_contracts/prepare.py /contracts/signlab_contracts/
 COPY packages/contracts/src/signlab_contracts/intake.py /contracts/signlab_contracts/
 COPY services/worker/src/signlab_worker/extraction/ /repo/services/worker/src/signlab_worker/extraction/
+COPY packages/contracts/desktop/ /repo/packages/contracts/desktop/
+COPY services/worker/src/signlab_worker/features/ /repo/services/worker/src/signlab_worker/features/
+COPY services/worker/src/signlab_worker/training/ /repo/services/worker/src/signlab_worker/training/
+COPY services/worker/src/signlab_worker/prepare.py services/worker/src/signlab_worker/desktop_preprocessing.py /repo/services/worker/src/signlab_worker/
 COPY services/worker/src/signlab_worker/intake.py services/worker/src/signlab_worker/extract_job.py /repo/services/worker/src/signlab_worker/
 ENV PATH="/worker/.venv/bin:$PATH" PYTHONPATH=/worker/src:/contracts:/repo/packages/storage/src:/repo/services/worker/src \
     OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 MPLCONFIGDIR=/tmp/matplotlib

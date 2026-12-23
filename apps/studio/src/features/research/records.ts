@@ -27,6 +27,8 @@ export interface Source {
   digest: string;
   permission: string;
   use: string;
+  train: number;
+  validation: number;
   eligible: number;
   duplicates: number;
   excluded: number;
@@ -42,6 +44,7 @@ export interface Study {
   id: string;
   name: string;
   revision: number;
+  preparing: Summary["status"] | "previewed" | "registered" | null;
   version_id: string | null;
   streams: Kind[];
   reuse_job: string | null;
@@ -59,8 +62,8 @@ export const steps = ["Dataset", "Extract", "Prepare", "Model", "Train", "Evalua
 export const stages = [
   "Select a registered version",
   "Requires an authorized dataset",
-  "Requires verified streams and #24",
-  "Requires a feature plan and #26",
+  "Requires approved development streams and a grouped split",
+  "Requires verified features and #26",
   "Requires a split, configuration and #27",
   "Requires a trained model and #111",
   "Requires a reviewed evaluation",
