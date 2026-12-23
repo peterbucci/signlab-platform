@@ -4,7 +4,8 @@ For Studio with FastAPI, PostgreSQL and the intake worker, run `python tools/stu
 repository root. See [stack verification](../../docs/STACK.md). The Local recognition link uses the
 separate [camera launcher](../demo/README.md) at its default port 4176.
 
-Follow the [complete generated experiment walkthrough](../../docs/STUDIO_EVALUATION.md) for a private run, independent report and comparable duplicate.
+Follow the [complete generated experiment walkthrough](../../docs/STUDIO_EVALUATION.md) for a
+private run, independent report and comparable duplicate.
 
 Studio runs on your computer. Open `apps/studio` with Node 24.20.0 and npm 11.19.0.
 
