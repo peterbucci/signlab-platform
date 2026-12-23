@@ -58,7 +58,7 @@ worker = APIRouter(prefix="/queue", dependencies=[Depends(authorize("SIGNLAB_TOK
 
 
 class Status(BaseModel):
-    handler: Literal["synthetic", "raw", "video", "preview", "build"] = "synthetic"
+    handler: Literal["synthetic", "raw", "video", "preview", "build", "fit"] = "synthetic"
     job_id: UUID
     run_id: UUID | None
     stage: Literal["extraction", "preprocessing", "training", "evaluation", "export"]

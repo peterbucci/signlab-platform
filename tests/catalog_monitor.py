@@ -199,6 +199,7 @@ def check_browser(studio, compose, operator):
             "browser/intake.mjs",
             "browser/prepare.mjs",
             "browser/model.mjs",
+            "browser/train.mjs",
         ):
             shutil.copy(src / name, scratch)
         subprocess.run(
@@ -281,6 +282,10 @@ def check_browser(studio, compose, operator):
         )
 
         check_prepare(studio, compose, operator, scratch, chrome)
+        import runpy
+        runpy.run_path(str(Path(__file__).parent/"catalog_train.py"))["check"](
+            studio, compose, operator, scratch, chrome
+        )
 
 
 def check_prepare(studio, compose, operator, scratch, chrome):

@@ -212,8 +212,8 @@ export default function Monitor({ hash }: { hash: string }) {
         )}
       </div>
       <p>
-        Follow extraction, preparation and registration jobs across attempts. Synthetic checks
-        compute differences. No model is trained.
+        Follow extraction, preparation, training and registration jobs across attempts. Synthetic
+        checks compute differences. No model is trained.
       </p>
       {error && <p role="alert">Submission unconfirmed. Check again with the same request key.</p>}
       {access === "offline" && (

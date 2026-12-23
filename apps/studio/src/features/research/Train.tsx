@@ -1,0 +1,561 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { request, Unpaired, state, terminal, type Summary } from "../../api/monitor";
+import { Selected } from "../jobs/Monitor";
+import { steps, type Study } from "./records";
+import { compatible, families, type Family, type Workspace } from "./models";
+import "./train.css";
+
+interface Epoch {
+  epoch: number;
+  loss: number;
+  accuracy: number;
+  val_loss: number;
+  val_accuracy: number;
+  best: number;
+}
+interface Attempt {
+  id: string;
+  ordinal: number;
+  started: string;
+  ended: string | null;
+  outcome: string | null;
+  epochs: Epoch[];
+}
+interface Result {
+  checkpoint: string;
+  weights: string;
+  size: number;
+  initial: string;
+  graph: string;
+  parameters: number;
+  reload_error: number;
+  training_ms: number;
+  output_sha256: string;
+  order: string;
+  runtime: { code: string; python: string; keras: string; tensorflow: string; numpy: string };
+}
+interface Run {
+  job: Summary;
+  schedule: string;
+  seed: number;
+  architecture: Family;
+  ordinal: number;
+  build: string;
+  configuration_id: string;
+  processed_id: string;
+  split: string;
+  plan: string;
+  source: string;
+  streams: string;
+  origin: string;
+  total: number;
+  attempts: Attempt[];
+  model_id: string | null;
+  checkpoint_id: string | null;
+  result: Result | null;
+}
+interface History {
+  dataset: { name: string; source: string; origin: string } | null;
+  runs: Run[];
+}
+interface Props {
+  item: Study;
+  denied: (missing: boolean) => void;
+}
+const pct = (n: number) => (n * 100).toFixed(1) + "%";
+const short = (id: string) => id.slice(0, 8);
+const runName = (run: Run) => families[run.architecture][0] + " · Seed " + run.seed;
+
+function Chart({ rows, accuracy }: { rows: Epoch[]; accuracy: boolean }) {
+  const keys = accuracy ? (["accuracy", "val_accuracy"] as const) : (["loss", "val_loss"] as const);
+  const top = accuracy
+    ? 1
+    : Math.max(0.1, Math.ceil(Math.max(...rows.flatMap((r) => keys.map((k) => r[k]))) * 10) / 10);
+  const x = (i: number) => 36 + (246 * i) / Math.max(1, rows.length - 1);
+  const y = (v: number) => 126 - (108 * v) / top;
+  const label = (v: number) => (accuracy ? Math.round(v * 100) + "%" : v.toFixed(2));
+  const title = accuracy ? "Accuracy" : "Loss";
+  return (
+    <figure>
+      <figcaption>{title}</figcaption>
+      <svg
+        role="img"
+        aria-label={
+          title + " across " + rows.length + " completed epochs. Exact values in epoch history."
+        }
+        viewBox="0 0 300 154"
+      >
+        {[0, top / 2, top].map((t) => (
+          <g key={t}>
+            <text x="31" y={y(t) + 4} textAnchor="end">
+              {label(t)}
+            </text>
+            <path d={"M36 " + y(t) + " H282"} stroke="#ccdcd9" />
+          </g>
+        ))}
+        {keys.map((k, i) => (
+          <g key={k} className={i ? "validation" : "training"}>
+            <polyline
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.3"
+              strokeDasharray={i ? "6 3" : undefined}
+              points={rows.map((r, j) => x(j) + "," + y(r[k])).join(" ")}
+            />
+            {rows.map((r, j) => (
+              <circle key={r.epoch} r={i ? 3 : 2.4} cx={x(j)} cy={y(r[k])} fill="currentColor">
+                <title>
+                  Epoch {r.epoch} · {k} {r[k]}
+                </title>
+              </circle>
+            ))}
+          </g>
+        ))}
+        <text x="36" y="145">
+          1
+        </text>
+        <text x="159" y="145" textAnchor="middle">
+          Epoch
+        </text>
+        {rows.length > 1 && (
+          <text x="282" y="145" textAnchor="end">
+            {rows.length}
+          </text>
+        )}
+      </svg>
+    </figure>
+  );
+}
+
+function Metrics({ attempt, total }: { attempt: Attempt; total: number }) {
+  const rows = attempt.epochs;
+  const last = rows.at(-1);
+  if (!last) return <p>Waiting for the first completed epoch of attempt {attempt.ordinal}.</p>;
+  return (
+    <>
+      <div className="row">
+        <h2>
+          Epoch {last.epoch} of {total}
+        </h2>
+        <span className="tag">Best validation · Epoch {last.best}</span>
+      </div>
+      <div className="counts">
+        <div>
+          <strong>{last.loss.toFixed(4)}</strong>
+          <small>Train loss</small>
+        </div>
+        <div>
+          <strong>{last.val_loss.toFixed(4)}</strong>
+          <small>Validation loss</small>
+        </div>
+        <div>
+          <strong>{pct(last.accuracy)}</strong>
+          <small>Train accuracy</small>
+        </div>
+        <div>
+          <strong>{pct(last.val_accuracy)}</strong>
+          <small>Validation accuracy</small>
+        </div>
+      </div>
+      <div className="fit-key">
+        <span className="training">Training</span>
+        <span className="validation">Validation</span>
+      </div>
+      <div className="fit-curves">
+        <Chart rows={rows} accuracy={false} />
+        <Chart rows={rows} accuracy />
+      </div>
+      <details>
+        <summary>Epoch history · {rows.length}</summary>
+        <div className="fit-table" role="region" aria-label="Epoch history" tabIndex={0}>
+          <table>
+            <thead>
+              <tr>
+                {["Epoch", "Train loss", "Val loss", "Train acc.", "Val acc."].map((label) => (
+                  <th key={label}>{label}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.epoch}>
+                  <th scope="row">{r.epoch}</th>
+                  <td>{r.loss.toFixed(6)}</td>
+                  <td>{r.val_loss.toFixed(6)}</td>
+                  <td>{pct(r.accuracy)}</td>
+                  <td>{pct(r.val_accuracy)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </>
+  );
+}
+function Evidence({ run }: { run: Run }) {
+  const r = run.result;
+  const rows = run.attempts[0]?.epochs;
+  const last = rows?.at(-1);
+  const best = last ? rows?.[last.best - 1] : null;
+  const ids = {
+    "Research run": run.job.run_id,
+    Schedule: run.schedule,
+    Configuration: run.configuration_id,
+    "Source manifest": run.source,
+    "Source streams": run.streams,
+    "Prepare job": run.build,
+    "Processed dataset": run.processed_id,
+    "Feature plan": run.plan,
+    "Grouped split": run.split,
+    ...(r
+      ? {
+          "Eligible order": r.order,
+          "Processed SHA-256": r.output_sha256,
+          "Private model": run.model_id,
+          Checkpoint: run.checkpoint_id,
+          "Checkpoint SHA-256": r.checkpoint,
+          "Weights SHA-256": r.weights,
+          Graph: r.graph,
+          "Initial weights": r.initial,
+          "Training code": r.runtime.code,
+          Manifest: run.job.output_id,
+        }
+      : {}),
+  };
+  return (
+    <section>
+      {r && best && run.job.status === "succeeded" && (
+        <>
+          <span className="job-eyebrow">Private model · {short(run.model_id ?? "")}</span>
+          <h2>Checkpoint registered</h2>
+          <p>
+            Epoch {best.epoch} · {pct(best.val_accuracy)} validation accuracy ·{" "}
+            {(r.training_ms / 1000).toFixed(2)} s training
+          </p>
+          <p>
+            Reload verified · Maximum prediction difference {r.reload_error}. Available for a future
+            independent evaluation. Camera use and distribution are unapproved.
+          </p>
+          <small>
+            Python {r.runtime.python} · Keras {r.runtime.keras} · TensorFlow {r.runtime.tensorflow}{" "}
+            · NumPy {r.runtime.numpy}
+          </small>
+        </>
+      )}
+      <details>
+        <summary>{r ? "Checkpoint and run lineage" : "Run lineage"}</summary>
+        <dl>
+          {Object.entries(ids).map(([label, id]) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>
+                <code>{id}</code>
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </details>
+      <a href={"#jobs/" + run.job.job_id}>Open Jobs &amp; lineage →</a>
+    </section>
+  );
+}
+
+export function Train({ item, denied }: Props) {
+  const base = "#experiments/" + item.experiment_id;
+  const path = "experiments/" + item.id;
+  const key = "signlab.train." + item.id;
+  const [data, set] = useState<Workspace>();
+  const [history, read] = useState<History>();
+  const [focus, choose] = useState(() => sessionStorage.getItem(key));
+  const [ordinal, version] = useState<number>();
+  const [busy, lock] = useState(false);
+  const [error, fail] = useState(false);
+  const [offline, lost] = useState(false);
+  const pending = useRef<{ body: string; id: string } | null>(null);
+  const seq = useRef(0);
+  const load = useCallback(
+    async (full = false) => {
+      const generation = ++seq.current;
+      try {
+        const [h, w] = await Promise.all([
+          request<History>(path + "/train"),
+          full ? request<Workspace>(path + "/model") : undefined,
+        ]);
+        if (generation !== seq.current) return;
+        read(h);
+        if (w) set(w);
+        lost(false);
+      } catch (e) {
+        if (e instanceof Unpaired) denied(true);
+        else lost(true);
+      }
+    },
+    [path, denied],
+  );
+  const runs = history?.runs ?? [];
+  const active = runs.some((r) => !terminal(r.job));
+  const selected =
+    runs.find((r) => r.job.job_id === focus) ??
+    runs.filter((r) => !terminal(r.job)).at(-1) ??
+    runs[0];
+  const watched = selected?.job.job_id;
+  const cursor = selected?.job.event_seq;
+  const update = useCallback(
+    (job: Summary) => {
+      if (cursor !== undefined && job.job_id === watched && job.event_seq > cursor && terminal(job))
+        void load();
+    },
+    [load, watched, cursor],
+  );
+  useEffect(() => {
+    const timer = window.setTimeout(() => void load(true), 0);
+    return () => window.clearTimeout(timer);
+  }, [load]);
+  useEffect(() => {
+    if (busy || (!active && !offline)) return;
+    const timer = window.setInterval(() => void load(offline), 1800);
+    return () => window.clearInterval(timer);
+  }, [active, offline, busy, load]);
+  const focusJob = (id: string) => {
+    sessionStorage.setItem(key, id);
+    choose(id);
+  };
+  const binding = data?.binding;
+  const choices = data?.history.filter((v) => v.processed_id === binding?.processed_id) ?? [];
+  const chosen = choices.find((v) => v.ordinal === ordinal) ?? choices[0];
+  const disabled = busy || active || offline || !chosen || !binding || !compatible(binding);
+  async function submit(seed?: number) {
+    if (disabled) return;
+    const body = JSON.stringify({
+      ordinal: chosen.ordinal,
+      configuration_id: chosen.id,
+      sha256: chosen.sha256,
+      build: data?.job,
+      seed,
+    });
+    if (pending.current?.body !== body) pending.current = { body, id: crypto.randomUUID() };
+    lock(true);
+    fail(false);
+    try {
+      const result = await request<{ schedule: string }>(path + "/train", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Idempotency-Key": pending.current.id },
+        body,
+      });
+      const refreshed = await request<History>(path + "/train");
+      seq.current++;
+      read(refreshed);
+      const first = refreshed.runs.filter((r) => r.schedule === result.schedule).at(-1);
+      if (first) focusJob(first.job.job_id);
+      pending.current = null;
+    } catch (e) {
+      if (e instanceof Unpaired) denied(true);
+      else {
+        fail(true);
+        await load(true);
+      }
+    } finally {
+      lock(false);
+    }
+  }
+  const attempt = selected?.attempts[0];
+  const origin = history?.dataset?.origin;
+  return (
+    <>
+      <div className="row study-title">
+        <a href={base + "/model"}>← Model</a>
+        <a href={base}>Experiment overview</a>
+      </div>
+      <span className="job-eyebrow">
+        {item.name} · Revision {item.revision}
+      </span>
+      <h1>Train model</h1>
+      {offline && (
+        <p role="alert">
+          Connection lost. Showing the last confirmed values while Studio reconnects.
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="notice">
+          Could not confirm the schedule. Review saved runs, the current model and input integrity
+          before retrying.
+        </p>
+      )}
+      {!history || !data ? (
+        <p role="status">Checking saved model and input…</p>
+      ) : (
+        <>
+          <ol className="milestones" aria-label="Experiment stages">
+            {steps.map((step, i) => (
+              <li key={step} className={i === 4 ? "current" : i < 4 && chosen ? "done" : ""}>
+                <span>0{i + 1}</span>
+                <strong>{step}</strong>
+                <small>
+                  {[
+                    origin ? "Selected" : "Review",
+                    data.job ? "Registered" : "Review",
+                    binding ? "Verified" : "Review",
+                    chosen ? "Saved" : "Review",
+                    active ? "Active" : chosen ? "Ready" : "Blocked",
+                  ][i] ?? "Unconnected"}
+                </small>
+              </li>
+            ))}
+          </ol>
+          <p className="fit-disclosure">
+            {origin === "synthetic"
+              ? "Generated data · Infrastructure and reproducibility only. These scores do not measure sign recognition."
+              : "Development data · Training-time validation only."}{" "}
+            Independent evaluation is separate.
+          </p>
+          <div className="study-grid fit-grid">
+            <div>
+              <section className="configure">
+                <span className="job-eyebrow">05 · Training schedule</span>
+                <h2>{history.dataset?.name ?? "Dataset required"}</h2>
+                {binding && chosen ? (
+                  <>
+                    <p>
+                      Corrected v2 · Plan A · 30 × 126
+                      <br />
+                      {data.train} training · {data.validation} validation
+                    </p>
+                    <small>
+                      Input <code>{short(binding.processed_id)}</code> · Split{" "}
+                      <code>{short(binding.split)}</code>
+                    </small>
+                    <label>
+                      Saved configuration
+                      <select
+                        disabled={busy}
+                        value={chosen.ordinal}
+                        onChange={(e) => {
+                          version(Number(e.target.value));
+                          fail(false);
+                        }}
+                      >
+                        {choices.map((v) => (
+                          <option value={v.ordinal} key={v.ordinal}>
+                            Version {v.ordinal} · {families[v.options.architecture.id][0]}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <p>
+                      Seeds {chosen.options.training.seeds.join(", ")} · Up to{" "}
+                      {chosen.options.training.epochs} epochs
+                    </p>
+                    <small>
+                      Adam · 0.0003 · Batch 32 · Patience 8<br />
+                      One CPU run at a time. Reuses verified features and the frozen grouped split.
+                    </small>
+                    <button className="primary" disabled={disabled} onClick={() => void submit()}>
+                      {busy
+                        ? "Submitting…"
+                        : active
+                          ? "Schedule active"
+                          : error
+                            ? "Check submission"
+                            : "Start training"}
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <p>
+                      {data.problem ?? "Save a compatible configuration in Model before training."}
+                    </p>
+                    <a href={base + "/prepare"}>Review Prepare →</a>
+                  </>
+                )}
+              </section>
+              <section>
+                <div className="row">
+                  <h2>Recent runs · {runs.length}</h2>
+                  <button disabled={busy} onClick={() => void load(true)}>
+                    Refresh
+                  </button>
+                </div>
+                {!runs.length && <p>Each seed creates a run. A retry keeps the same run ID.</p>}
+                {runs.map((run) => (
+                  <button
+                    className="fit-row"
+                    key={run.job.job_id}
+                    aria-pressed={selected === run}
+                    onClick={() => focusJob(run.job.job_id)}
+                  >
+                    <strong>{runName(run)}</strong>
+                    <small>
+                      v{run.ordinal} · {short(run.job.run_id ?? "")} · {state(run.job)}
+                    </small>
+                  </button>
+                ))}
+              </section>
+            </div>
+            <div>
+              {selected ? (
+                <>
+                  <section className="fit-report">
+                    <div className="row">
+                      <span className="job-eyebrow">Run · {short(selected.job.run_id ?? "")}</span>
+                      <span className="tag">{state(selected.job)}</span>
+                    </div>
+                    <h2>{runName(selected)}</h2>
+                    <p>
+                      Version {selected.ordinal} ·{" "}
+                      {attempt ? "Attempt " + attempt.ordinal : "Queued"} ·{" "}
+                      {selected.origin === "synthetic" ? "Generated fixture" : "Development split"}
+                    </p>
+                    {attempt ? (
+                      <Metrics attempt={attempt} total={selected.total} />
+                    ) : (
+                      <p>Waiting for the training worker.</p>
+                    )}
+                    {selected.attempts.slice(1).map((a) => (
+                      <details key={a.id}>
+                        <summary>
+                          Attempt {a.ordinal} · {a.outcome}
+                        </summary>
+                        <Metrics attempt={a} total={selected.total} />
+                      </details>
+                    ))}
+                    {selected.job.status === "failed" && (
+                      <p role="alert">
+                        Training stopped. Check the registered features and worker before starting a
+                        new run. Earlier checkpoints remain available.
+                      </p>
+                    )}
+                    {selected.job.status === "cancelled" && (
+                      <p>Cancelled. No checkpoint was registered for this run.</p>
+                    )}
+                    {terminal(selected.job) && selected.ordinal === chosen?.ordinal && (
+                      <button disabled={disabled} onClick={() => void submit(selected.seed)}>
+                        Repeat seed {selected.seed}
+                      </button>
+                    )}
+                  </section>
+                  <Evidence run={selected} />
+                  <Selected
+                    key={selected.job.job_id}
+                    id={selected.job.job_id}
+                    denied={denied}
+                    update={update}
+                  />
+                </>
+              ) : (
+                <section className="next-step">
+                  <span className="job-eyebrow">Learning curves</span>
+                  <h2>Waiting for a run</h2>
+                  <p>
+                    Training and validation metrics appear after each completed epoch. The first
+                    highest validation accuracy selects the checkpoint.
+                  </p>
+                </section>
+              )}
+            </div>
+          </div>
+        </>
+      )}
+    </>
+  );
+}

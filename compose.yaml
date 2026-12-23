@@ -79,6 +79,31 @@ services:
       timeout: 3s
       retries: 6
 
+  trainer:
+    build:
+      context: .
+      dockerfile: services/worker/Dockerfile
+      target: trainer
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      SIGNLAB_API: http://api:8000
+      SIGNLAB_HEARTBEAT: /tmp/signlab-poll
+      SIGNLAB_RESULTS: /results
+      SIGNLAB_TOKEN: ${SIGNLAB_TOKEN:?use tools/studio.py}
+    volumes:
+      - job-results:/results
+    cpus: 1
+    mem_limit: 3g
+    pids_limit: 128
+    init: true
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os, sys, time; sys.exit(time.time() - os.stat('/tmp/signlab-poll').st_mtime > 10)"]
+      interval: 3s
+      timeout: 3s
+      retries: 6
+
   studio:
     build:
       context: .

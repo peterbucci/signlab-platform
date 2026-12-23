@@ -15,6 +15,7 @@ from signlab_api.model_stage import router as model_stage
 from signlab_api.monitor import router as monitor
 from signlab_api.prepare import router as prepare
 from signlab_api.studio import router as studio
+from signlab_api.training import router as training
 
 
 def probe_database() -> bool:
@@ -22,8 +23,8 @@ def probe_database() -> bool:
     try:
         with psycopg.connect(connect_timeout=2, options="-c statement_timeout=2000") as db:
             return db.execute("SELECT count(*),max(version) FROM catalog_migration").fetchone() == (
-                9,
-                9,
+                10,
+                10,
             )
     except psycopg.Error:
         return False
@@ -62,5 +63,6 @@ def create_app(check: Callable[[], bool] = probe_database) -> FastAPI:
     app.include_router(studio)
     app.include_router(prepare)
     app.include_router(model_stage)
+    app.include_router(training)
     app.include_router(catalog)
     return app

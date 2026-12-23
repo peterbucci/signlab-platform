@@ -50,6 +50,9 @@ export function Model({ item, denied }: Props) {
         {item.name} · Revision {item.revision}
       </span>
       <h1>Configure model</h1>
+      {workspace?.history.length && workspace.binding ? (
+        <a href={base + "/train"}>Open Train →</a>
+      ) : null}
       {workspace ? (
         <Editor
           key={workspace.history[0]?.ordinal ?? 0}
@@ -314,7 +317,7 @@ function Editor({
                 data.job ? "Registered" : "Review",
                 data.job ? "Prepared" : "Review",
                 state,
-              ][i] ?? "Unconnected"}
+              ][i] ?? (i === 4 ? (ready && latest ? "Review" : "Blocked") : "Unconnected")}
             </small>
           </li>
         ))}
@@ -444,10 +447,10 @@ function Editor({
           </section>
           <section className="next-step">
             <span className="job-eyebrow">Support</span>
-            <h2>Training is available offline</h2>
+            <h2>Train from a saved version</h2>
             <p>
-              Studio saves the configuration only. Managed training is pending. Custom settings have
-              no benchmark result.
+              Open Train to review saved settings, choose a seed schedule and start a private CPU
+              job. Draft edits are excluded.
             </p>
             <small>
               Browser inference is unverified for new configurations. The earlier Dense browser

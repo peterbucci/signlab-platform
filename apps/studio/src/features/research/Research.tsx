@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { Pairing, Selected } from "../jobs/Monitor";
 import { request, Unpaired, terminal, state, type Summary } from "../../api/monitor";
+import { Train } from "./Train";
 import { Model } from "./Model";
 import { Prepare } from "./Prepare";
 import { Catalog, Coverage, Output } from "./Catalog";
@@ -166,6 +167,7 @@ function Guide({
             : (item.job?.status ?? (item.version_id ? "Configure" : "Blocked")),
     !result || dirty ? "Blocked" : (item.preparing ?? (source?.train ? "Ready" : "Restricted")),
     !dirty && item.preparing === "registered" ? "Review" : "Blocked",
+    !dirty && item.preparing === "registered" ? "Check model" : "Blocked",
   ];
   return (
     <>
@@ -314,6 +316,8 @@ function Guide({
                 {item.preparing === "registered" && (
                   <p>
                     <a href={"#experiments/" + item.experiment_id + "/model"}>Open Model →</a>
+                    {" · "}
+                    <a href={"#experiments/" + item.experiment_id + "/train"}>Open Train →</a>
                   </p>
                 )}
                 <a href={"#experiments/" + item.experiment_id + "/prepare"}>
@@ -482,6 +486,8 @@ export default function Research({ hash }: { hash: string }) {
         />
       ) : !id ? (
         <Listing items={data.experiments} busy={busy} act={act} />
+      ) : item && hash.endsWith("/train") ? (
+        <Train key={item.id} item={item} denied={deny} />
       ) : item && hash.endsWith("/model") ? (
         <Model key={item.id} item={item} denied={deny} />
       ) : item && hash.endsWith("/prepare") ? (
