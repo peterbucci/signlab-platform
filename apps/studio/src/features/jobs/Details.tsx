@@ -26,6 +26,8 @@ export function Details({
   const [showAll, setAll] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const { job, events } = batch;
+  const intake = job.handler === "raw" || job.handler === "video";
+  const work = job.handler === "raw" ? "Registering raw hands" : "Extracting landmarks";
   const latest = events
     .slice()
     .reverse()
@@ -43,7 +45,10 @@ export function Details({
     <div className="job-detail" data-cursor={job.event_seq}>
       <section className="job-lead">
         <div className="row">
-          <span className="job-eyebrow">Synthetic · {title}</span>
+          <span className="job-eyebrow">
+            {intake ? (job.handler === "raw" ? "Raw landmarks" : "MediaPipe video") : "Synthetic"} ·{" "}
+            {title}
+          </span>
           <span className={"job-state " + job.status}>{state(job)}</span>
         </div>
         <div className="row job-meter-title">
@@ -58,7 +63,9 @@ export function Details({
                     ? "Execution stopped"
                     : latest && latest.completed === latest.total
                       ? "Verifying output"
-                      : "Computing differences"}
+                      : intake
+                        ? work
+                        : "Computing differences"}
           </h2>
           {latest && !waiting && (
             <strong>
@@ -68,7 +75,7 @@ export function Details({
         </div>
         {latest && !waiting && (
           <progress
-            aria-label="Completed differences"
+            aria-label={intake ? "Completed clips" : "Completed differences"}
             value={latest.completed ?? 0}
             max={latest.total ?? 1}
           />
@@ -128,7 +135,7 @@ export function Details({
                 <span className={"job-dot " + e.kind} />
                 <div>
                   <strong>
-                    {labels[e.kind]}
+                    {intake && e.kind === "progress" ? "Clips checked" : labels[e.kind]}
                     {e.kind === "progress" ? " · " + e.completed + "/" + e.total : ""}
                   </strong>
                   <small>

@@ -3,8 +3,14 @@ FROM python:3.12-slim
 WORKDIR /worker
 COPY --from=uv /uv /bin/uv
 COPY services/worker/pyproject.toml services/worker/uv.lock ./
-RUN uv sync --locked --only-group synthetic --no-cache
-ENV PATH="/worker/.venv/bin:$PATH" PYTHONPATH=/worker/src:/contracts \
+RUN uv sync --locked --only-group intake --no-cache
+RUN apt-get update && apt-get install -y --no-install-recommends libegl1 libgles2 libgl1 libportaudio2
+COPY packages/storage/src/ /repo/packages/storage/src/
+COPY packages/contracts/landmarks/ /repo/packages/contracts/landmarks/
+COPY packages/contracts/src/signlab_contracts/intake.py /contracts/signlab_contracts/
+COPY services/worker/src/signlab_worker/extraction/ /repo/services/worker/src/signlab_worker/extraction/
+COPY services/worker/src/signlab_worker/intake.py services/worker/src/signlab_worker/extract_job.py /repo/services/worker/src/signlab_worker/
+ENV PATH="/worker/.venv/bin:$PATH" PYTHONPATH=/worker/src:/contracts:/repo/packages/storage/src:/repo/services/worker/src \
     OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
 COPY packages/contracts/src/signlab_contracts/synthetic.py /contracts/signlab_contracts/
 COPY packages/contracts/src/signlab_contracts/jobs.py /contracts/signlab_contracts/

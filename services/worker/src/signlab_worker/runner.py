@@ -12,7 +12,8 @@ from tempfile import NamedTemporaryFile
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from pydantic import ValidationError
+from pydantic import RootModel, ValidationError
+from signlab_contracts.intake import FailedClips, IntakeClaim
 from signlab_contracts.jobs import (
     Claim,
     Completion,
@@ -104,11 +105,15 @@ def persist(root: Path, data: bytes) -> str:
     return digest
 
 
+class Assignment(RootModel[Claim | IntakeClaim]):
+    pass
+
+
 def consume_once() -> None:
     raw = post("/queue/claim")
     if not raw:
         return
-    job = Claim.model_validate_json(raw)
+    job = Assignment.model_validate_json(raw).root
     route = f"/queue/{job.job_id}/"
     ticket = Ticket(token=job.token).model_dump_json().encode()
 
@@ -122,7 +127,7 @@ def consume_once() -> None:
         nonlocal last_sent
         if pace:
             time.sleep(pace / 1000)
-        if done < total and time.monotonic() - last_sent < 0.5:
+        if isinstance(job, Claim) and done < total and time.monotonic() - last_sent < 0.5:
             return
         last_sent = time.monotonic()
         update = Progress(format="signlab-progress/1", token=job.token, completed=done, total=total)
@@ -136,7 +141,15 @@ def consume_once() -> None:
             return
 
     with ThreadPoolExecutor(max_workers=1) as pool:
-        future = pool.submit(stage, job, report)
+
+        def compute() -> bytes | FailedClips:
+            if isinstance(job, IntakeClaim):
+                from .extract_job import extract
+
+                return extract(job, report)
+            return stage(job, report)
+
+        future = pool.submit(compute)
         while not future.done():
             # A denied renewal aborts before publication. A lost response expires safely.
             if wait([future], timeout=4).not_done:
@@ -154,6 +167,9 @@ def consume_once() -> None:
             fail(Failure(token=job.token, reason="handler_error"))
             return
         data = future.result()
+        if isinstance(data, FailedClips):
+            post(route + "failed-clips", data.model_dump_json().encode())
+            return
     post(route + "heartbeat", ticket)
     try:
         digest = persist(Path(os.environ["SIGNLAB_RESULTS"]), data)
@@ -165,7 +181,7 @@ def consume_once() -> None:
         return
     proof = Completion(token=job.token, sha256=digest).model_dump_json().encode()
     try:
-        post(route + "complete", proof)
+        post(route + ("publish" if isinstance(job, IntakeClaim) else "complete"), proof)
     except HTTPError as error:
         if error.code != 422:
             raise

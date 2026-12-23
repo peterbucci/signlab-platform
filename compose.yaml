@@ -71,8 +71,8 @@ services:
     volumes:
       - job-results:/results
     cpus: 1
-    mem_limit: 256m
-    pids_limit: 32
+    mem_limit: 768m
+    pids_limit: 128
     healthcheck:
       test: ["CMD", "python", "-c", "import os, sys, time; sys.exit(time.time() - os.stat('/tmp/signlab-poll').st_mtime > 10)"]
       interval: 3s

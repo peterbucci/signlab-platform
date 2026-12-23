@@ -16,6 +16,7 @@ extraction = [
 ]
 
 [dependency-groups]
+intake = ["av==18.1.0", "mediapipe==1.0.1", "numpy==2.5.2","pydantic==2.14.4"]
 synthetic = ["pydantic==2.14.4"]
 dev = ["mypy==1.20.2", "pytest==9.1.1", "ruff==0.16.5"]
 

@@ -1,0 +1,66 @@
+import type { Summary } from "../../api/monitor";
+export type Kind = "hands" | "pose";
+export interface Unit {
+  ordinal: number;
+  stream: Kind;
+  extraction_id: string;
+  artifact_id: string;
+  task: string | null;
+  frames: number;
+  detected: number;
+  missing_shoulders: number | null;
+  cached: boolean;
+  sha256: string;
+}
+export interface Batch {
+  job: string;
+  receipt: string;
+  streams: Kind[];
+  units: Unit[];
+}
+export interface Source {
+  id: string | null;
+  dataset_id: string | null;
+  dataset: string;
+  route: "video" | "raw";
+  origin: string;
+  digest: string;
+  permission: string;
+  use: string;
+  eligible: number;
+  duplicates: number;
+  excluded: number;
+  unmatched: number;
+  grouped: number;
+  classes: Record<string, number>;
+  features: string[];
+  batches: Batch[];
+}
+export interface Study {
+  experiment_id: string;
+  id: string;
+  name: string;
+  revision: number;
+  version_id: string | null;
+  streams: Kind[];
+  reuse_job: string | null;
+  copied_from: string | null;
+  job: { id: string; status: Summary["status"]; failed: number[] | null } | null;
+}
+export const format = (kinds: Kind[]) =>
+  kinds.map((k) => (k === "hands" ? "Hands" : "Pose")).join(" + ");
+export function compatible(dataset: Source | undefined, kinds: Kind[]) {
+  return kinds.length
+    ? (dataset?.batches.filter((b) => kinds.every((k) => b.streams.includes(k))) ?? [])
+    : [];
+}
+export const steps = ["Dataset", "Extract", "Prepare", "Model", "Train", "Evaluate", "Register"];
+export const stages = [
+  "Select a registered version",
+  "Requires an authorized dataset",
+  "Requires verified streams and #24",
+  "Requires a feature plan and #26",
+  "Requires a split, configuration and #27",
+  "Requires a trained model and #111",
+  "Requires a reviewed evaluation",
+];

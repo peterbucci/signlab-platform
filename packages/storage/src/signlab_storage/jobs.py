@@ -20,6 +20,12 @@ Operation = Literal[
     "job_report",
     "job_feed",
     "job_recent",
+    "studio_register",
+    "studio_save",
+    "studio_sources",
+    "studio_experiments",
+    "studio_submit",
+    "studio_finish",
 ]
 
 
@@ -34,7 +40,10 @@ def grant_dispatch(db: Database, password: str) -> None:
     db.execute("""
         GRANT EXECUTE ON FUNCTION job_submit(text,jsonb), job_status(uuid), job_cancel(uuid),
             job_claim(), job_exchange(uuid,uuid,text,text,integer),
-            job_feed(uuid,bigint), job_report(uuid,uuid,integer,integer), job_recent()
+            job_feed(uuid,bigint), job_report(uuid,uuid,integer,integer), job_recent(),
+            studio_register(text,jsonb), studio_save(uuid,uuid,text,uuid,text[],uuid,uuid),
+            studio_sources(), studio_experiments(), studio_submit(uuid,text),
+            studio_finish(uuid,uuid,text,integer,jsonb,integer[])
             TO signlab_dispatch
     """)
 
