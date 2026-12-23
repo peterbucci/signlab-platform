@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { Pairing, Selected } from "../jobs/Monitor";
 import { request, Unpaired, terminal, state, type Summary } from "../../api/monitor";
+import { Evaluate } from "./Evaluate";
 import { Train } from "./Train";
 import { Model } from "./Model";
 import { Prepare } from "./Prepare";
@@ -217,7 +218,7 @@ function Guide({
           >
             <span>0{i + 1}</span>
             <strong>{step}</strong>
-            <small>{status[i] ?? "Unconnected"}</small>
+            <small>{status[i] ?? (i === 5 ? "Check runs" : "After report")}</small>
           </li>
         ))}
       </ol>
@@ -318,6 +319,8 @@ function Guide({
                     <a href={"#experiments/" + item.experiment_id + "/model"}>Open Model →</a>
                     {" · "}
                     <a href={"#experiments/" + item.experiment_id + "/train"}>Open Train →</a>
+                    {" · "}
+                    <a href={"#experiments/" + item.experiment_id + "/evaluate"}>Open Evaluate →</a>
                   </p>
                 )}
                 <a href={"#experiments/" + item.experiment_id + "/prepare"}>
@@ -503,6 +506,8 @@ export default function Research({ hash }: { hash: string }) {
         />
       ) : !id ? (
         <Listing items={data.experiments} busy={busy} act={act} />
+      ) : item && hash.split("/")[2] === "evaluate" ? (
+        <Evaluate key={hash} item={item} selected={hash.split("/")[3]} denied={deny} />
       ) : item && hash.endsWith("/train") ? (
         <Train key={item.id} item={item} denied={deny} />
       ) : item && hash.endsWith("/model") ? (

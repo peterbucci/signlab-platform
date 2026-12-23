@@ -4,7 +4,7 @@ WORKDIR /worker
 COPY --from=uv /uv /bin/uv
 COPY services/worker/pyproject.toml services/worker/uv.lock ./
 RUN uv sync --locked --no-dev --no-cache
-COPY packages/contracts/src/signlab_contracts/training.py /contracts/signlab_contracts/
+COPY packages/contracts/src/signlab_contracts/evaluation.py packages/contracts/src/signlab_contracts/training.py /contracts/signlab_contracts/
 COPY packages/storage/src/ /repo/packages/storage/src/
 COPY packages/contracts/landmarks/ /repo/packages/contracts/landmarks/
 COPY packages/contracts/src/signlab_contracts/features.py packages/contracts/src/signlab_contracts/presets.py packages/contracts/src/signlab_contracts/prepare.py /contracts/signlab_contracts/

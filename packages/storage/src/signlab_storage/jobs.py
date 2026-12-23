@@ -38,6 +38,10 @@ Operation = Literal[
     "fit_history",
     "fit_record",
     "fit_finish",
+    "score_source",
+    "score_submit",
+    "score_finish",
+    "score_history",
 ]
 
 
@@ -60,7 +64,9 @@ def grant_dispatch(db: Database, password: str) -> None:
             prepare_finish(uuid,uuid,text,integer,jsonb,text),
             studio_model(uuid), studio_model_save(uuid,uuid,integer,text,jsonb),
             fit_submit(uuid,uuid,jsonb), fit_claim(), fit_input(uuid,uuid), fit_history(uuid),
-            fit_record(uuid,uuid,jsonb), fit_finish(uuid,uuid,text,integer,jsonb)
+            fit_record(uuid,uuid,jsonb), fit_finish(uuid,uuid,text,integer,jsonb),
+            score_source(uuid,uuid), score_submit(uuid,uuid,jsonb), score_history(uuid),
+            score_finish(uuid,uuid,text,integer,jsonb)
             TO signlab_dispatch
     """)
 

@@ -10,6 +10,7 @@ from starlette.middleware.base import RequestResponseEndpoint
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from signlab_api.catalog import router as catalog
+from signlab_api.evaluation import router as evaluation
 from signlab_api.jobs import router as jobs
 from signlab_api.model_stage import router as model_stage
 from signlab_api.monitor import router as monitor
@@ -23,8 +24,8 @@ def probe_database() -> bool:
     try:
         with psycopg.connect(connect_timeout=2, options="-c statement_timeout=2000") as db:
             return db.execute("SELECT count(*),max(version) FROM catalog_migration").fetchone() == (
-                10,
-                10,
+                11,
+                11,
             )
     except psycopg.Error:
         return False
@@ -64,5 +65,6 @@ def create_app(check: Callable[[], bool] = probe_database) -> FastAPI:
     app.include_router(prepare)
     app.include_router(model_stage)
     app.include_router(training)
+    app.include_router(evaluation)
     app.include_router(catalog)
     return app

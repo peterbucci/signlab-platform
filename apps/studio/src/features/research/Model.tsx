@@ -317,7 +317,14 @@ function Editor({
                 data.job ? "Registered" : "Review",
                 data.job ? "Prepared" : "Review",
                 state,
-              ][i] ?? (i === 4 ? (ready && latest ? "Review" : "Blocked") : "Unconnected")}
+              ][i] ??
+                (i === 4
+                  ? ready && latest
+                    ? "Review"
+                    : "Blocked"
+                  : i === 5
+                    ? "Needs model"
+                    : "After report")}
             </small>
           </li>
         ))}

@@ -65,6 +65,6 @@ export const stages = [
   "Requires approved development streams and a grouped split",
   "Review a verified processed dataset and configure a graph",
   "Train from a saved configuration and verified split",
-  "Requires a trained model and #111",
-  "Requires a reviewed evaluation",
+  "Choose a private checkpoint and independent protocol",
+  "Automatic private registration after successful evaluation",
 ];

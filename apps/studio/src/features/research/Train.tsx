@@ -56,7 +56,7 @@ interface Run {
   checkpoint_id: string | null;
   result: Result | null;
 }
-interface History {
+export interface History {
   dataset: { name: string; source: string; origin: string } | null;
   runs: Run[];
 }
@@ -237,8 +237,8 @@ function Evidence({ run }: { run: Run }) {
             {(r.training_ms / 1000).toFixed(2)} s training
           </p>
           <p>
-            Reload verified · Maximum prediction difference {r.reload_error}. Available for a future
-            independent evaluation. Camera use and distribution are unapproved.
+            Reload verified · Maximum prediction difference {r.reload_error}. Registered privately
+            for evaluation. Camera use and distribution are unapproved.
           </p>
           <small>
             Python {r.runtime.python} · Keras {r.runtime.keras} · TensorFlow {r.runtime.tensorflow}{" "}
@@ -422,7 +422,8 @@ export function Train({ item, denied }: Props) {
                     binding ? "Verified" : "Review",
                     chosen ? "Saved" : "Review",
                     active ? "Active" : chosen ? "Ready" : "Blocked",
-                  ][i] ?? "Unconnected"}
+                  ][i] ??
+                    (i === 5 ? (selected?.model_id ? "Ready" : "Needs model") : "After report")}
                 </small>
               </li>
             ))}
@@ -563,6 +564,9 @@ export function Train({ item, denied }: Props) {
                     )}
                   </section>
                   <Evidence run={selected} />
+                  {selected.model_id && selected.origin === "synthetic" && (
+                    <a href={base + "/evaluate/" + selected.model_id}>Open Evaluate →</a>
+                  )}
                   <Selected
                     key={selected.job.job_id}
                     id={selected.job.job_id}

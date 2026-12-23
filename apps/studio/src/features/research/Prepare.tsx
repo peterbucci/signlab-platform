@@ -257,7 +257,9 @@ function Panel({
                         : "Blocked"
                       : i === 4
                         ? "Needs model"
-                        : "Unconnected"}
+                        : i === 5
+                          ? "Needs model"
+                          : "After report"}
             </small>
           </li>
         ))}
