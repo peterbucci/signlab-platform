@@ -144,37 +144,22 @@ export function Catalog({
     available = sources.filter((s) => s.id);
   return (
     <>
-      <div className="row">
+      <div className="between heading">
         <div>
-          <span className="job-eyebrow">Workspace resources</span>
+          <span className="eyebrow">Workspace resources</span>
           <h1>Datasets</h1>
+          <p className="lead">
+            Register a raw version once. Reuse its verified streams across experiments.
+          </p>
         </div>
-        <a href="#experiments">Back to experiments →</a>
-      </div>
-      <p>Register a raw version once. Reuse its verified streams across experiments.</p>
-      <section>
-        <h2>Source review · {waiting.length} ready</h2>
-        <p>
-          Run <code>python tools/studio.py fixtures</code> for generated inputs or{" "}
-          <code>python tools/studio.py intake</code> for a reviewed inbox. Refresh this page to see
-          the dry run.
-        </p>
-      </section>
-      <div className="source-grid pair">
-        {waiting.map((s) => (
-          <section key={s.digest}>
-            <span className="job-eyebrow">Dry run</span>
-            <Coverage source={s} />
-            <button className="primary" disabled={busy} onClick={() => register(s)}>
-              Register {s.route} version
-            </button>
-          </section>
-        ))}
-      </div>
-      <h2 className="divider">Registered versions · {available.length}</h2>
+        <a className="btn" href="#experiments">
+          Back to experiments →
+        </a>
+      </div>{" "}
+      <h2 className="registryCount">Registered versions · {available.length}</h2>
       <div className="source-grid pair">
         {available.map((s) => (
-          <section key={s.id}>
+          <section className="box dataCard" key={s.id}>
             <div className="between">
               <span className="eyebrow">DS-{s.id?.slice(0, 8)}</span>
               <span className="pill good">Registered</span>
@@ -194,7 +179,26 @@ export function Catalog({
               ))}
             </details>
             <button className="btn primary space" onClick={() => start(s)}>
-              Use dataset →
+              New experiment with dataset →
+            </button>
+          </section>
+        ))}
+      </div>
+      <section className="box">
+        <h2>Source review · {waiting.length} ready</h2>
+        <p>
+          For the generated experiment, run <code>python tools/studio.py prepare-fixtures</code>.
+          Use <code>python tools/studio.py intake</code> only for an authorized inbox. Refresh this
+          page to see the dry run.
+        </p>
+      </section>
+      <div className="source-grid pair">
+        {waiting.map((s) => (
+          <section key={s.digest}>
+            <span className="job-eyebrow">Dry run</span>
+            <Coverage source={s} />
+            <button className="primary" disabled={busy} onClick={() => register(s)}>
+              Register {s.route} version
             </button>
           </section>
         ))}

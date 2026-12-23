@@ -14,10 +14,7 @@
 .research h2 {
   margin: 0.3rem 0;
 }
-.research .study-title {
-  margin: 1.15rem 0 1.6rem;
-  align-items: center;
-}
+
 .source-grid,
 .study-grid {
   display: grid;
@@ -139,11 +136,6 @@
   .source-grid {
     grid-template-columns: 1fr;
   }
-  header nav {
-    flex-wrap: wrap;
-    gap: 1rem;
-    margin-left: 0;
-  }
 }
 @media (max-width: 550px) {
   .research section {
@@ -151,9 +143,6 @@
   }
   .research .job-panels {
     display: block;
-  }
-  header nav {
-    gap: 0.2rem 0.9rem;
   }
 }
 

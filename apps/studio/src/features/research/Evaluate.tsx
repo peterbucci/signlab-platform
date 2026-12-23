@@ -1,5 +1,5 @@
 import { comparable } from "./comparable";
-import { Workflow } from "./Workflow";
+import { Workflow, StageHeading, Lineage } from "./Workflow";
 import { useState, useCallback, useEffect, useRef } from "react";
 import { request, Unpaired, terminal, state, type Summary } from "../../api/monitor";
 import { Selected } from "../jobs/Monitor";
@@ -372,15 +372,7 @@ export function Evaluate({
   };
   return (
     <>
-      <div className="row study-title">
-        <a href={base + "/train"}>← Train</a>
-        <a href={base}>Experiment overview</a>
-      </div>
-      <span className="job-eyebrow">
-        {item.name} / Step 6 of 7 · Revision {item.revision}
-      </span>
-      <h1>Evaluate checkpoint</h1>
-      <p className="lead">Choose a registered checkpoint and freeze the independent protocol.</p>
+      <StageHeading item={item} index={5}></StageHeading>
       {offline && <p role="alert">Connection lost. Reconnecting to saved reports…</p>}
       {error && (
         <p role="alert">
@@ -552,6 +544,12 @@ export function Evaluate({
                   update={refresh}
                 />
               )}
+              {current?.report && (
+                <a className="btn primary space" href={base + "/register"}>
+                  View registration →
+                </a>
+              )}
+              <Lineage item={{ ...item, evaluated: own.some((e) => !!e.report) }} />{" "}
             </div>
           </div>
           {current?.report && (

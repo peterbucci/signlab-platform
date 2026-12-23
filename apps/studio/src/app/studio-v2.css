@@ -584,24 +584,22 @@ legend {
 .scroll {
   overflow: auto;
 }
-table {
+.compareRows {
   border-collapse: collapse;
   width: 100%;
   text-align: center;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
-th,
-td {
+.compareRows th,
+.compareRows td {
   padding: 10px;
   border-bottom: 1px solid var(--line);
 }
-th:first-child {
+.compareRows th:first-child {
   text-align: left;
 }
-td.diag {
-  background: var(--mint);
-}
+
 .dark {
   background: #0e403b;
   color: white;
@@ -1407,4 +1405,88 @@ summary {
 }
 .shell .jobs .is-extract .configure + section {
   margin-top: 0;
+}
+
+.shell .dark .eyebrow {
+  color: #8fe1c9;
+}
+.shell .research .heading .btn:not(.primary) {
+  color: var(--ink);
+}
+.shell .research .heading .btn.primary,
+.shell .btn.primary {
+  color: white;
+}
+.shell .research .heading .vrow {
+  margin-top: 0;
+}
+.shell .research .heading {
+  margin-bottom: 26px;
+}
+.shell .research .registryCount {
+  font-size: 16px;
+  margin-bottom: 0;
+}
+.shell .research .dataCard > .row {
+  margin: 10px 0;
+}
+.shell .research .dataCard h2 {
+  font-size: 21px;
+}
+.shell .research .dataCard .btn {
+  align-self: flex-start;
+}
+.shell .research .dataCard > details {
+  margin: 10px 0;
+}
+.shell .jobs .study-grid > .lineage,
+.shell .cols > .lineage {
+  margin: 0;
+}
+.shell .jobs .flow {
+  margin-top: 0;
+}
+.shell .jobs .flow .point {
+  font-size: 13px;
+}
+.shell .jobs .flow [aria-disabled] {
+  color: var(--muted);
+}
+.shell .jobs .study-grid .configure .between {
+  margin-bottom: 16px;
+}
+@media (max-width: 560px) {
+  .shell .grid-panels table:not(.grid-scores) {
+    table-layout: fixed;
+    width: 100%;
+  }
+  .shell .grid-panels :is(th, td) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+.prepare-grid .preview-summary table {
+  table-layout: fixed;
+  width: 100%;
+}
+.prepare-grid .preview-summary :is(th, td) {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.shell .jobs .flow a span {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.shell .jobs .study-grid button,
+.shell .jobs .study-grid .btn {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.shell .fit-grid .fit-report,
+.shell .fit-grid .score-results,
+.shell .fit-grid .fit-table {
+  min-width: 0;
+  max-width: 100%;
 }

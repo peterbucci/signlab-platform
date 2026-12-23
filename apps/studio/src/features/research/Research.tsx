@@ -1,7 +1,7 @@
 import { Chrome } from "../../app/Chrome";
 import { Dashboard, Create } from "./Dashboard";
 import { Resources } from "./Resources";
-import { Workflow, Lineage } from "./Workflow";
+import { Workflow, StageHeading, Lineage } from "./Workflow";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { Pairing, Selected } from "../jobs/Monitor";
 import { request, Unpaired, terminal, state, type Summary } from "../../api/monitor";
@@ -122,31 +122,21 @@ function Guide({
   ];
   return (
     <>
-      <a href="#experiments">← Experiments</a>
-      <div className="row study-title">
-        <div>
-          <div className="eyebrow">
-            {location.hash.endsWith("/extract") ? "Extract / Step 2 of 7" : "Dataset / Step 1 of 7"}
-          </div>
-          <h1>{item.name}</h1>
-          <small>
-            Revision {item.revision} · {dirty ? "Unsaved changes" : "Saved"} ·{" "}
-            <code>{item.experiment_id.slice(0, 8)}</code>
-          </small>
-        </div>
+      <StageHeading item={item} index={location.hash.endsWith("/extract") ? 1 : 0}>
+        {" "}
         <div className="actions">
-          <button disabled={busy || !valid(name)} onClick={() => save(true)}>
+          <button className="btn" disabled={busy || !valid(name)} onClick={() => save(true)}>
             Duplicate
           </button>
           <button
-            className="primary"
+            className="btn primary"
             disabled={busy || !dirty || !valid(name) || active}
             onClick={() => save()}
           >
             Save revision
           </button>
         </div>
-      </div>
+      </StageHeading>
       <Workflow
         item={item}
         current={location.hash.endsWith("/extract") ? 1 : 0}
@@ -156,7 +146,12 @@ function Guide({
       <div className={location.hash.endsWith("/extract") ? "study-grid is-extract" : "study-grid"}>
         <div>
           <section className="configure">
-            <span className="job-eyebrow">01 · Dataset</span>
+            <div className="between">
+              <h2>{item.name}</h2>
+              <span className={"pill " + (dirty ? "warn" : "good")}>
+                Revision {item.revision} · {dirty ? "Unsaved changes" : "Saved"}
+              </span>
+            </div>
             <label>
               Experiment name
               <input value={name} maxLength={56} onChange={(e) => rename(e.target.value)} />
@@ -190,7 +185,6 @@ function Guide({
             )}
           </section>
           <section>
-            <span className="job-eyebrow">02 · Extract</span>
             <h2>Landmark streams</h2>
             <p>
               {!source

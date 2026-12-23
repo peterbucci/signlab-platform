@@ -1,4 +1,4 @@
-import { Workflow } from "./Workflow";
+import { Workflow, StageHeading, Lineage } from "./Workflow";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { request, Unpaired, state, terminal, type Summary } from "../../api/monitor";
 import { Selected } from "../jobs/Monitor";
@@ -388,15 +388,7 @@ export function Train({ item, denied }: Props) {
   const origin = history?.dataset?.origin;
   return (
     <>
-      <div className="row study-title">
-        <a href={base + "/model"}>← Model</a>
-        <a href={base}>Experiment overview</a>
-      </div>
-      <span className="job-eyebrow">
-        {item.name} / Step 5 of 7 · Revision {item.revision}
-      </span>
-      <h1>Train model</h1>
-      <p className="lead">Schedule seeds and follow each run from its saved configuration.</p>
+      <StageHeading item={item} index={4}></StageHeading>
       {offline && (
         <p role="alert">
           Connection lost. Showing the last confirmed values while Studio reconnects.
@@ -581,6 +573,7 @@ export function Train({ item, denied }: Props) {
                   </p>
                 </section>
               )}
+              <Lineage item={{ ...item, trained: history.runs.some((r) => !!r.model_id) }} />{" "}
             </div>
           </div>
         </>

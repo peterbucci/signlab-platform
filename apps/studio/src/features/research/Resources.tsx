@@ -31,13 +31,17 @@ export function Resources({ route, item, items, denied }: Props) {
           if (!study) return;
           const path = "experiments/" + study.id;
           if (library) {
-            const history = await request<History>(path + "/train", { signal });
+            const history = await request<History>(path + "/train", {
+              signal: AbortSignal.any([signal, AbortSignal.timeout(6500)]),
+            });
             for (const run of history.runs) {
               if (run.model_id && run.checkpoint_id && run.result && run.job.status === "succeeded")
                 models.push({ study, run, dataset: history.dataset?.name });
             }
           } else {
-            const evaluation = await request<Evaluation>(path + "/evaluate", { signal });
+            const evaluation = await request<Evaluation>(path + "/evaluate", {
+              signal: AbortSignal.any([signal, AbortSignal.timeout(6500)]),
+            });
             for (const e of evaluation.entries)
               if (
                 e.selection.revision === study.id &&
@@ -269,7 +273,12 @@ function Compare({ reports }: { reports: Entry[] }) {
             Generated inputs · Infrastructure verification only. Training validation and camera
             sessions are separate.
           </p>
-          <div className="scroll">
+          <div
+            className="scroll"
+            role="region"
+            aria-label="Selected independent reports"
+            tabIndex={0}
+          >
             <table className="compareRows">
               <caption>Same frozen protocol · {reference.selection.protocol.slice(0, 10)}</caption>
               <thead>

@@ -1,4 +1,4 @@
-import { Workflow, Lineage } from "./Workflow";
+import { Workflow, StageHeading, Lineage } from "./Workflow";
 import { useState, useCallback, useEffect, useRef } from "react";
 import { request, state, terminal, Unpaired, type Summary } from "../../api/monitor";
 import { Selected } from "../jobs/Monitor";
@@ -87,18 +87,9 @@ export function Prepare({
   }, [error, load]);
   return (
     <>
-      <a href={"#experiments/" + item.experiment_id}>← Dataset and extraction</a>
-      <div className="row study-title">
-        <div>
-          <div className="eyebrow">{item.name} / Step 3 of 7</div>
-          <h1>Preprocessing</h1>
-          <p className="lead">Build model-ready sequences from registered landmarks.</p>
-          <small>
-            Revision {item.revision} · {source?.dataset} · {source?.id?.slice(0, 8)}
-          </small>
-        </div>
+      <StageHeading index={2} item={item}>
         {batch && <a href={"#jobs/" + batch.job}>Extraction lineage ↗</a>}
-      </div>
+      </StageHeading>
       {error && <p role="alert">Could not confirm the latest results. Reconnecting…</p>}
       {!batch || !source ? (
         <section>Register extraction outputs before preparing features.</section>

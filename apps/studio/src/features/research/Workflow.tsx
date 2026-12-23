@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Icon } from "../../app/Icon";
 import { steps, stages, type Study } from "./records";
 import { progress, routeFor } from "./progress";
@@ -86,6 +87,63 @@ export function Lineage({ item }: { item: Study }) {
               {item.streams.join(" + ")} · {item.reuse_job ? "Reused" : item.job?.status}
             </small>
           </div>
+        )}
+        {[
+          "Processed inputs",
+          "Model configuration",
+          "Training runs",
+          "Independent report",
+          "Registration",
+        ]
+          .slice(0, Math.max(progress(item).done - 2, 0))
+          .map((name, index) => {
+            const i = index + 2;
+            return (
+              <div key={name}>
+                <div className="eyebrow">{steps[i]}</div>
+                <a href={routeFor(item, i)}>{name}</a>
+                <small>{i === 6 ? "Private" : "View saved details"}</small>
+              </div>
+            );
+          })}
+      </div>
+    </div>
+  );
+}
+
+const headings = [
+  ["Dataset", "Choose a registered version and review its permissions."],
+  ["Extraction", "Choose the landmark streams for this experiment."],
+  ["Preprocessing", "Build model-ready sequences from registered landmarks."],
+  ["Model", "Inspect the processed inputs and save a versioned configuration."],
+  ["Training", "Schedule seeds and follow each run from its saved configuration."],
+  ["Evaluation", "Choose a registered checkpoint and freeze the independent protocol."],
+];
+
+export function StageHeading({
+  item,
+  index,
+  children,
+}: {
+  item: Study;
+  index: number;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="between heading">
+      <div>
+        <div className="eyebrow">
+          {item.name} / Step {index + 1} of 7
+        </div>
+        <h1>{headings[index]?.[0]}</h1>
+        <p className="lead">{headings[index]?.[1]}</p>
+      </div>
+      <div className="vrow">
+        {children}
+        {index > 0 && (
+          <a className="btn" href={routeFor(item, 0)}>
+            Experiment overview
+          </a>
         )}
       </div>
     </div>

@@ -46,10 +46,10 @@ export function Chrome({
   const hide = useRef<HTMLButtonElement>(null);
   const close = () => {
     toggle(false);
-    menu.current?.focus();
   };
   useEffect(() => {
     if (!open) return;
+    const trigger = menu.current;
     const viewport = matchMedia("(max-width:840px)");
     const resize = () => toggle(false);
     viewport.addEventListener("change", resize);
@@ -59,6 +59,7 @@ export function Chrome({
     return () => {
       elements.forEach((el) => (el.inert = false));
       viewport.removeEventListener("change", resize);
+      trigger?.focus();
     };
   }, [open]);
   return (
@@ -69,7 +70,7 @@ export function Chrome({
           href="#workspace"
           onClick={(e) => {
             e.preventDefault();
-            const el = document.querySelector("main:not([hidden])");
+            const el = document.querySelector(".shell > main, .shell > div:not([hidden]) > main");
             if (el instanceof HTMLElement) {
               el.tabIndex = -1;
               el.focus();
