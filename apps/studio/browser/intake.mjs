@@ -49,13 +49,14 @@ try {
   await page.getByLabel("Pairing code").fill(readFileSync(0, "utf8").trim());
   await click("Connect Studio");
   await page.getByLabel("Experiment name").fill("Hand motion baseline");
+  await shot("01-new-experiment");
   await click("Create experiment");
   await title("Hand motion baseline").waitFor();
   const original = page.url();
   await title("Choose a dataset version").waitFor();
   await nav("Datasets");
   await btn("Register raw version").waitFor();
-  await shot("01-source-review");
+  await shot("02-source-review");
   await click("Register raw version");
   await title("Registered versions · 1").waitFor();
   await click("Register video version");
@@ -82,19 +83,32 @@ try {
   await page.goto(original);
   const dataset = page.getByRole("combobox", { name: "Dataset version" });
   await dataset.selectOption(raw.id);
+  assert.equal(await dataset.locator("option").count(), 3);
   assert.ok(await page.getByLabel("Pose", { exact: true }).isDisabled());
   await page.getByLabel("Hands", { exact: true }).check();
   await click("Save revision");
   await btn("Register landmarks").waitFor();
-  await shot("02-configuration");
+  await shot("03-configuration");
   await click("Register landmarks");
   await page.locator(".job-state.queued").waitFor();
+  const queued = (await api("experiments"))[0];
+  assert.equal((await api("experiments/" + queued.id + "/extract", {}, 202)).job_id, queued.job.id);
+  await api(
+    "experiments",
+    {
+      experiment_id: queued.experiment_id,
+      previous: queued.id,
+      name: "Concurrent",
+      streams: [],
+    },
+    409,
+  );
   console.log("CHECK_FAILURE");
   await page.locator(".job-state.failed").waitFor({ timeout: 40000 });
   await btn("Retry extraction").waitFor();
   assert.deepEqual((await api("experiments"))[0].job.failed, [2]);
   assert.equal((await api("datasets")).find((s) => s.id === raw.id).batches.length, 0);
-  await shot("03-clip-recovery");
+  await shot("04-clip-recovery");
   await click("Retry extraction");
   await title("Hands · 8 streams").waitFor();
   console.log("Raw job published eight streams");
@@ -130,7 +144,7 @@ try {
   assert.equal((await api("experiments/" + current.id + "/extract", {}, 202)).job_id, batch.job);
   assert.equal(new Set(batch.units.map((u) => u.extraction_id)).size, 8);
   await page.locator(".units summary").first().click();
-  await shot("04-registered");
+  await shot("05-registered");
   await click("Duplicate");
   await title("Hand motion baseline copy").waitFor();
   await title("Hands · 8 streams").waitFor();
@@ -147,15 +161,16 @@ try {
   await page.locator(".job-state.cancelled").waitFor();
   await btn("Retry extraction").waitFor();
   assert.equal((await api("datasets")).find((s) => s.id === video.id).batches.length, 0);
+  await shot("06-cancelled");
   console.log("Cancellation verified, starting retry");
   await click("Retry extraction");
   await page.locator(".job-state.running").waitFor();
   await page.getByRole("progressbar").waitFor();
-  await shot("05-live-extraction");
+  await shot("07-live-extraction");
   await page.reload();
   await title("Hands + Pose · 16 streams").waitFor({ timeout: 90000 });
   await page.locator(".units summary").first().click();
-  await shot("06-video-lineage");
+  await shot("08-video-lineage");
   const v = (await api("datasets")).find((s) => s.id === video.id);
   assert.equal(v.batches.length, 1);
   assert.equal(new Set(v.batches[0].units.map((u) => u.task)).size, 2);
@@ -169,7 +184,7 @@ try {
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 844 });
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-    if (width === 390) await shot("07-mobile");
+    if (width === 390) await shot("09-mobile");
   }
   await page.goto(original);
   await title("Hands · 8 streams").waitFor();

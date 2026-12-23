@@ -11,7 +11,7 @@ COPY packages/contracts/src/signlab_contracts/intake.py /contracts/signlab_contr
 COPY services/worker/src/signlab_worker/extraction/ /repo/services/worker/src/signlab_worker/extraction/
 COPY services/worker/src/signlab_worker/intake.py services/worker/src/signlab_worker/extract_job.py /repo/services/worker/src/signlab_worker/
 ENV PATH="/worker/.venv/bin:$PATH" PYTHONPATH=/worker/src:/contracts:/repo/packages/storage/src:/repo/services/worker/src \
-    OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+    OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 MPLCONFIGDIR=/tmp/matplotlib
 COPY packages/contracts/src/signlab_contracts/synthetic.py /contracts/signlab_contracts/
 COPY packages/contracts/src/signlab_contracts/jobs.py /contracts/signlab_contracts/
 RUN mkdir /results && chown 10001 /results

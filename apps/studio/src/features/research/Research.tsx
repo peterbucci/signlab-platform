@@ -113,6 +113,8 @@ function Guide({
     [refresh, item.job?.status],
   );
   const failed = item.job?.status === "failed" || item.job?.status === "cancelled";
+  const failures = item.job?.failed ?? [];
+  const retryCount = failures.length * streams.length;
   const [duplicateId] = useState(() => crypto.randomUUID());
   const save = (duplicate = false, reuse_job: string | null = null) =>
     act(async () => {
@@ -144,14 +146,16 @@ function Guide({
       ),
     );
   const status = [
-    item.version_id ? "Selected" : "Choose",
-    result && !dirty
-      ? "Registered"
-      : item.reuse_job
-        ? "Reused"
-        : live && live.job_id === watch
-          ? state(live)
-          : (item.job?.status ?? (item.version_id ? "Configure" : "Blocked")),
+    version !== (item.version_id ?? "") ? "Unsaved" : item.version_id ? "Selected" : "Choose",
+    dirty
+      ? "Unsaved"
+      : result
+        ? "Registered"
+        : item.reuse_job
+          ? "Reused"
+          : live && live.job_id === watch
+            ? state(live)
+            : (item.job?.status ?? (item.version_id ? "Configure" : "Blocked")),
   ];
   return (
     <>
@@ -305,14 +309,21 @@ function Guide({
                 </h2>
                 {failed && (
                   <p>
-                    {item.job?.failed?.length
-                      ? "Failed clips " +
-                        item.job.failed.map((n) => n + 1).join(", ") +
-                        ". Check source hashes and task files. Up to " +
-                        item.job.failed.length * streams.length +
-                        " streams to retry. "
-                      : "Check the worker and approved inputs. "}
-                    Retry revalidates cached streams and computes only missing units.
+                    {retryCount > 0 ? (
+                      <>
+                        {failures.length === 1 ? "Clip " : "Clips "}
+                        {failures.map((n) => n + 1).join(", ")} failed. Check source hashes and task
+                        files.{" "}
+                        {retryCount === 1
+                          ? "One stream needs a retry."
+                          : "Up to " + retryCount + " streams may need a retry."}{" "}
+                      </>
+                    ) : item.job?.status === "cancelled" ? (
+                      "You cancelled this job. "
+                    ) : (
+                      "Check the worker and approved inputs. "
+                    )}
+                    Retrying verifies cached streams and computes only missing ones.
                   </p>
                 )}
                 {reuse.map((b) => (

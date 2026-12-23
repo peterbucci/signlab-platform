@@ -2,6 +2,11 @@
   max-width: 1160px;
   overflow-wrap: anywhere;
 }
+.research button.primary:disabled {
+  color: #526762;
+  background: #edf3f1;
+  border-color: var(--edge);
+}
 .research a {
   color: #00685a;
   font-weight: 600;
