@@ -110,7 +110,10 @@ def exercise(api: str, studio: str) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "action", choices=["up", "down", "check", "index", "pair"], nargs="?", default="up"
+        "action",
+        choices=["up", "down", "check", "index", "pair", "fixtures", "intake", "tasks"],
+        nargs="?",
+        default="up",
     )
     parser.add_argument("version", nargs="?")
     args = parser.parse_args()
@@ -141,9 +144,24 @@ def launch(action: str, version: str | None, project: str, path: Path, token: st
 
     env.update(job_secrets(env["SIGNLAB_DB_PASSWORD"]))
 
+    files = ["-f", "compose.yaml"]
+    if not testing and os.environ.get("SIGNLAB_INBOX"):
+        root = Path(os.environ["SIGNLAB_INBOX"]).resolve(strict=True)
+        if (
+            not root.is_dir()
+            or root.parent == root
+            or root == Path.home()
+            or root.is_relative_to(ROOT)
+            or ROOT.is_relative_to(root)
+            or not (root / "review.json").is_file()
+        ):
+            raise SystemExit("Select a dedicated, reviewed inbox outside the repository")
+        env["SIGNLAB_INBOX"] = str(root)
+        files.extend(["-f", "compose.intake.yaml"])
+
     def compose(*args: str, capture: bool = False, data: bytes | None = None) -> bytes:
         result = subprocess.run(
-            ["docker", "compose", "-f", "compose.yaml", "-p", project, *args],
+            ["docker", "compose", *files, "-p", project, *args],
             cwd=ROOT,
             env=env,
             check=True,
@@ -157,6 +175,11 @@ def launch(action: str, version: str | None, project: str, path: Path, token: st
 
     if action == "down":
         compose("down")
+        return
+    if action in ("fixtures", "intake", "tasks"):
+        if action == "intake" and not os.environ.get("SIGNLAB_INBOX"):
+            raise SystemExit("Start the stack with an explicit SIGNLAB_INBOX first")
+        compose("exec", "-T", "worker", "python", "-m", "signlab_worker.intake", action)
         return
     if action == "pair":
         if not sys.stdout.isatty():

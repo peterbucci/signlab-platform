@@ -1,6 +1,7 @@
 import type { JobEvent } from "../../../../packages/contracts/jobs/types";
 
 export interface Summary {
+  handler?: "synthetic" | "video" | "raw";
   job_id: string;
   stage: "extraction" | "preprocessing" | "training" | "evaluation" | "export";
   status: JobEvent["status"];

@@ -14,6 +14,7 @@ import psycopg
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel
+from signlab_contracts.intake import IntakeClaim
 from signlab_contracts.jobs import (
     Claim,
     Completion,
@@ -56,6 +57,7 @@ worker = APIRouter(prefix="/queue", dependencies=[Depends(authorize("SIGNLAB_TOK
 
 
 class Status(BaseModel):
+    handler: Literal["synthetic", "raw", "video"] = "synthetic"
     job_id: UUID
     run_id: UUID | None
     stage: Literal["extraction", "preprocessing", "training", "evaluation", "export"]
@@ -102,9 +104,11 @@ def cancel(job_id: UUID) -> Status:
     return known(query(jobs.call, "job_cancel", job_id))
 
 
-@worker.post("/claim", response_model=Claim, responses={204: {}})
-def claim() -> Claim | Response:
+@worker.post("/claim", response_model=Claim | IntakeClaim, responses={204: {}})
+def claim() -> Claim | IntakeClaim | Response:
     row = query(jobs.call, "job_claim")
+    if row and row["request"]["format"] == "studio-extract/1":
+        return IntakeClaim.model_validate(row)
     return Claim.model_validate(row) if row else Response(status_code=204)
 
 

@@ -42,3 +42,9 @@
 !services/worker/uv.lock
 !services/worker/src/signlab_worker/runner.py
 !services/worker/src/signlab_worker/synthetic.py
+
+!packages/contracts/src/signlab_contracts/intake.py
+!packages/contracts/landmarks/mediapipe-tasks-1.0.1.lock.json
+!services/worker/src/signlab_worker/intake.py
+!services/worker/src/signlab_worker/extract_job.py
+!services/worker/src/signlab_worker/extraction/*.py

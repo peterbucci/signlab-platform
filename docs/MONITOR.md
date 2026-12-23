@@ -1,9 +1,9 @@
 # Jobs & lineage
 
-Studio shows recorded synthetic work from [the queue](JOBS.md). A job belongs to an
+Studio shows [extraction and registration](INTAKE.md) alongside recorded synthetic work from [the queue](JOBS.md). A job belongs to an
 experiment revision. A training job also references one seed-specific run. Failures and
 reclaims add attempts to that job. Only the fenced success transaction registers a receipt.
-Progress counters count adjacent sample differences. They never assert model quality,
+Intake counts checked clips. The synthetic check counts adjacent sample differences. They never assert model quality,
 training progress or successful publication.
 
 ## Try a genuine synthetic check
@@ -108,5 +108,4 @@ after completion. Its evidence contains only generated synthetic identifiers, co
 transition times and receipt digests.
 
 Windows Docker Desktop was unavailable on the development host. Linux CI exercises
-the live services. The development session is loopback-only. Managed ML handlers,
-experiment authoring, raw dataset registration and research recovery remain separate.
+the live services. The development session is loopback-only. Managed training, independent evaluation and research recovery remain separate.

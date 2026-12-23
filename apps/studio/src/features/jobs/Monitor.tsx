@@ -10,7 +10,7 @@ import {
 } from "../../api/monitor";
 import { Details } from "./Details";
 
-function Pairing({ ready }: { ready: () => void }) {
+export function Pairing({ ready }: { ready: () => void }) {
   const [invalid, setInvalid] = useState(false);
   async function pair(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -47,7 +47,7 @@ function Pairing({ ready }: { ready: () => void }) {
   );
 }
 
-function Selected({
+export function Selected({
   id,
   denied,
   update,
@@ -212,8 +212,8 @@ export default function Monitor({ hash }: { hash: string }) {
         )}
       </div>
       <p>
-        Follow a worker across attempts. Synthetic checks compute sample differences. No model is
-        trained.
+        Follow extraction and registration jobs across attempts. Synthetic checks compute
+        differences. No model is trained.
       </p>
       {error && <p role="alert">Submission unconfirmed. Check again with the same request key.</p>}
       {access === "offline" && (

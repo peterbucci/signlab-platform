@@ -1,0 +1,473 @@
+import { useState, useEffect, useCallback, useRef } from "react";
+import { Pairing, Selected } from "../jobs/Monitor";
+import { request, Unpaired, terminal, state, type Summary } from "../../api/monitor";
+import { Catalog, Coverage, Output } from "./Catalog";
+import { format, steps, stages, compatible, type Study, type Kind, type Source } from "./records";
+import "./research.css";
+
+const write = <T,>(path: string, body: unknown, key = crypto.randomUUID()) =>
+  request<T>(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "Idempotency-Key": key },
+    body: JSON.stringify(body),
+  });
+type Payload = { sources: Source[]; experiments: Study[] };
+const valid = (name: string) => /^[a-zA-Z0-9][a-zA-Z0-9 _-]{0,55}$/.test(name);
+type Act = (fn: () => Promise<void>) => void;
+
+function Listing({ items, act, busy }: { items: Study[]; act: Act; busy: boolean }) {
+  const [name, rename] = useState("");
+  const [id] = useState(() => crypto.randomUUID());
+  return (
+    <>
+      <span className="job-eyebrow">Private workspace</span>
+      <h1>Experiments</h1>
+      <p>
+        Start with a dataset. Each saved revision keeps the selected inputs and extraction settings
+        together.
+      </p>
+      <form
+        className="new-study"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (valid(name))
+            act(async () => {
+              await write("experiments", { experiment_id: id, name, streams: [] });
+              location.hash = "#experiments/" + id;
+            });
+        }}
+      >
+        <label>
+          Experiment name
+          <input
+            maxLength={56}
+            required
+            value={name}
+            onChange={(e) => rename(e.target.value)}
+            placeholder="e.g. Hand motion baseline"
+          />
+        </label>
+        <button className="primary" disabled={!valid(name) || busy}>
+          Create experiment
+        </button>
+      </form>
+      {name && !valid(name) && (
+        <p>Begin with a letter or number. Use letters, numbers, spaces, underscores and hyphens.</p>
+      )}
+      <h2 className="divider">Saved experiments · {items.length}</h2>
+      {items.map((item) => (
+        <a className="study-card" key={item.id} href={"#experiments/" + item.experiment_id}>
+          <div>
+            <strong>{item.name}</strong>
+            <small>
+              Revision {item.revision} · {format(item.streams) || "No streams selected"}
+            </small>
+          </div>
+          <span>
+            {item.reuse_job
+              ? "Reused"
+              : (item.job?.status ??
+                (item.version_id ? "Configure extraction" : "Select dataset"))}{" "}
+            →
+          </span>
+        </a>
+      ))}
+    </>
+  );
+}
+function Guide({
+  item,
+  sources,
+  busy,
+  act,
+  refresh,
+  denied,
+}: {
+  item: Study;
+  sources: Source[];
+  busy: boolean;
+  act: Act;
+  refresh: () => Promise<void>;
+  denied: (missing: boolean) => void;
+}) {
+  const [name, rename] = useState(item.name);
+  const [version, choose] = useState(item.version_id ?? "");
+  const [streams, configure] = useState<Kind[]>(item.streams);
+  const key = useRef<ReturnType<typeof crypto.randomUUID> | null>(null);
+  const source = sources.find((s) => s.id === version);
+  const dirty =
+    version !== (item.version_id ?? "") ||
+    name !== item.name ||
+    streams.join() != item.streams.join();
+  const result = source?.batches.find((b) => b.job === (item.reuse_job ?? item.job?.id));
+  const active = item.job?.status === "running" || item.job?.status === "queued";
+  const ready = !!source && !!streams.length;
+  const reuse = compatible(source, streams);
+  const [watch, setWatch] = useState(item.job?.id);
+  const [live, setLive] = useState<Summary>();
+  const update = useCallback(
+    (job: Summary) => {
+      setLive(job);
+      if (terminal(job) && job.status !== item.job?.status) void refresh();
+    },
+    [refresh, item.job?.status],
+  );
+  const failed = item.job?.status === "failed" || item.job?.status === "cancelled";
+  const failures = item.job?.failed ?? [];
+  const retryCount = failures.length * streams.length;
+  const [duplicateId] = useState(() => crypto.randomUUID());
+  const save = (duplicate = false, reuse_job: string | null = null) =>
+    act(async () => {
+      const id = duplicate ? duplicateId : item.experiment_id;
+      await write("experiments", {
+        name: duplicate && name === item.name ? name.slice(0, 50) + " copy" : name,
+        experiment_id: id,
+        previous: duplicate ? null : item.id,
+        copied_from: duplicate ? item.id : null,
+        version_id: version || null,
+        streams,
+        reuse_job: reuse_job ?? (result && reuse.includes(result) ? result.job : null),
+      });
+      if (duplicate) location.hash = "#experiments/" + id;
+      else await refresh();
+    });
+  const start = () =>
+    act(async () => {
+      key.current ??= crypto.randomUUID();
+      const job = await write<Summary>("experiments/" + item.id + "/extract", {}, key.current);
+      key.current = null;
+      setWatch(job.job_id);
+      await refresh();
+    });
+  const set = (k: Kind) =>
+    configure(
+      (["hands", "pose"] as const).filter((v) =>
+        v === k ? !streams.includes(k) : streams.includes(v),
+      ),
+    );
+  const status = [
+    version !== (item.version_id ?? "") ? "Unsaved" : item.version_id ? "Selected" : "Choose",
+    dirty
+      ? "Unsaved"
+      : result
+        ? "Registered"
+        : item.reuse_job
+          ? "Reused"
+          : live && live.job_id === watch
+            ? state(live)
+            : (item.job?.status ?? (item.version_id ? "Configure" : "Blocked")),
+  ];
+  return (
+    <>
+      <a href="#experiments">← Experiments</a>
+      <div className="row study-title">
+        <div>
+          <h1>{item.name}</h1>
+          <small>
+            Revision {item.revision} · {dirty ? "Unsaved changes" : "Saved"} ·{" "}
+            <code>{item.experiment_id.slice(0, 8)}</code>
+          </small>
+        </div>
+        <div className="actions">
+          <button disabled={busy || !valid(name)} onClick={() => save(true)}>
+            Duplicate
+          </button>
+          <button
+            className="primary"
+            disabled={busy || !dirty || !valid(name) || active}
+            onClick={() => save()}
+          >
+            Save revision
+          </button>
+        </div>
+      </div>
+      <ol className="milestones" aria-label="Experiment stages">
+        {steps.map((step, i) => (
+          <li
+            key={step}
+            title={stages[i]}
+            className={
+              (i === 0 && item.version_id) || (i === 1 && result && !dirty)
+                ? "done"
+                : i === (item.version_id ? 1 : 0)
+                  ? "current"
+                  : ""
+            }
+          >
+            <span>0{i + 1}</span>
+            <strong>{step}</strong>
+            <small>{status[i] ?? "Unconnected"}</small>
+          </li>
+        ))}
+      </ol>
+      <div className="study-grid">
+        <div>
+          <section className="configure">
+            <span className="job-eyebrow">01 · Dataset</span>
+            <label>
+              Experiment name
+              <input value={name} maxLength={56} onChange={(e) => rename(e.target.value)} />
+            </label>
+            <label>
+              Dataset version
+              <select
+                aria-label="Dataset version"
+                value={version}
+                disabled={active}
+                onChange={(e) => {
+                  choose(e.target.value);
+                  configure([]);
+                }}
+              >
+                <option value="">Choose a registered version</option>
+                {sources
+                  .filter((s) => s.id)
+                  .map((s) => (
+                    <option key={s.id} value={s.id ?? ""}>
+                      {s.dataset} · {s.id?.slice(0, 8)}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            <a href="#datasets">Review and register datasets →</a>
+            {source && (
+              <div className="source-summary">
+                <Coverage source={source} />
+              </div>
+            )}
+          </section>
+          <section>
+            <span className="job-eyebrow">02 · Extract</span>
+            <h2>Landmark streams</h2>
+            <p>
+              {!source
+                ? "Select an authorized version first."
+                : source.route === "video"
+                  ? "Synchronized MediaPipe tasks · CPU · No facial analysis"
+                  : "Verified single-hand coordinates. Pose needs an approved video source."}
+            </p>
+            <div className="stream-choices">
+              {(["hands", "pose"] as const).map((k) => (
+                <label key={k}>
+                  <input
+                    type="checkbox"
+                    checked={streams.includes(k)}
+                    disabled={active || !source || (k === "pose" && source.route === "raw")}
+                    onChange={() => set(k)}
+                  />
+                  {format([k])}
+                </label>
+              ))}
+            </div>
+            {ready && (
+              <small>
+                {source.eligible} clips · {streams.length * source.eligible} requested streams
+              </small>
+            )}
+          </section>
+        </div>
+        <div>
+          <section className="next-step">
+            <span className="job-eyebrow">Next action</span>
+            {!valid(name) ? (
+              <h2>Use a short name with letters, numbers, spaces, underscores or hyphens.</h2>
+            ) : dirty ? (
+              <>
+                <h2>Save your configuration</h2>
+                <p>
+                  Changing inputs creates a new revision. Previous results stay linked to the saved
+                  revision.
+                </p>
+                <button className="primary" disabled={busy || active} onClick={() => save()}>
+                  Save changes
+                </button>
+              </>
+            ) : !source ? (
+              <>
+                <h2>Choose a dataset version</h2>
+                <p>Review the source and its permissions before extracting landmarks.</p>
+              </>
+            ) : !ready ? (
+              <h2>Choose at least one stream</h2>
+            ) : result ? (
+              <>
+                <h2>Streams registered</h2>
+                <p>
+                  Prepare is awaiting #24. The stream IDs are available without a file transfer.
+                </p>
+              </>
+            ) : active ? (
+              <h2>Follow the current job</h2>
+            ) : (
+              <>
+                <h2>
+                  {failed
+                    ? "Resume from verified clips"
+                    : source.route === "raw"
+                      ? "Verify and register raw hands"
+                      : "Extract synchronized landmarks"}
+                </h2>
+                {failed && (
+                  <p>
+                    {retryCount > 0 ? (
+                      <>
+                        {failures.length === 1 ? "Clip " : "Clips "}
+                        {failures.map((n) => n + 1).join(", ")} failed. Check source hashes and task
+                        files.{" "}
+                        {retryCount === 1
+                          ? "One stream needs a retry."
+                          : "Up to " + retryCount + " streams may need a retry."}{" "}
+                      </>
+                    ) : item.job?.status === "cancelled" ? (
+                      "You cancelled this job. "
+                    ) : (
+                      "Check the worker and approved inputs. "
+                    )}
+                    Retrying verifies cached streams and computes only missing ones.
+                  </p>
+                )}
+                {reuse.map((b) => (
+                  <button key={b.job} disabled={busy} onClick={() => save(false, b.job)}>
+                    Reuse verified streams · {b.job.slice(0, 8)}
+                  </button>
+                ))}
+                <button className="primary" disabled={busy} onClick={start}>
+                  {failed
+                    ? "Retry extraction"
+                    : source.route === "raw"
+                      ? "Register landmarks"
+                      : "Start extraction"}
+                </button>
+              </>
+            )}
+            {watch && (
+              <p>
+                <a href={"#jobs/" + watch}>Open Jobs &amp; lineage →</a>
+              </p>
+            )}
+          </section>
+          {watch && <Selected key={watch} id={watch} update={update} denied={denied} />}
+          {result && !dirty && <Output batch={result} kinds={streams} />}
+          <section>
+            <h2>Remaining stages</h2>
+            {steps.slice(2).map((s, i) => (
+              <div className="remaining" key={s}>
+                <b>{s}</b>
+                <small>{stages[i + 2]}</small>
+              </div>
+            ))}
+          </section>
+          <details className="identity">
+            <summary>Saved configuration</summary>
+            <p>
+              Revision <code>{item.id}</code>
+            </p>
+            <p>
+              Dataset version <code>{item.version_id ?? "None"}</code>
+            </p>
+            <p>{format(item.streams) || "No streams selected"}</p>
+            {item.copied_from && (
+              <p>
+                Copied from <code>{item.copied_from}</code>
+              </p>
+            )}
+          </details>
+        </div>
+      </div>
+    </>
+  );
+}
+
+export default function Research({ hash }: { hash: string }) {
+  const [data, setData] = useState<Payload>();
+  const [pair, setPair] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const requestNo = useRef(0);
+  const deny = useCallback(
+    (missing: boolean) =>
+      missing ? setError("Job unavailable. Refresh the workspace.") : setPair(true),
+    [],
+  );
+  const load = useCallback(async () => {
+    const seq = ++requestNo.current;
+    try {
+      const [sources, experiments] = await Promise.all([
+        request<Source[]>("datasets"),
+        request<Study[]>("experiments"),
+      ]);
+      if (seq === requestNo.current) {
+        setData({ sources, experiments });
+        setError("");
+        setPair(false);
+      }
+    } catch (e) {
+      if (e instanceof Unpaired) setPair(true);
+      else setError("Workspace unavailable. Retry when the private stack is running.");
+    }
+  }, []);
+  useEffect(() => {
+    const timer = window.setTimeout(() => void load(), 0);
+    return () => window.clearTimeout(timer);
+  }, [load]);
+  const action = async (fn: () => Promise<void>) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await fn();
+    } catch (e) {
+      if (e instanceof Unpaired) setPair(true);
+      else
+        setError(
+          "Could not confirm this action. Check the saved revision, compatible streams and private storage. Refresh to reconcile.",
+        );
+    } finally {
+      setBusy(false);
+    }
+  };
+  const act: Act = (fn) => void action(fn);
+  const id = hash.split("/")[1];
+  const item = data?.experiments.find((s) => s.experiment_id === id);
+  return (
+    <main className="jobs research">
+      {error && (
+        <div role="alert" className="notice">
+          {error}
+          <button onClick={() => void load()}>Refresh workspace</button>
+        </div>
+      )}
+      {pair ? (
+        <Pairing ready={() => void load()} />
+      ) : !data ? (
+        <p role="status">{error ? "Waiting for the private stack" : "Opening workspace…"}</p>
+      ) : hash === "#datasets" ? (
+        <Catalog
+          sources={data.sources}
+          busy={busy}
+          register={(s) =>
+            act(async () => {
+              await write("datasets", { digest: s.digest });
+              await load();
+            })
+          }
+        />
+      ) : !id ? (
+        <Listing items={data.experiments} busy={busy} act={act} />
+      ) : item ? (
+        <Guide
+          key={item.id}
+          item={item}
+          busy={busy}
+          act={act}
+          sources={data.sources}
+          refresh={load}
+          denied={deny}
+        />
+      ) : (
+        <p>
+          Experiment unavailable. <a href="#experiments">View experiments</a>
+        </p>
+      )}
+    </main>
+  );
+}

@@ -192,7 +192,12 @@ def check_browser(studio, compose, operator):
     # Isolate browser dependencies from the checkout, service images and credential profile.
     src = Path(__file__).resolve().parents[1] / "apps/studio"
     with tempfile.TemporaryDirectory() as scratch:
-        for name in ("package.json", "package-lock.json", "browser/monitor.mjs"):
+        for name in (
+            "package.json",
+            "package-lock.json",
+            "browser/monitor.mjs",
+            "browser/intake.mjs",
+        ):
             shutil.copy(src / name, scratch)
         subprocess.run(
             [shutil.which("npm") or "npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund"],
@@ -225,3 +230,50 @@ def check_browser(studio, compose, operator):
                 else:
                     print(line.rstrip(), flush=True)
             assert browser.wait(timeout=8) == 0 and restarted, "Browser verification failed"
+
+        # Only a new synthetic check project has this entry point. The normal project
+        # never downloads tasks or imports fixtures as a side effect of startup.
+        for action in ("fixtures", "fixtures", "tasks"):
+            compose("exec", "-T", "worker", "python", "-m", "signlab_worker.intake", action)
+        end = str(int(time.time()) + 300)
+        pair = end + "." + hmac.digest(operator.encode(), f"pair/{end}".encode(), "sha256").hex()
+        # A single fault-injected consumer replaces the normal worker for the first raw job.
+        # Its only fault is a read error on clip 3. All processing and writes are real.
+        compose("stop", "worker")
+        with subprocess.Popen(
+            ["node", "intake.mjs", studio, chrome or ""],
+            cwd=scratch,
+            text=True,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+        ) as browser:
+            browser.stdin.write(pair + "\n")
+            browser.stdin.close()
+            for line in browser.stdout:
+                if line.strip() == "CHECK_FAILURE":
+                    compose(
+                        "run",
+                        "--rm",
+                        "--no-deps",
+                        "-T",
+                        "--entrypoint",
+                        "python",
+                        "worker",
+                        "-",
+                        data=(Path(__file__).parent / "catalog_unavailable.py").read_bytes(),
+                    )
+                    compose("start", "worker")
+                else:
+                    print(line.rstrip(), flush=True)
+            assert browser.wait(timeout=8) == 0, "Intake rehearsal failed"
+        compose(
+            "exec",
+            "-T",
+            "postgres",
+            "psql",
+            "-U",
+            "signlab",
+            "-v",
+            "ON_ERROR_STOP=1",
+            data=(Path(__file__).parent / "catalog_intake.sql").read_bytes(),
+        )
