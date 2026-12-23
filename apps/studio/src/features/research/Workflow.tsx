@@ -92,7 +92,7 @@ export function Lineage({ item }: { item: Study }) {
       <div className="vrow">
         {job && <a href={"#jobs/" + job}>Extraction history</a>}
         {steps.slice(2, progress(item).done).map((name, i) => (
-          <a key={name} aria-label={enabled ? name + " " + text : undefined} href={routeFor(item, i + 2)}>
+          <a key={name} href={routeFor(item, i + 2)}>
             {name}
           </a>
         ))}
