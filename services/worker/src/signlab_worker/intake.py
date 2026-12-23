@@ -6,11 +6,11 @@ import os
 import sys
 from io import BytesIO
 from pathlib import Path
-from typing import Literal
+from typing import Literal, cast
 
 import numpy as np
 from pydantic import Field, field_validator
-from signlab_contracts.intake import Label, Name, Offer, SourceRef
+from signlab_contracts.intake import Development, Label, Name, Offer, SourceRef
 from signlab_contracts.jobs import Digest, Wire
 from signlab_storage import LocalStore, Source, StorageError
 from signlab_storage.files import source_path, write_record
@@ -22,6 +22,7 @@ from .runner import post
 
 
 class Entry(Wire):
+    partition: Literal["train", "validation"] | None = None
     file: str = Field(max_length=256)
     sha256: Digest
     label: Label
@@ -30,6 +31,8 @@ class Entry(Wire):
 
 
 class Review(Wire):
+    training_permission: Token | None = None
+    coordinates: Literal["unmirrored-image-xyz"] | None = None
     format: Literal["studio-review/1"]
     dataset: Name
     route: Literal["video", "raw"]
@@ -93,6 +96,10 @@ def group(key: str | None) -> str | None:
 
 
 def inspect(root: Path, store: LocalStore, review: Review, alias: str) -> Offer:
+    development = group(review.training_permission)
+    if review.training_permission is not None and (not development or not review.coordinates):
+        raise ValueError("missing_development_review")
+    partitions: list[Literal["train", "validation"]] = []
     permission = group(review.permission)
     if not permission or not review.authorized:
         raise ValueError("denied")
@@ -105,6 +112,12 @@ def inspect(root: Path, store: LocalStore, review: Review, alias: str) -> Offer:
     duplicate = excluded = unmatched = missing_files = 0
     for entry in review.clips:
         signer, session = group(entry.signer), group(entry.session)
+        if development:
+            if not entry.partition or not signer or not session:
+                raise ValueError("missing_membership")
+            partitions.append(entry.partition)
+        elif entry.partition:
+            raise ValueError("unauthorized_split")
         if session and signer and sessions.setdefault(session, signer) != signer:
             raise ValueError("conflicting_groups")
         if signer is None or session is None:
@@ -151,7 +164,14 @@ def inspect(root: Path, store: LocalStore, review: Review, alias: str) -> Offer:
                 frames=frames,
             )
         )
+    if development and (excluded or duplicate):
+        raise ValueError("incomplete_review")
     offer = Offer(
+        development=Development(
+            permission=development, coordinates="unmirrored-image-xyz", partitions=partitions
+        )
+        if development
+        else None,
         format="studio-source/1",
         dataset=review.dataset,
         route=review.route,
@@ -206,6 +226,44 @@ def fixtures(root: Path, route: Literal["raw", "video"]) -> Review:
     )
 
 
+def feature_fixture(root: Path) -> Review:
+    """Explicit development groups for #24, independent of the extraction-only examples."""
+    from .features.desktop import _example
+    from .training.inputs import LABELS
+
+    root.mkdir(parents=True, exist_ok=True)
+    rows = []
+    for i in range(21):
+        stream = BytesIO()
+        # Twenty complete examples and a deliberately short training sequence.
+        np.save(stream, _example(20 + i if i < 20 else 7), allow_pickle=False)
+        raw = stream.getvalue()
+        name = f"example{i}.npy"
+        write_record(root / name, raw)
+        rows.append(
+            Entry(
+                file=name,
+                label=cast(Label, LABELS[i % 5]),
+                sha256=hashlib.sha256(raw).hexdigest(),
+                signer=f"signer{i // 5}",
+                session=f"session{i // 5}",
+                partition="validation" if 15 <= i < 20 else "train",
+            )
+        )
+    return Review(
+        format="studio-review/1",
+        dataset="Five signs development",
+        origin="synthetic",
+        route="raw",
+        authorized=True,
+        use="extraction",
+        permission="fixture-extraction",
+        training_permission="fixture-features",
+        coordinates="unmirrored-image-xyz",
+        clips=rows,
+    )
+
+
 def main(mode: str) -> None:
     base = Path(os.environ["SIGNLAB_RESULTS"])
     store = LocalStore(base / "managed")
@@ -229,6 +287,9 @@ def main(mode: str) -> None:
     if mode == "fixtures":
         root = base / "generated"
         reviews = [fixtures(root, "raw"), fixtures(root, "video")]
+    elif mode == "prepare-fixtures":
+        root = base / "generated-features"
+        reviews = [feature_fixture(root)]
     elif mode == "intake":
         root = Path("/inbox")
         path = source_path(root, "review.json")
@@ -241,7 +302,9 @@ def main(mode: str) -> None:
         raise ValueError
     for review in reviews:
         offer = inspect(root, store, review, mode)
-        key = store.save_link(offer.model_dump())
+        key = store.save_link(
+            offer.model_dump(exclude={"development"} if not offer.development else set())
+        )
         post("/queue/offer", encode({"digest": key}))
         print(
             f"Review ready. {len(offer.clips)} eligible, {offer.excluded} excluded, {offer.duplicates} duplicate, {offer.unmatched} unmatched."

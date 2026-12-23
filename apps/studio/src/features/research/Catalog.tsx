@@ -101,6 +101,7 @@ export function Coverage({ source: s }: { source: Source }) {
           ? "Generated fixtures. Labels exercise the workflow only."
           : "For authorized development only."}{" "}
         Independent evaluation excluded.
+        {s.train ? " Development use approved with a reviewed split." : " Extraction only."}
       </p>
       <details>
         <summary>Provenance &amp; permissions</summary>

@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { Pairing, Selected } from "../jobs/Monitor";
 import { request, Unpaired, terminal, state, type Summary } from "../../api/monitor";
+import { Prepare } from "./Prepare";
 import { Catalog, Coverage, Output } from "./Catalog";
 import { format, steps, stages, compatible, type Study, type Kind, type Source } from "./records";
 import "./research.css";
@@ -64,10 +65,12 @@ function Listing({ items, act, busy }: { items: Study[]; act: Act; busy: boolean
             </small>
           </div>
           <span>
-            {item.reuse_job
-              ? "Reused"
-              : (item.job?.status ??
-                (item.version_id ? "Configure extraction" : "Select dataset"))}{" "}
+            {item.preparing
+              ? "Prepare · " + item.preparing
+              : item.reuse_job
+                ? "Reused"
+                : (item.job?.status ??
+                  (item.version_id ? "Configure extraction" : "Select dataset"))}{" "}
             →
           </span>
         </a>
@@ -100,7 +103,11 @@ function Guide({
     name !== item.name ||
     streams.join() != item.streams.join();
   const result = source?.batches.find((b) => b.job === (item.reuse_job ?? item.job?.id));
-  const active = item.job?.status === "running" || item.job?.status === "queued";
+  const active =
+    item.preparing === "queued" ||
+    item.preparing === "running" ||
+    item.job?.status === "running" ||
+    item.job?.status === "queued";
   const ready = !!source && !!streams.length;
   const reuse = compatible(source, streams);
   const [watch, setWatch] = useState(item.job?.id);
@@ -156,6 +163,7 @@ function Guide({
           : live && live.job_id === watch
             ? state(live)
             : (item.job?.status ?? (item.version_id ? "Configure" : "Blocked")),
+    !result || dirty ? "Blocked" : (item.preparing ?? (source?.train ? "Ready" : "Restricted")),
   ];
   return (
     <>
@@ -292,8 +300,13 @@ function Guide({
             ) : result ? (
               <>
                 <h2>Streams registered</h2>
+                <a href={"#experiments/" + item.experiment_id + "/prepare"}>
+                  {source.train ? "Open Prepare →" : "Review Prepare requirements →"}
+                </a>
                 <p>
-                  Prepare is awaiting #24. The stream IDs are available without a file transfer.
+                  {source.train
+                    ? "Review a sample and prepare features from these streams."
+                    : "Preparation requires separate development permission and a reviewed split."}
                 </p>
               </>
             ) : active ? (
@@ -453,6 +466,13 @@ export default function Research({ hash }: { hash: string }) {
         />
       ) : !id ? (
         <Listing items={data.experiments} busy={busy} act={act} />
+      ) : item && hash.endsWith("/prepare") ? (
+        <Prepare
+          key={item.id}
+          item={item}
+          source={data.sources.find((s) => s.id === item.version_id)}
+          denied={deny}
+        />
       ) : item ? (
         <Guide
           key={item.id}

@@ -6,6 +6,7 @@ COPY services/api/pyproject.toml services/api/uv.lock ./
 RUN uv sync --locked --no-dev --no-cache
 ENV PATH="/api/.venv/bin:$PATH" PYTHONPATH=/api/src:/contracts:/repo/packages/storage/src
 COPY packages/contracts/src/signlab_contracts/synthetic.py /contracts/signlab_contracts/
+COPY packages/contracts/src/signlab_contracts/features.py packages/contracts/src/signlab_contracts/presets.py packages/contracts/src/signlab_contracts/prepare.py /contracts/signlab_contracts/
 COPY packages/contracts/src/signlab_contracts/intake.py packages/contracts/src/signlab_contracts/jobs.py /contracts/signlab_contracts/
 COPY packages/storage/src/ /repo/packages/storage/src/
 COPY services/api/src/ src/

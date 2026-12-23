@@ -26,6 +26,10 @@ Operation = Literal[
     "studio_experiments",
     "studio_submit",
     "studio_finish",
+    "prepare_recipe",
+    "prepare_list",
+    "prepare_submit",
+    "prepare_finish",
 ]
 
 
@@ -43,7 +47,9 @@ def grant_dispatch(db: Database, password: str) -> None:
             job_feed(uuid,bigint), job_report(uuid,uuid,integer,integer), job_recent(),
             studio_register(text,jsonb), studio_save(uuid,uuid,text,uuid,text[],uuid,uuid),
             studio_sources(), studio_experiments(), studio_submit(uuid,text),
-            studio_finish(uuid,uuid,text,integer,jsonb,integer[])
+            studio_finish(uuid,uuid,text,integer,jsonb,integer[]),
+            prepare_recipe(uuid,uuid),prepare_list(uuid),prepare_submit(uuid,text,jsonb,jsonb,jsonb),
+            prepare_finish(uuid,uuid,text,integer,jsonb,text)
             TO signlab_dispatch
     """)
 

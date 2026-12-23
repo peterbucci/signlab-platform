@@ -72,6 +72,8 @@ class SourceView(Pin):
     excluded: int
     duplicates: int
     grouped: int
+    train: int
+    validation: int
     classes: dict[str, int]
     features: list[UUID]
     batches: list[Batch]
@@ -93,6 +95,7 @@ class Experiment(BaseModel):
     streams: list[Stream]
     reuse_job: UUID | None
     job: Work | None
+    preparing: str | None = None
 
 
 def private() -> LocalStore:
@@ -136,7 +139,11 @@ def browse() -> list[SourceView]:
         results.append(
             SourceView(
                 **row,
-                **info.model_dump(exclude={"clips", "format"}),
+                **info.model_dump(exclude={"clips", "format", "development"}),
+                train=info.development.partitions.count("train") if info.development else 0,
+                validation=info.development.partitions.count("validation")
+                if info.development
+                else 0,
                 eligible=len(info.clips),
                 grouped=sum(1 for c in info.clips if c.signer and c.session),
                 classes=dict(Counter(c.label for c in info.clips)),

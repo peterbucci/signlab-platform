@@ -262,3 +262,37 @@
     gap: 0.2rem 0.9rem;
   }
 }
+
+.prepare-grid label {
+  display: block;
+  margin: 0.85rem 0;
+}
+.prepare-grid .actions {
+  margin-top: 1rem;
+}
+.prepare-grid select {
+  max-width: 100%;
+}
+.prepare-grid small {
+  display: block;
+}
+.prepare-grid > div,
+.embedded-editor {
+  min-width: 0;
+}
+.embedded-editor,
+.embedded-editor section,
+.preview-summary section {
+  padding: 0;
+  border: 0;
+}
+.prepare-grid code {
+  overflow-wrap: anywhere;
+}
+.prepare-grid .preview-summary table {
+  font-size: 0.88rem;
+}
+.prepare-grid .preview-summary th,
+.prepare-grid .preview-summary td {
+  padding: 0.38rem 0.2rem;
+}

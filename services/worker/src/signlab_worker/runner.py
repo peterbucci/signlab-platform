@@ -25,6 +25,7 @@ from signlab_contracts.jobs import (
     Ticket,
     fingerprint,
 )
+from signlab_contracts.prepare import PrepareClaim, Recipe
 from signlab_contracts.synthetic import SyntheticInput
 
 from signlab_worker.synthetic import preprocess
@@ -47,7 +48,7 @@ def run_file(path: Path) -> int:
     return 0
 
 
-def post(route: str, data: bytes = b"") -> bytes:
+def post(route: str, data: bytes = b"", *, limit: int = 4096) -> bytes:
     request = Request(
         os.environ["SIGNLAB_API"] + route,
         data=data,
@@ -57,7 +58,7 @@ def post(route: str, data: bytes = b"") -> bytes:
         },
     )
     with urlopen(request, timeout=4) as response:
-        return bytes(response.read(4097))
+        return bytes(response.read(limit + 1))
 
 
 def stage(job: Claim, report: Callable[[int, int], None] | None = None) -> bytes:
@@ -107,7 +108,7 @@ def persist(root: Path, data: bytes, *, limit: int = 4096) -> str:
     return digest
 
 
-class Assignment(RootModel[Claim | IntakeClaim]):
+class Assignment(RootModel[Claim | IntakeClaim | PrepareClaim]):
     pass
 
 
@@ -145,6 +146,11 @@ def consume_once() -> None:
     with ThreadPoolExecutor(max_workers=1) as pool:
 
         def compute() -> bytes | FailedClips:
+            if isinstance(job, PrepareClaim):
+                from .prepare import execute
+
+                recipe = Recipe.model_validate_json(post(route + "recipe", ticket, limit=131072))
+                return execute(job, recipe, report)
             if isinstance(job, IntakeClaim):
                 from .extract_job import extract
 
@@ -177,7 +183,11 @@ def consume_once() -> None:
         digest = persist(
             Path(os.environ["SIGNLAB_RESULTS"]),
             data,
-            limit=131072 if isinstance(job, IntakeClaim) else 4096,
+            limit=1048576
+            if isinstance(job, PrepareClaim)
+            else 131072
+            if isinstance(job, IntakeClaim)
+            else 4096,
         )
     except OSError:
         fail(Failure(token=job.token, reason="transient"))
@@ -187,7 +197,17 @@ def consume_once() -> None:
         return
     proof = Completion(token=job.token, sha256=digest).model_dump_json().encode()
     try:
-        post(route + ("publish" if isinstance(job, IntakeClaim) else "complete"), proof)
+        post(
+            route
+            + (
+                "features"
+                if isinstance(job, PrepareClaim)
+                else "publish"
+                if isinstance(job, IntakeClaim)
+                else "complete"
+            ),
+            proof,
+        )
     except HTTPError as error:
         if error.code != 422:
             raise
