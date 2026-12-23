@@ -1,5 +1,7 @@
 # SignLab · approved product design
 
+> **Public design reopened on 2026-12-22.** Preserve this Version 2 record and the Studio decision. The [portfolio review](PORTFOLIO_REDESIGN.md) supersedes the previous public layout and walkthrough requirements. Public implementation and publication await separate decisions.
+
 **Version 2 approved on 2026-12-22 · [#109](https://github.com/peterbucci/signlab-platform/issues/109)**
 
 The owner approved the two applications, waveform identity, navigation, experiment lifecycle, independent resources and service boundaries. This records the UX contract. Production integration, hosting, model qualification and retirement each require their own evidence.
