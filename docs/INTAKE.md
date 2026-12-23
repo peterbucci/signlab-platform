@@ -52,7 +52,8 @@ python tools/studio.py check
 ```
 
 This creates a unique test project and performs the archive, restore, queue, monitoring,
-worker, Studio and [raw version cardinality](../tests/catalog_intake.sql) checks. The SQL
+worker, Studio and [raw version cardinality](../tests/catalog_intake.sql) checks. A test-only consumer injects one missing read on raw clip three. The real retry verifies
+seven cached results and registers the remaining clip without modifying any source. The SQL
 check rolls back two temporary feature references. CI captures the generated-input
 [Chromium rehearsal](../apps/studio/browser/intake.mjs) on pull requests. The private
 development project is never a test target. Docker Desktop on the Windows development

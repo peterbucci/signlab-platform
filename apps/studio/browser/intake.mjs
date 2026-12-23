@@ -39,6 +39,12 @@ page.on("request", (r) => {
   if (r.url().endsWith("/extract")) posts++;
 });
 try {
+  for (const path of ["experiments", "datasets"]) {
+    const denied = await page.request.get(root + "/monitor/" + path, {
+      headers: { "Sec-Fetch-Site": "same-origin" },
+    });
+    assert.equal(denied.status(), 401);
+  }
   await page.goto(root + "/#experiments");
   await page.getByLabel("Pairing code").fill(readFileSync(0, "utf8").trim());
   await click("Connect Studio");
@@ -82,23 +88,54 @@ try {
   await btn("Register landmarks").waitFor();
   await shot("02-configuration");
   await click("Register landmarks");
+  await page.locator(".job-state.queued").waitFor();
+  console.log("CHECK_FAILURE");
+  await page.locator(".job-state.failed").waitFor({ timeout: 40000 });
+  await btn("Retry extraction").waitFor();
+  assert.deepEqual((await api("experiments"))[0].job.failed, [2]);
+  assert.equal((await api("datasets")).find((s) => s.id === raw.id).batches.length, 0);
+  await shot("03-clip-recovery");
+  await click("Retry extraction");
   await title("Hands · 8 streams").waitFor();
   console.log("Raw job published eight streams");
   await page.reload();
   await title("Hands · 8 streams").waitFor();
-  assert.equal(posts, 1);
+  assert.equal(posts, 2);
   const current = (await api("experiments"))[0];
   const batch = (await api("datasets")).find((s) => s.id === raw.id).batches[0];
+  await api(
+    "experiments",
+    { experiment_id: current.experiment_id, previous: randomUUID(), name: "Stale", streams: [] },
+    409,
+  );
+  await api(
+    "experiments",
+    {
+      experiment_id: randomUUID(),
+      name: "Mismatch",
+      streams: ["hands"],
+      version_id: video.id,
+      reuse_job: batch.job,
+    },
+    409,
+  );
   assert.equal(batch.job, current.job.id);
+  assert.deepEqual(
+    batch.units.filter((u) => !u.cached).map((u) => u.ordinal),
+    [2],
+  );
+  console.log(
+    "Missing clip 3 isolated. No partial publication. Recovered with 7 verified cache hits.",
+  );
   assert.equal((await api("experiments/" + current.id + "/extract", {}, 202)).job_id, batch.job);
   assert.equal(new Set(batch.units.map((u) => u.extraction_id)).size, 8);
   await page.locator(".units summary").first().click();
-  await shot("03-registered");
+  await shot("04-registered");
   await click("Duplicate");
   await title("Hand motion baseline copy").waitFor();
   await title("Hands · 8 streams").waitFor();
   assert.equal((await api("experiments"))[0].reuse_job, batch.job);
-  assert.equal(posts, 1);
+  assert.equal(posts, 2);
   await dataset.selectOption(video.id);
   await page.getByLabel("Hands", { exact: true }).check();
   await page.getByLabel("Pose", { exact: true }).check();
@@ -114,16 +151,16 @@ try {
   await click("Retry extraction");
   await page.locator(".job-state.running").waitFor();
   await page.getByRole("progressbar").waitFor();
-  await shot("04-live-extraction");
+  await shot("05-live-extraction");
   await page.reload();
-  await title("Hands + Pose · 16 streams").waitFor({ timeoutMs: 90000 });
+  await title("Hands + Pose · 16 streams").waitFor({ timeout: 90000 });
   await page.locator(".units summary").first().click();
-  await shot("05-video-lineage");
+  await shot("06-video-lineage");
   const v = (await api("datasets")).find((s) => s.id === video.id);
   assert.equal(v.batches.length, 1);
   assert.equal(new Set(v.batches[0].units.map((u) => u.task)).size, 2);
   assert.ok(v.batches[0].units.every((u) => u.frames === 12 && u.detected === 0));
-  assert.equal(posts, 3);
+  assert.equal(posts, 4);
   await page.addScriptTag({ path: createRequire(import.meta.url).resolve("axe-core/axe.min.js") });
   assert.deepEqual(
     await page.evaluate(async () => (await window.axe.run()).violations.map((v) => v.id)),
@@ -132,7 +169,7 @@ try {
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 844 });
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-    if (width === 390) await shot("06-mobile");
+    if (width === 390) await shot("07-mobile");
   }
   await page.goto(original);
   await title("Hands · 8 streams").waitFor();
@@ -144,6 +181,8 @@ try {
   console.log(
     "Visible headings",
     await page.locator("main:not([hidden]) h1,main:not([hidden]) h2").allTextContents(),
+    await page.locator(".job-state").allTextContents(),
+    await page.locator(".job-detail li strong").allTextContents(),
     errors,
   );
   throw error;

@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { Pairing, Selected } from "../jobs/Monitor";
-import { request, Unpaired, terminal, type Summary } from "../../api/monitor";
+import { request, Unpaired, terminal, state, type Summary } from "../../api/monitor";
 import { Catalog, Coverage, Output } from "./Catalog";
 import { format, steps, stages, compatible, type Study, type Kind, type Source } from "./records";
 import "./research.css";
@@ -104,8 +104,10 @@ function Guide({
   const ready = !!source && !!streams.length;
   const reuse = compatible(source, streams);
   const [watch, setWatch] = useState(item.job?.id);
+  const [live, setLive] = useState<Summary>();
   const update = useCallback(
     (job: Summary) => {
+      setLive(job);
       if (terminal(job) && job.status !== item.job?.status) void refresh();
     },
     [refresh, item.job?.status],
@@ -147,7 +149,9 @@ function Guide({
       ? "Registered"
       : item.reuse_job
         ? "Reused"
-        : (item.job?.status ?? (item.version_id ? "Configure" : "Blocked")),
+        : live && live.job_id === watch
+          ? state(live)
+          : (item.job?.status ?? (item.version_id ? "Configure" : "Blocked")),
   ];
   return (
     <>

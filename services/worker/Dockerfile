@@ -4,7 +4,7 @@ WORKDIR /worker
 COPY --from=uv /uv /bin/uv
 COPY services/worker/pyproject.toml services/worker/uv.lock ./
 RUN uv sync --locked --only-group intake --no-cache
-RUN apt-get update && apt-get install -y --no-install-recommends libegl1 libgles2 libgl1 libportaudio2
+RUN apt-get update && apt-get install -y --no-install-recommends libegl1 libgles2 libgl1 libportaudio2 libglib2.0-0t64
 COPY packages/storage/src/ /repo/packages/storage/src/
 COPY packages/contracts/landmarks/ /repo/packages/contracts/landmarks/
 COPY packages/contracts/src/signlab_contracts/intake.py /contracts/signlab_contracts/
@@ -18,5 +18,6 @@ RUN mkdir /results && chown 10001 /results
 COPY packages/contracts/synthetic/manifest.json ./
 COPY services/worker/src/signlab_worker/runner.py services/worker/src/signlab_worker/synthetic.py src/signlab_worker/
 USER 10001
+RUN python -c "import av, mediapipe"
 ENTRYPOINT ["python", "-m", "signlab_worker.runner"]
 CMD ["--consume"]

@@ -8,7 +8,7 @@ BEGIN
     ASSERT jsonb_array_length(original->'features')=0;
     ASSERT (SELECT count(*) FROM stream_batch)=2;
     ASSERT (SELECT count(*) FROM stream_member)=24;
-    ASSERT (SELECT count(*) FROM execution_job j JOIN studio_revision s ON s.id=j.revision_id)=3;
+    ASSERT (SELECT count(*) FROM execution_job j JOIN studio_revision s ON s.id=j.revision_id)=4;
     ASSERT NOT EXISTS(SELECT FROM stream_batch b JOIN execution_job j ON j.id=b.job_id WHERE j.status<>'succeeded');
     FOR i IN 1..2 LOOP
         plan:=repeat(i::text,63)||'a';
@@ -23,7 +23,7 @@ BEGIN
     ASSERT original-'features'=now_visible-'features';
     ASSERT jsonb_array_length(now_visible->'features')=2;
     ASSERT (SELECT count(DISTINCT extraction_id) FROM preprocessing_input pi JOIN preprocessing pr ON pr.id=pi.preprocessing_id WHERE version_id=v)=8;
-    ASSERT (SELECT count(*) FROM execution_job j JOIN studio_revision s ON s.id=j.revision_id)=3;
+    ASSERT (SELECT count(*) FROM execution_job j JOIN studio_revision s ON s.id=j.revision_id)=4;
     RAISE NOTICE 'One raw version before and after two feature references. Same eight extraction IDs, same permissions, no new jobs.';
 END
 $$;

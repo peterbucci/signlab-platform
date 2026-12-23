@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Literal
 
 import numpy as np
-from pydantic import Field
+from pydantic import Field, field_validator
 from signlab_contracts.intake import Label, Name, Offer, SourceRef
 from signlab_contracts.jobs import Digest, Wire
 from signlab_storage import LocalStore, Source, StorageError
@@ -38,6 +38,13 @@ class Review(Wire):
     authorized: Literal[True]
     use: Literal["extraction"]
     clips: list[Entry] = Field(min_length=1, max_length=126)
+
+    @field_validator("authorized", mode="before")
+    @classmethod
+    def explicit_approval(cls, value: object) -> bool:
+        if value is not True:
+            raise ValueError("authorization_required")
+        return True
 
 
 def points(data: bytes) -> tuple[bytes, int]:

@@ -42,6 +42,7 @@ def test_intake(tmp_path: Path, route: Literal["raw", "video"]) -> None:
     assert inspect(root, store, review, "demo") == offer
     for edit in (
         {"authorized": False},
+        {"authorized": 1},
         {"permission": "unknown"},
         {"use": "evaluation"},
         {"authorized": None},

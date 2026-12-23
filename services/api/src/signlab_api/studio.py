@@ -9,7 +9,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Header, HTTPException
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
-from signlab_contracts.intake import FailedClips, Name, Offer, Published, Stream
+from signlab_contracts.intake import FailedClips, Name, Offer, Published, Stream, Unit
 from signlab_contracts.jobs import Completion, Digest
 from signlab_storage import LocalStore, StorageError, jobs
 from signlab_storage.files import source_path
@@ -46,11 +46,16 @@ class Saved(Registered):
     revision_id: UUID
 
 
+class RegisteredStream(Unit):
+    extraction_id: str
+    artifact_id: str
+
+
 class Batch(BaseModel):
     job: UUID
     receipt: Digest
     streams: list[Stream]
-    units: list[dict[str, Any]]
+    units: list[RegisteredStream]
 
 
 class SourceView(Pin):

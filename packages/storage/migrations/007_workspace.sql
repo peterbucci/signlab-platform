@@ -113,6 +113,9 @@ BEGIN
     SELECT er.* INTO r FROM experiment_revision er JOIN studio_revision sr ON sr.id=er.id
         WHERE experiment_id=e ORDER BY revision DESC LIMIT 1;
     IF r.id IS DISTINCT FROM previous THEN RAISE EXCEPTION 'stale_revision' USING ERRCODE='23514'; END IF;
+    IF EXISTS(SELECT FROM execution_job WHERE revision_id=previous AND status IN ('queued','running')) THEN
+        RAISE EXCEPTION 'active_revision' USING ERRCODE='23514';
+    END IF;
     IF previous IS NULL THEN
         INSERT INTO experiment(id,display_name) VALUES(e,title);
     ELSE

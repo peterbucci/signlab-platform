@@ -110,7 +110,10 @@ def exercise(api: str, studio: str) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "action", choices=["up", "down", "check", "index", "pair", "fixtures", "intake", "tasks"], nargs="?", default="up"
+        "action",
+        choices=["up", "down", "check", "index", "pair", "fixtures", "intake", "tasks"],
+        nargs="?",
+        default="up",
     )
     parser.add_argument("version", nargs="?")
     args = parser.parse_args()
@@ -144,9 +147,14 @@ def launch(action: str, version: str | None, project: str, path: Path, token: st
     files = ["-f", "compose.yaml"]
     if not testing and os.environ.get("SIGNLAB_INBOX"):
         root = Path(os.environ["SIGNLAB_INBOX"]).resolve(strict=True)
-        if (not root.is_dir() or root.parent == root or root == Path.home()
-                or root.is_relative_to(ROOT) or ROOT.is_relative_to(root)
-                or not (root / "review.json").is_file()):
+        if (
+            not root.is_dir()
+            or root.parent == root
+            or root == Path.home()
+            or root.is_relative_to(ROOT)
+            or ROOT.is_relative_to(root)
+            or not (root / "review.json").is_file()
+        ):
             raise SystemExit("Select a dedicated, reviewed inbox outside the repository")
         env["SIGNLAB_INBOX"] = str(root)
         files.extend(["-f", "compose.intake.yaml"])
