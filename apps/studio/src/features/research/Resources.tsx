@@ -210,7 +210,7 @@ function Registration({ item, reports }: { item: Study; reports: Entry[] }) {
                 Report: e.evaluation_id,
               }).map(([label, id]) => (
                 <div key={label}>
-                  <Identifier>
+                  <Identifier value={id ?? undefined}>
                     {label} · {id}
                   </Identifier>
                 </div>

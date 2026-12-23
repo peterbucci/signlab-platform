@@ -1,4 +1,4 @@
-.fit-grid {
+.study-grid.fit-grid {
   grid-template-columns: clamp(245px, 24%, 330px) minmax(0, 1fr);
 }
 .fit-grid small {
@@ -14,7 +14,7 @@
   white-space: nowrap;
 }
 @container (max-width:850px) {
-  .fit-grid {
+  .study-grid.fit-grid {
     grid-template-columns: 1fr;
   }
   .fit-grid:has(.fit-report) > div:first-child {

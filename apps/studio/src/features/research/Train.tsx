@@ -314,7 +314,8 @@ export function Train({ item, denied }: Props) {
     [path, denied],
   );
   const runs = history?.runs ?? [];
-  const active = runs.some((r) => !terminal(r.job));
+  const running = runs.find((r) => !terminal(r.job));
+  const active = !!running;
   const selected =
     runs.find((r) => r.job.job_id === focus) ??
     runs.filter((r) => !terminal(r.job)).at(-1) ??
@@ -412,8 +413,8 @@ export function Train({ item, denied }: Props) {
             item={{ ...item, trained: history.runs.some((r) => !!r.model_id) }}
             current={4}
             labels={{
-              4: active
-                ? state(runs.find((r) => !terminal(r.job))!.job)
+              4: running
+                ? state(running.job)
                 : selected && !selected.model_id
                   ? state(selected.job)
                   : chosen
@@ -526,7 +527,9 @@ export function Train({ item, denied }: Props) {
                   <section className="fit-report">
                     <div className="row">
                       <h2>{runName(selected)}</h2>
-                      <span className="tag">{state(selected.job)}</span>
+                      <span className="pill" data-status={state(selected.job)}>
+                        {state(selected.job)}
+                      </span>
                     </div>
                     <p>
                       Version {selected.ordinal} ·{" "}

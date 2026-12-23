@@ -10,7 +10,7 @@
 .intake .configure:has(.stream-choices) {
   grid-column: 1;
 }
-.intake > section:nth-child(2) {
+.dataset > section:nth-child(2) {
   grid-row: span 2;
 }
 .next-step {
@@ -105,7 +105,7 @@
   .study-grid {
     grid-template-columns: 1fr;
   }
-  .intake > section:nth-child(2) {
+  .dataset > section:nth-child(2) {
     grid-row: auto;
   }
 }

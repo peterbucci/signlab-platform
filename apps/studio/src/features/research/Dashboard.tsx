@@ -79,7 +79,13 @@ export function Dashboard({
               <a
                 className="btn"
                 href={step.href}
-                aria-label={(step.done === 7 ? "View results for " : "Resume ") + item.name}
+                aria-label={
+                  (step.done === 7
+                    ? "View results for "
+                    : step.status === "Blocked"
+                      ? "Review "
+                      : "Resume ") + item.name
+                }
               >
                 {step.done === 7 ? "View results" : step.status === "Blocked" ? "Review" : "Resume"}{" "}
                 <Icon name="arrow" />

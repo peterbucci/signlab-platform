@@ -461,6 +461,7 @@ fieldset > :not(:first-child),
 .study-grid + section,
 .study-grid + .job-detail,
 section + section,
+.between + .score-results,
 .score-results + .study-grid,
 .plans .toolbar,
 .segment + .box,
@@ -475,7 +476,6 @@ section + section,
 }
 label,
 dt,
-caption,
 legend {
   display: block;
   font-weight: 600;
@@ -606,6 +606,7 @@ th {
 }
 .good,
 .succeeded,
+.pill[data-status="Succeeded"],
 .pill[data-status="Completed"] {
   background: var(--mint);
   color: #045b4f;

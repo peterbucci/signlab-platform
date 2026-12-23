@@ -72,7 +72,7 @@ const label = (e: Entry) =>
   " · Seed " +
   e.seed +
   " · " +
-  short(e.job.job_id);
+  new Date(e.job.created_at).toLocaleString();
 
 function download(entry: Entry) {
   const { cohort, labels, protocol, plan } = entry.selection;
@@ -386,7 +386,13 @@ export function Evaluate({
             item={{ ...item, evaluated: own.some((e) => !!e.report) }}
             current={5}
             labels={{
-              5: current ? state(current.job) : run ? "Ready" : "Blocked",
+              5: active
+                ? state(active.job)
+                : current
+                  ? state(current.job)
+                  : run && rule
+                    ? "Ready"
+                    : "Blocked",
             }}
           />
           <p className="fit-disclosure">

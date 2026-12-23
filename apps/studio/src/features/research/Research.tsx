@@ -139,45 +139,43 @@ function Guide({
             : "Use a short name starting with a letter or digit."}
         </p>
       )}
-      <div className="study-grid intake">
-        <section className="configure" hidden={extract}>
-          {!extract && (
-            <>
-              <div className="between">
-                <h2>{item.name}</h2>
-                <span className={"pill " + (dirty ? "warn" : "good")}>
-                  Revision {item.revision} · {dirty ? "Unsaved changes" : "Saved"}
-                </span>
-              </div>
-              <label>
-                Experiment name
-                <input value={name} maxLength={56} onChange={(e) => rename(e.target.value)} />
-              </label>
-              <label>
-                Dataset version
-                <select
-                  aria-label="Dataset version"
-                  value={version}
-                  disabled={active}
-                  onChange={(e) => {
-                    choose(e.target.value);
-                    configure(e.target.value ? ["hands"] : []);
-                  }}
-                >
-                  <option value="">Choose a registered version</option>
-                  {sources
-                    .filter((s) => s.id)
-                    .map((s) => (
-                      <option key={s.id} value={s.id ?? ""}>
-                        {s.dataset} · {s.id?.slice(0, 8)}
-                      </option>
-                    ))}
-                </select>
-              </label>
-              <a href="#datasets">Review and register datasets →</a>
-            </>
-          )}
-        </section>
+      <div className={extract ? "study-grid intake" : "study-grid intake dataset"}>
+        {!extract && (
+          <section className="configure">
+            <div className="between">
+              <h2>{item.name}</h2>
+              <span className={"pill " + (dirty ? "warn" : "good")}>
+                Revision {item.revision} · {dirty ? "Unsaved changes" : "Saved"}
+              </span>
+            </div>
+            <label>
+              Experiment name
+              <input value={name} maxLength={56} onChange={(e) => rename(e.target.value)} />
+            </label>
+            <label>
+              Dataset version
+              <select
+                aria-label="Dataset version"
+                value={version}
+                disabled={active}
+                onChange={(e) => {
+                  choose(e.target.value);
+                  configure(e.target.value ? ["hands"] : []);
+                }}
+              >
+                <option value="">Choose a registered version</option>
+                {sources
+                  .filter((s) => s.id)
+                  .map((s) => (
+                    <option key={s.id} value={s.id ?? ""}>
+                      {s.dataset} · {s.id?.slice(0, 8)}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            <a href="#datasets">Review and register datasets →</a>
+          </section>
+        )}
         {!extract && (
           <section>
             {source ? <Coverage source={source} /> : <h2>Choose a dataset version</h2>}

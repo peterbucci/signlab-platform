@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 
-export function Identifier({ children }: { children: ReactNode }) {
+export function Identifier({ children, value }: { children: ReactNode; value?: string }) {
   const [label, set] = useState("Copy");
   async function copy(value: string) {
     try {
@@ -17,7 +17,9 @@ export function Identifier({ children }: { children: ReactNode }) {
         type="button"
         className="quiet"
         onBlur={() => set("Copy")}
-        onClick={(e) => void copy(e.currentTarget.previousElementSibling?.textContent ?? "")}
+        onClick={(e) =>
+          void copy(value ?? e.currentTarget.previousElementSibling?.textContent ?? "")
+        }
       >
         {label}
       </button>

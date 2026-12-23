@@ -45,6 +45,7 @@ export function Workflow({
         return (
           <a
             key={name}
+            aria-label={enabled ? name + " " + text : undefined}
             title={i === 2 && item?.preparationBlock ? item.preparationBlock : stages[i]}
             href={enabled ? routeFor(item, i) : undefined}
             aria-disabled={enabled ? undefined : true}
@@ -91,7 +92,7 @@ export function Lineage({ item }: { item: Study }) {
       <div className="vrow">
         {job && <a href={"#jobs/" + job}>Extraction history</a>}
         {steps.slice(2, progress(item).done).map((name, i) => (
-          <a key={name} href={routeFor(item, i + 2)}>
+          <a key={name} aria-label={enabled ? name + " " + text : undefined} href={routeFor(item, i + 2)}>
             {name}
           </a>
         ))}
@@ -121,7 +122,9 @@ export function StageHeading({
   return (
     <div className="heading between">
       <div className="crumbs">
-        <a href="#experiments">Experiments</a>
+        <a href="#experiments" aria-label="Experiments list">
+          Experiments
+        </a>
         <span>/</span>
         <a href={routeFor(item, 0)} aria-label="Experiment overview">
           {item.name}

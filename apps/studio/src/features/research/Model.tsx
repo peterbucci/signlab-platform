@@ -184,7 +184,7 @@ function Graph({ arch, change }: { arch: Architecture; change: (a: Architecture)
       <div className="row">
         <span className="tag">{same(arch, original) ? "Verified preset" : "Custom settings"}</span>
       </div>
-      <div className="architecture" aria-label="Model input and output">
+      <div className="architecture" role="group" aria-label="Model input and output">
         <span>30 × 126</span>
         <span>{families[arch.id][0]}</span>
         <span>5 classes</span>
