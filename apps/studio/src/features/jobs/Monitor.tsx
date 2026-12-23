@@ -1,3 +1,4 @@
+import { WorkspaceHeading } from "../../app/WorkspaceHeading";
 import { useEffect, useState, useRef, type FormEvent } from "react";
 import {
   follow,
@@ -96,10 +97,21 @@ export function Selected({
   );
 }
 
-export default function Monitor({ hash }: { hash: string }) {
+export default function Monitor({
+  hash,
+  paired,
+  denied: clearIndex,
+}: {
+  hash: string;
+  paired: () => void;
+  denied: () => void;
+}) {
   const id = hash.match(/^#jobs\/([0-9a-f-]{36})$/)?.[1];
   const [items, setItems] = useState<Summary[]>([]);
   const [access, setAccess] = useState<"checking" | "pair" | "ready" | "offline">("checking");
+  useEffect(() => {
+    if (access === "pair") clearIndex();
+  }, [access, clearIndex]);
   const [missing, setMissing] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
@@ -118,7 +130,13 @@ export default function Monitor({ hash }: { hash: string }) {
   );
 
   useEffect(() => {
-    if (access !== "ready" || !("serviceWorker" in navigator) || !import.meta.env.PROD) return;
+    if (
+      window.signlabDesktop ||
+      access !== "ready" ||
+      !("serviceWorker" in navigator) ||
+      !import.meta.env.PROD
+    )
+      return;
     void navigator.serviceWorker
       .register("/monitor-sw.js")
       .then(() => navigator.serviceWorker.ready)
@@ -200,18 +218,13 @@ export default function Monitor({ hash }: { hash: string }) {
 
   return (
     <main className="jobs">
-      <div className="between heading">
-        <div>
-          <span className="eyebrow">Workspace</span>
-          <h1>Jobs &amp; lineage</h1>
-          <p className="lead">Attempts stay attached to the experiment, including retries.</p>
-        </div>
+      <WorkspaceHeading route="#jobs">
         {access === "ready" && (
           <button className="btn primary" disabled={busy} onClick={() => void start()}>
             {busy ? "Submitting…" : error ? "Check submission" : "Run synthetic check"}
           </button>
         )}
-      </div>
+      </WorkspaceHeading>
       <p>
         Follow extraction, preparation, training and registration jobs across attempts. Synthetic
         checks compute differences. No model is trained.
@@ -227,7 +240,14 @@ export default function Monitor({ hash }: { hash: string }) {
         </section>
       )}
       {access === "checking" && <p role="status">Connecting to Studio…</p>}
-      {access === "pair" && <Pairing ready={() => setAccess("checking")} />}
+      {access === "pair" && (
+        <Pairing
+          ready={() => {
+            paired();
+            setAccess("checking");
+          }}
+        />
+      )}
       {access === "ready" && (
         <div className="job-layout">
           <section className="job-recent">
@@ -242,7 +262,7 @@ export default function Monitor({ hash }: { hash: string }) {
                   aria-current={id === item.job_id ? "page" : undefined}
                 >
                   <strong>
-                    {item.stage} <code>#{item.job_id.slice(0, 6)}</code>
+                    {item.stage} · {new Date(item.created_at).toLocaleDateString()}
                   </strong>
                   <small>
                     {state(item)} · {new Date(item.created_at).toLocaleTimeString("en-GB")}

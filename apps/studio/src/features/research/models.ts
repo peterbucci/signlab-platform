@@ -1,4 +1,4 @@
-import Ajv from "ajv";
+import { valid } from "virtual:studio-validators";
 import generated from "../../../../../packages/contracts/architectures/presets.json";
 import schema from "../../../../../packages/contracts/architectures/schema.json";
 import type { Architecture } from "../../../../../packages/contracts/architectures/types";
@@ -34,7 +34,7 @@ export const families = {
   ],
 } satisfies Record<Family, [string, string]>;
 export const ids = Object.keys(families) as Family[];
-const valid = new Ajv().compile<Architecture>(schema);
+
 export function preset(id: Family) {
   const value = generated[id];
   if (!valid(value)) throw Error("Invalid registry preset");

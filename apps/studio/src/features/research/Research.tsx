@@ -1,16 +1,18 @@
-import { Chrome } from "../../app/Chrome";
+import { WorkspaceHeading } from "../../app/WorkspaceHeading";
 import { Dashboard, Create } from "./Dashboard";
 import { Resources } from "./Resources";
 import { Workflow, StageHeading, Lineage } from "./Workflow";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { Pairing, Selected } from "../jobs/Monitor";
 import { request, Unpaired, terminal, state, type Summary } from "../../api/monitor";
+import { preparationBlock, routeFor } from "./progress";
 import { Evaluate } from "./Evaluate";
 import { Train } from "./Train";
 import { Model } from "./Model";
 import { Prepare } from "./Prepare";
 import { Catalog, Coverage, Output } from "./Catalog";
-import { format, steps, stages, compatible, type Study, type Kind, type Source } from "./records";
+import { format, compatible, type Study, type Kind, type Source } from "./records";
+
 import "./research.css";
 
 const write = <T,>(path: string, body: unknown, key = crypto.randomUUID()) =>
@@ -97,54 +99,48 @@ function Guide({
         v === k ? !streams.includes(k) : streams.includes(v),
       ),
     );
-  const status = [
-    version !== (item.version_id ?? "") ? "Unsaved" : item.version_id ? "Selected" : "Choose",
-    dirty
-      ? "Unsaved"
-      : result
-        ? "Registered"
-        : item.reuse_job
-          ? "Reused"
-          : live && live.job_id === watch
-            ? state(live)
-            : (item.job?.status ?? (item.version_id ? "Configure" : "Blocked")),
-    !result || dirty ? "Blocked" : (item.preparing ?? (source?.train ? "Ready" : "Restricted")),
-    dirty
-      ? "Blocked"
-      : item.configured
-        ? "Saved"
-        : item.preparing === "registered"
-          ? "Review"
-          : "Blocked",
-    dirty ? "Blocked" : item.trained ? "Trained" : item.configured ? "Review" : "Blocked",
-    dirty ? "Blocked" : (item.scoring ?? (item.trained ? "Review" : "Blocked")),
-    dirty ? "Blocked" : item.evaluated ? "Private" : "After report",
-  ];
+  const extract = location.hash.endsWith("/extract");
   return (
     <>
-      <StageHeading item={item} index={location.hash.endsWith("/extract") ? 1 : 0}>
-        {" "}
-        <div className="actions">
-          <button className="btn" disabled={busy || !valid(name)} onClick={() => save(true)}>
-            Duplicate
-          </button>
+      <StageHeading item={item} index={extract ? 1 : 0}>
+        <button disabled={busy || !valid(name)} onClick={() => save(true)}>
+          Duplicate
+        </button>
+        {dirty ? (
           <button
-            className="btn primary"
-            disabled={busy || !dirty || !valid(name) || active}
+            className="primary"
+            disabled={busy || !valid(name) || active}
             onClick={() => save()}
           >
             Save revision
           </button>
-        </div>
+        ) : !extract && source ? (
+          <a className="btn primary" href={routeFor(item, 1)}>
+            Open Extract →
+          </a>
+        ) : null}
       </StageHeading>
       <Workflow
         item={item}
-        current={location.hash.endsWith("/extract") ? 1 : 0}
-        labels={status}
-        limit={dirty ? 0 : undefined}
+        current={extract ? 1 : 0}
+        labels={
+          dirty
+            ? { [extract ? 1 : 0]: "Unsaved" }
+            : live && live.job_id === watch && !terminal(live)
+              ? { 1: state(live) }
+              : undefined
+        }
+        limit={dirty ? (extract ? 1 : 0) : undefined}
       />
-      <div className={location.hash.endsWith("/extract") ? "study-grid is-extract" : "study-grid"}>
-        <div>
+      {dirty && (
+        <p className="notice" role="status">
+          {valid(name)
+            ? "Saving creates a revision. Earlier results remain linked to their original inputs."
+            : "Use a short name starting with a letter or digit."}
+        </p>
+      )}
+      <div className={extract ? "study-grid intake" : "study-grid intake dataset"}>
+        {!extract && (
           <section className="configure">
             <div className="between">
               <h2>{item.name}</h2>
@@ -164,7 +160,7 @@ function Guide({
                 disabled={active}
                 onChange={(e) => {
                   choose(e.target.value);
-                  configure([]);
+                  configure(e.target.value ? ["hands"] : []);
                 }}
               >
                 <option value="">Choose a registered version</option>
@@ -178,14 +174,17 @@ function Guide({
               </select>
             </label>
             <a href="#datasets">Review and register datasets →</a>
-            {source && (
-              <div className="source-summary">
-                <Coverage source={source} />
-              </div>
-            )}
           </section>
+        )}
+        {!extract && (
           <section>
+            {source ? <Coverage source={source} /> : <h2>Choose a dataset version</h2>}
+          </section>
+        )}
+        {(extract || dirty) && (
+          <section className="configure">
             <h2>Landmark streams</h2>
+            <p>{source?.dataset}</p>
             <p>
               {!source
                 ? "Select an authorized version first."
@@ -212,50 +211,20 @@ function Guide({
               </small>
             )}
           </section>
-        </div>
-        <div>
+        )}
+        {extract && (
           <section className="next-step">
-            <span className="job-eyebrow">Next action</span>
-            {!valid(name) ? (
-              <h2>Use a short name with letters, numbers, spaces, underscores or hyphens.</h2>
-            ) : dirty ? (
-              <>
-                <h2>Save your configuration</h2>
-                <p>
-                  Changing inputs creates a new revision. Previous results stay linked to the saved
-                  revision.
-                </p>
-                <button className="primary" disabled={busy || active} onClick={() => save()}>
-                  Save changes
-                </button>
-              </>
-            ) : !source ? (
-              <>
-                <h2>Choose a dataset version</h2>
-                <p>Review the source and its permissions before extracting landmarks.</p>
-              </>
-            ) : !ready ? (
-              <h2>Choose at least one stream</h2>
+            {dirty ? (
+              <h2>Save your configuration</h2>
+            ) : !source || !ready ? (
+              <h2>Choose a dataset and at least one stream</h2>
             ) : result ? (
               <>
                 <h2>Streams registered</h2>
-                {item.preparing === "registered" && (
-                  <p>
-                    <a href={"#experiments/" + item.experiment_id + "/model"}>Open Model →</a>
-                    {" · "}
-                    <a href={"#experiments/" + item.experiment_id + "/train"}>Open Train →</a>
-                    {" · "}
-                    <a href={"#experiments/" + item.experiment_id + "/evaluate"}>Open Evaluate →</a>
-                  </p>
-                )}
-                <a href={"#experiments/" + item.experiment_id + "/prepare"}>
-                  {source.train ? "Open Prepare →" : "Review Prepare requirements →"}
+                <a className="btn primary" href={routeFor(item, 2)}>
+                  {item.preparationBlock ? "Review Prepare requirements →" : "Open Prepare →"}
                 </a>
-                <p>
-                  {source.train
-                    ? "Review a sample and prepare features from these streams."
-                    : "Preparation requires separate development permission and a reviewed split."}
-                </p>
+                {item.preparationBlock && <p>{item.preparationBlock}</p>}
               </>
             ) : active ? (
               <h2>Follow the current job</h2>
@@ -301,46 +270,28 @@ function Guide({
                 </button>
               </>
             )}
-            {watch && (
-              <p>
-                <a href={"#jobs/" + watch}>Open Jobs &amp; lineage →</a>
-              </p>
-            )}
           </section>
-          {watch && <Selected key={watch} id={watch} update={update} denied={denied} />}
-          {result && !dirty && <Output batch={result} kinds={streams} />}
-          <Lineage item={item} />
-          <section>
-            <h2>Stage requirements</h2>
-            {steps.slice(3).map((s, i) => (
-              <div className="remaining" key={s}>
-                <b>{s}</b>
-                <small>{stages[i + 3]}</small>
-              </div>
-            ))}
-          </section>
-          <details className="identity">
-            <summary>Saved configuration</summary>
-            <p>
-              Revision <code>{item.id}</code>
-            </p>
-            <p>
-              Dataset version <code>{item.version_id ?? "None"}</code>
-            </p>
-            <p>{format(item.streams) || "No streams selected"}</p>
-            {item.copied_from && (
-              <p>
-                Copied from <code>{item.copied_from}</code>
-              </p>
-            )}
-          </details>
-        </div>
+        )}
       </div>
+      {extract && result && !dirty && <Output batch={result} kinds={streams} />}
+      {extract && watch && !result && (
+        <Selected key={watch} id={watch} update={update} denied={denied} />
+      )}
+      <Lineage item={item} />
     </>
   );
 }
 
-export default function Research({ hash }: { hash: string }) {
+export default function Research({
+  hash,
+  updateIndex,
+}: {
+  hash: string;
+  updateIndex: (items?: Study[], problem?: string) => void;
+}) {
+  const [route = "", id, stage] = hash.split("/");
+  const home = route === "#experiments" && (!id || id === "new");
+  const needsSources = route === "#datasets" || (route === "#experiments" && stage !== "register");
   const [data, setData] = useState<Payload>();
   const [pair, setPair] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -355,11 +306,19 @@ export default function Research({ hash }: { hash: string }) {
     const seq = ++requestNo.current;
     try {
       const [sources, experiments] = await Promise.all([
-        request<Source[]>("datasets"),
+        needsSources ? request<Source[]>("datasets") : Promise.resolve([]),
         request<Study[]>("experiments"),
       ]);
       if (seq === requestNo.current) {
-        setData({ sources, experiments });
+        setData({
+          sources,
+          experiments: needsSources
+            ? experiments.map((item) => ({
+                ...item,
+                preparationBlock: preparationBlock(item, sources),
+              }))
+            : experiments,
+        });
         setError("");
         setPair(false);
       }
@@ -368,7 +327,12 @@ export default function Research({ hash }: { hash: string }) {
       if (e instanceof Unpaired) setPair(true);
       else setError("Workspace unavailable. Check the private stack.");
     }
-  }, []);
+  }, [needsSources]);
+  useEffect(() => {
+    if (pair) updateIndex(undefined, "Connect");
+    else if (data) updateIndex(data.experiments);
+    else if (error) updateIndex(undefined, "Offline");
+  }, [updateIndex, data, pair, error]);
   useEffect(() => {
     const timer = window.setTimeout(() => void load(), 0);
     return () => window.clearTimeout(timer);
@@ -405,7 +369,6 @@ export default function Research({ hash }: { hash: string }) {
     }
   };
   const act: Act = (fn) => void action(fn);
-  const [route, id, stage] = hash.split("/");
   const [creating, open] = useState<Source | true | false>(id === "new");
   const item = data?.experiments.find((s) => s.experiment_id === id);
   const current =
@@ -418,118 +381,167 @@ export default function Research({ hash }: { hash: string }) {
     if (item) sessionStorage.setItem("signlab.lastExperiment", item.experiment_id);
   }, [item]);
   const create = data && !pair ? () => open(true) : undefined;
-  const home = route === "#experiments" && (!id || id === "new");
-  const standalone =
-    home || pair || !data || route === "#compare" || route === "#library" || stage === "register";
+  const desktop = window.signlabDesktop;
+  const sample = desktop
+    ? () =>
+        act(async () => {
+          const pending = "studio.pendingSample";
+          const experiment_id = localStorage.getItem(pending) ?? crypto.randomUUID();
+          localStorage.setItem(pending, experiment_id);
+          const result = await desktop.sample();
+          if (result.error) {
+            setError(result.error);
+            return;
+          }
+          const find = async () => {
+            const rows = (await request<Source[]>("datasets")).filter(
+              (s) =>
+                s.dataset === "Five signs development" &&
+                s.origin === "synthetic" &&
+                s.route === "raw" &&
+                s.train === 16 &&
+                s.validation === 5 &&
+                s.eligible === 21 &&
+                s.grouped === 21 &&
+                s.use === "extraction",
+            );
+            if (rows.length !== 1) throw Error("Unverified fixture");
+            return rows[0]!;
+          };
+          let source = await find();
+          if (!source.id) {
+            await write("datasets", { digest: source.digest });
+            source = await find();
+          }
+          if (!source.id) throw Error("Registration not confirmed");
+          const previous = (await request<Study[]>("experiments")).find(
+            (s) => s.experiment_id === experiment_id,
+          );
+          if (!previous) {
+            await write("experiments", {
+              name: "Generated sample " + experiment_id.slice(0, 8),
+              experiment_id,
+              version_id: source.id,
+              streams: ["hands"],
+            });
+          } else if (previous.version_id !== source.id) throw Error("Sample conflict");
+          localStorage.removeItem(pending);
+          location.hash = "#experiments/" + experiment_id + "/extract";
+        })
+    : undefined;
+  const standalone = home || route === "#compare" || route === "#library" || stage === "register";
+  const pending = pair ? (
+    <Pairing ready={() => void load()} />
+  ) : (
+    <div className="stack">
+      {error && <h2>Connection interrupted</h2>}
+      <p role="status">
+        {error
+          ? "Reconnecting to the private stack. Saved jobs continue on the worker."
+          : route === "#datasets"
+            ? "Loading datasets…"
+            : route === "#library" || route === "#compare"
+              ? "Checking registered outputs…"
+              : "Loading experiment details…"}
+      </p>
+      {error && (
+        <button className="btn" onClick={() => void load()}>
+          Refresh workspace
+        </button>
+      )}
+    </div>
+  );
   return (
-    <>
-      <Chrome
-        route={route ?? ""}
-        items={pair ? undefined : data?.experiments}
-        current={home ? current : item}
-        create={create}
-        status={pair ? "Connect" : !data ? (error ? "Offline" : "Loading") : undefined}
-      />
-      <main className={standalone ? "" : "jobs research"}>
-        {data && !pair && creating && (
-          <Create
-            valid={valid}
-            source={creating === true ? undefined : creating}
-            busy={busy}
-            error={error}
-            close={() => {
-              open(false);
-              if (id === "new") location.hash = "#experiments";
-            }}
-            submit={(name, experiment_id) =>
-              act(async () => {
-                await write("experiments", {
-                  name,
-                  experiment_id,
-                  version_id: creating === true ? null : creating.id,
-                  streams: creating === true ? [] : ["hands"],
-                });
-                location.hash = "#experiments/" + experiment_id;
-              })
-            }
-          />
-        )}
-        {error && data && (
-          <div role="alert" className="notice">
-            {error}
-            <button onClick={() => void load()}>Refresh workspace</button>
-          </div>
-        )}
-        {pair || !data ? (
+    <main className={standalone ? "" : "jobs research"}>
+      <WorkspaceHeading route={route} />
+      {data && !pair && creating && (
+        <Create
+          valid={valid}
+          source={creating === true ? undefined : creating}
+          busy={busy}
+          error={error}
+          close={() => {
+            open(false);
+            if (id === "new") location.hash = "#experiments";
+          }}
+          submit={(name, experiment_id) =>
+            act(async () => {
+              await write("experiments", {
+                name,
+                experiment_id,
+                version_id: creating === true ? null : creating.id,
+                streams: creating === true ? [] : ["hands"],
+              });
+              location.hash = "#experiments/" + experiment_id;
+            })
+          }
+        />
+      )}
+      {error && data && (
+        <div role="alert" className="notice">
+          {error}
+          <button onClick={() => void load()}>Refresh workspace</button>
+        </div>
+      )}
+      {pair || !data ? (
+        home ? (
           <Dashboard sources={[]} items={[]}>
-            {pair ? (
-              <Pairing ready={() => void load()} />
-            ) : (
-              <div className="stack">
-                <h2>{error ? "Connection interrupted" : "Opening workspace"}</h2>
-                <p role="status">
-                  {error
-                    ? "Reconnecting to the private stack. Saved jobs continue on the worker."
-                    : "Loading experiments and registered sources…"}
-                </p>
-                {error && (
-                  <button className="btn" onClick={() => void load()}>
-                    Refresh workspace
-                  </button>
-                )}
-              </div>
-            )}
+            {pending}
           </Dashboard>
-        ) : route === "#datasets" ? (
-          <Catalog
-            start={open}
-            sources={data.sources}
-            busy={busy}
-            register={(s) =>
-              act(async () => {
-                await write("datasets", { digest: s.digest });
-                await load();
-              })
-            }
-          />
-        ) : home ? (
-          <Dashboard
-            items={data.experiments}
-            current={current}
-            sources={data.sources}
-            create={create}
-          />
-        ) : route === "#library" || route === "#compare" || (item && stage === "register") ? (
-          <Resources route={route ?? ""} item={item} items={data.experiments} denied={deny} />
-        ) : item && hash.split("/")[2] === "evaluate" ? (
-          <Evaluate key={hash} item={item} selected={hash.split("/")[3]} denied={deny} />
-        ) : item && hash.endsWith("/train") ? (
-          <Train key={item.id} item={item} denied={deny} />
-        ) : item && hash.endsWith("/model") ? (
-          <Model key={item.id} item={item} denied={deny} />
-        ) : item && hash.endsWith("/prepare") ? (
-          <Prepare
-            key={item.id}
-            item={item}
-            source={data.sources.find((s) => s.id !== null && s.id === item.version_id)}
-            denied={deny}
-          />
-        ) : item ? (
-          <Guide
-            key={item.id}
-            item={item}
-            busy={busy}
-            act={act}
-            sources={data.sources}
-            refresh={load}
-            denied={deny}
-          />
         ) : (
-          <p>
-            Experiment unavailable. <a href="#experiments">View experiments</a>
-          </p>
-        )}
-      </main>
-    </>
+          pending
+        )
+      ) : route === "#datasets" ? (
+        <Catalog
+          start={open}
+          sources={data.sources}
+          busy={busy}
+          register={(s) =>
+            act(async () => {
+              await write("datasets", { digest: s.digest });
+              await load();
+            })
+          }
+        />
+      ) : home ? (
+        <Dashboard
+          items={data.experiments}
+          current={current}
+          sources={data.sources}
+          create={create}
+          sample={sample}
+          busy={busy}
+        />
+      ) : route === "#library" || route === "#compare" || (item && stage === "register") ? (
+        <Resources route={route ?? ""} item={item} items={data.experiments} denied={deny} />
+      ) : item && hash.split("/")[2] === "evaluate" ? (
+        <Evaluate key={hash} item={item} selected={hash.split("/")[3]} denied={deny} />
+      ) : item && hash.endsWith("/train") ? (
+        <Train key={item.id} item={item} denied={deny} />
+      ) : item && hash.endsWith("/model") ? (
+        <Model key={item.id} item={item} denied={deny} />
+      ) : item && hash.endsWith("/prepare") ? (
+        <Prepare
+          key={item.id}
+          item={item}
+          source={data.sources.find((s) => s.id !== null && s.id === item.version_id)}
+          denied={deny}
+        />
+      ) : item ? (
+        <Guide
+          key={item.id}
+          item={item}
+          busy={busy}
+          act={act}
+          sources={data.sources}
+          refresh={load}
+          denied={deny}
+        />
+      ) : (
+        <p>
+          Experiment unavailable. <a href="#experiments">View experiments</a>
+        </p>
+      )}
+    </main>
   );
 }

@@ -1,32 +1,5 @@
-import Ajv from "ajv";
+import { matches } from "virtual:studio-validators";
 import { describe, digest, requiresMask, type FeaturePlan, type Preview } from "./contract";
-
-const count = { type: "integer", minimum: 0, maximum: Number.MAX_SAFE_INTEGER };
-const shape = { type: "array", items: count, minItems: 1, maxItems: 8 };
-const text = { type: "string", minLength: 1, maxLength: 128 };
-const strings = { type: "array", items: text };
-function record(properties: Record<string, object>) {
-  return {
-    type: "object",
-    properties,
-    additionalProperties: false,
-    required: Object.keys(properties),
-  };
-}
-const matches = new Ajv().compile<Preview>(
-  record({
-    format: { const: "signlab-feature-preview/1" },
-    plan_sha256: text,
-    streams: strings,
-    shape,
-    channels: strings,
-    valid: count,
-    total: count,
-    excluded: { enum: [0, 1] },
-    estimated_bytes: count,
-    stages: { type: "array", items: record({ name: text, shape, valid: count, total: count }) },
-  }),
-);
 
 export function verifyPreview(plan: FeaturePlan, input: unknown): Preview {
   const layout = describe(plan);

@@ -1,3 +1,4 @@
+import { Identifier } from "../../app/Controls";
 import { Workflow, StageHeading, Lineage } from "./Workflow";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { request, Unpaired, state, terminal, type Summary } from "../../api/monitor";
@@ -231,30 +232,33 @@ function Evidence({ run }: { run: Run }) {
     <section>
       {r && best && run.job.status === "succeeded" && (
         <>
-          <span className="job-eyebrow">Private model · {short(run.model_id ?? "")}</span>
           <h2>Checkpoint registered</h2>
           <p>
             Epoch {best.epoch} · {pct(best.val_accuracy)} validation accuracy ·{" "}
             {(r.training_ms / 1000).toFixed(2)} s training
           </p>
-          <p>
-            Reload verified · Maximum prediction difference {r.reload_error}. Registered privately
-            for evaluation. Camera use and distribution are unapproved.
-          </p>
-          <small>
-            Python {r.runtime.python} · Keras {r.runtime.keras} · TensorFlow {r.runtime.tensorflow}{" "}
-            · NumPy {r.runtime.numpy}
-          </small>
         </>
       )}
       <details>
         <summary>{r ? "Checkpoint and run lineage" : "Run lineage"}</summary>
+        {r && (
+          <>
+            <p>
+              Reload verified · Maximum prediction difference {r.reload_error}. Camera use and
+              distribution are unapproved.
+            </p>{" "}
+            <small>
+              Python {r.runtime.python} · Keras {r.runtime.keras} · TensorFlow{" "}
+              {r.runtime.tensorflow} · NumPy {r.runtime.numpy}
+            </small>
+          </>
+        )}
         <dl>
           {Object.entries(ids).map(([label, id]) => (
             <div key={label}>
               <dt>{label}</dt>
               <dd>
-                <code>{id}</code>
+                <Identifier>{id}</Identifier>
               </dd>
             </div>
           ))}
@@ -264,7 +268,7 @@ function Evidence({ run }: { run: Run }) {
           <ul>
             {run.stream_ids.map((id) => (
               <li key={id}>
-                <code>{id}</code>
+                <Identifier>{id}</Identifier>
               </li>
             ))}
           </ul>
@@ -310,7 +314,8 @@ export function Train({ item, denied }: Props) {
     [path, denied],
   );
   const runs = history?.runs ?? [];
-  const active = runs.some((r) => !terminal(r.job));
+  const running = runs.find((r) => !terminal(r.job));
+  const active = !!running;
   const selected =
     runs.find((r) => r.job.job_id === focus) ??
     runs.filter((r) => !terminal(r.job)).at(-1) ??
@@ -408,13 +413,13 @@ export function Train({ item, denied }: Props) {
             item={{ ...item, trained: history.runs.some((r) => !!r.model_id) }}
             current={4}
             labels={{
-              4: active
-                ? "Active"
-                : chosen
-                  ? selected?.model_id
-                    ? "Trained"
-                    : "Ready"
-                  : "Blocked",
+              4: running
+                ? state(running.job)
+                : selected && !selected.model_id
+                  ? state(selected.job)
+                  : chosen
+                    ? "Ready"
+                    : "Blocked",
             }}
           />
           <p className="fit-disclosure">
@@ -426,7 +431,7 @@ export function Train({ item, denied }: Props) {
           <div className="study-grid fit-grid">
             <div>
               <section className="configure">
-                <span className="job-eyebrow">05 · Training schedule</span>
+                <span className="job-eyebrow">Training schedule</span>
                 <h2>{history.dataset?.name ?? "Dataset required"}</h2>
                 {binding && chosen ? (
                   <>
@@ -435,10 +440,11 @@ export function Train({ item, denied }: Props) {
                       <br />
                       {data.train} training · {data.validation} validation
                     </p>
-                    <small>
-                      Input <code>{short(binding.processed_id)}</code> · Split{" "}
-                      <code>{short(binding.split)}</code>
-                    </small>
+                    <details>
+                      <summary>Input and split</summary>
+                      <Identifier>{binding.processed_id}</Identifier>
+                      <Identifier>{binding.split}</Identifier>
+                    </details>
                     <label>
                       Saved configuration
                       <select
@@ -464,7 +470,13 @@ export function Train({ item, denied }: Props) {
                       Adam · 0.0003 · Batch 32 · Patience 8<br />
                       One CPU run at a time. Reuses verified features and the frozen grouped split.
                     </small>
-                    <button className="primary" disabled={disabled} onClick={() => void submit()}>
+                    <button
+                      className={
+                        selected?.model_id && selected.origin === "synthetic" ? "" : "primary"
+                      }
+                      disabled={disabled}
+                      onClick={() => void submit()}
+                    >
                       {busy
                         ? "Submitting…"
                         : active
@@ -514,10 +526,11 @@ export function Train({ item, denied }: Props) {
                 <>
                   <section className="fit-report">
                     <div className="row">
-                      <span className="job-eyebrow">Run · {short(selected.job.run_id ?? "")}</span>
-                      <span className="tag">{state(selected.job)}</span>
+                      <h2>{runName(selected)}</h2>
+                      <span className="pill" data-status={state(selected.job)}>
+                        {state(selected.job)}
+                      </span>
                     </div>
-                    <h2>{runName(selected)}</h2>
                     <p>
                       Version {selected.ordinal} ·{" "}
                       {attempt ? "Attempt " + attempt.ordinal : "Queued"} ·{" "}
@@ -554,14 +567,18 @@ export function Train({ item, denied }: Props) {
                   </section>
                   <Evidence run={selected} />
                   {selected.model_id && selected.origin === "synthetic" && (
-                    <a href={base + "/evaluate/" + selected.model_id}>Open Evaluate →</a>
+                    <a className="btn primary" href={base + "/evaluate/" + selected.model_id}>
+                      Open Evaluate →
+                    </a>
                   )}
-                  <Selected
-                    key={selected.job.job_id}
-                    id={selected.job.job_id}
-                    denied={denied}
-                    update={update}
-                  />
+                  {!terminal(selected.job) && (
+                    <Selected
+                      key={selected.job.job_id}
+                      id={selected.job.job_id}
+                      denied={denied}
+                      update={update}
+                    />
+                  )}
                 </>
               ) : (
                 <section className="next-step">

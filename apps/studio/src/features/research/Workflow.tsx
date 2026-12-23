@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Identifier } from "../../app/Controls";
 import { Icon } from "../../app/Icon";
 import { steps, stages, type Study } from "./records";
 import { progress, routeFor } from "./progress";
@@ -19,27 +20,40 @@ export function Workflow({
   return (
     <div className="flow" role="group" aria-label="Experiment stages">
       {steps.map((name, i) => {
+        const label = labels?.[i];
+        const pending =
+          label &&
+          [
+            "Running",
+            "Retrying",
+            "Waiting",
+            "Cancelled",
+            "Failed",
+            "Unsaved",
+            "Blocked",
+            "Draft",
+          ].includes(label);
+        const complete = i < done && !pending;
+        const text = pending
+          ? label
+          : complete
+            ? "Completed"
+            : i > done
+              ? "Blocked"
+              : (label ?? saved?.status ?? "Ready");
         const enabled = item && i <= done;
-        const ready = i === done;
-        const text =
-          labels?.[i] ??
-          (i < done
-            ? i === 1 && item?.reuse_job
-              ? "Reused"
-              : "Completed"
-            : ready
-              ? (saved?.status ?? "Start")
-              : "Blocked");
         return (
           <a
             key={name}
-            title={stages[i]}
+            aria-label={enabled ? name + " " + text : undefined}
+            title={i === 2 && item?.preparationBlock ? item.preparationBlock : stages[i]}
             href={enabled ? routeFor(item, i) : undefined}
             aria-disabled={enabled ? undefined : true}
-            className={(i < done ? "done " : "") + (ready ? "now" : "")}
+            className={complete ? "done" : undefined}
+            data-status={text}
             aria-current={i === current ? "step" : undefined}
           >
-            <span className="point">{i < done ? <Icon name="check" size={16} /> : i + 1}</span>
+            <span className="point">{complete ? <Icon name="check" size={16} /> : i + 1}</span>
             <span>
               {name}
               <small>{text}</small>
@@ -54,72 +68,48 @@ export function Workflow({
 export function Lineage({ item }: { item: Study }) {
   const job = item.reuse_job ?? item.job?.id;
   return (
-    <div className="box stack lineage">
-      <div className="between">
-        <h2>Data lineage</h2>
-        <Icon name="branch" />
-      </div>
-      <p>
-        {item.name} · Revision {item.revision}
-      </p>
-      <div className="trail">
-        <div>
-          <div className="eyebrow">EXP-{item.experiment_id.slice(0, 8)}</div>
-          <a href={routeFor(item, 0)}>Experiment</a>
-          <small>
-            {item.copied_from
-              ? "Copied from " + item.copied_from.slice(0, 8)
-              : "Saved revision " + item.id.slice(0, 8)}
-          </small>
-        </div>
-        {item.version_id && (
-          <div>
-            <div className="eyebrow">DS-{item.version_id.slice(0, 8)}</div>
-            <a href="#datasets">Dataset</a>
-            <small>Registered version</small>
-          </div>
-        )}
-        {job && (
-          <div>
-            <div className="eyebrow">JOB-{job.slice(0, 8)}</div>
-            <a href={"#jobs/" + job}>Landmarks</a>
-            <small>
-              {item.streams.join(" + ")} · {item.reuse_job ? "Reused" : item.job?.status}
-            </small>
-          </div>
-        )}
-        {[
-          "Processed inputs",
-          "Model configuration",
-          "Training runs",
-          "Independent report",
-          "Registration",
-        ]
-          .slice(0, Math.max(progress(item).done - 2, 0))
-          .map((name, index) => {
-            const i = index + 2;
-            return (
-              <div key={name}>
-                <div className="eyebrow">{steps[i]}</div>
-                <a href={routeFor(item, i)}>{name}</a>
-                <small>{i === 6 ? "Private" : "View saved details"}</small>
+    <details className="lineage">
+      <summary>Data lineage · Revision {item.revision}</summary>
+      <dl>
+        {Object.entries({
+          Experiment: item.experiment_id,
+          Revision: item.id,
+          "Copied from": item.copied_from,
+          "Dataset version": item.version_id,
+          "Extraction job": job,
+        }).map(
+          ([key, value]) =>
+            value && (
+              <div key={key}>
+                <dt>{key}</dt>
+                <dd>
+                  <Identifier>{value}</Identifier>
+                </dd>
               </div>
-            );
-          })}
+            ),
+        )}
+      </dl>
+      <div className="vrow">
+        {job && <a href={"#jobs/" + job}>Extraction history</a>}
+        {steps.slice(2, progress(item).done).map((name, i) => (
+          <a key={name} href={routeFor(item, i + 2)}>
+            {name}
+          </a>
+        ))}
       </div>
-    </div>
+    </details>
   );
 }
 
 const headings = [
-  ["Dataset", "Choose a registered version and review its permissions."],
-  ["Extraction", "Choose the landmark streams for this experiment."],
-  ["Preprocessing", "Build model-ready sequences from registered landmarks."],
-  ["Model", "Inspect the processed inputs and save a versioned configuration."],
-  ["Training", "Schedule seeds and follow each run from its saved configuration."],
-  ["Evaluation", "Choose a registered checkpoint and freeze the independent protocol."],
+  "Dataset",
+  "Extraction",
+  "Preprocessing",
+  "Model",
+  "Training",
+  "Evaluation",
+  "Registration",
 ];
-
 export function StageHeading({
   item,
   index,
@@ -130,22 +120,19 @@ export function StageHeading({
   children?: ReactNode;
 }) {
   return (
-    <div className="between heading">
-      <div>
-        <div className="eyebrow">
-          {item.name} / Step {index + 1} of 7
-        </div>
-        <h1>{headings[index]?.[0]}</h1>
-        <p className="lead">{headings[index]?.[1]}</p>
+    <div className="heading between">
+      <div className="crumbs">
+        <a href="#experiments" aria-label="Experiments list">
+          Experiments
+        </a>
+        <span>/</span>
+        <a href={routeFor(item, 0)} aria-label="Experiment overview">
+          {item.name}
+        </a>
+        <span>/</span>
+        <h1>{headings[index]}</h1>
       </div>
-      <div className="vrow">
-        {children}
-        {index > 0 && (
-          <a className="btn" href={routeFor(item, 0)}>
-            Experiment overview
-          </a>
-        )}
-      </div>
+      <div className="vrow">{children}</div>
     </div>
   );
 }

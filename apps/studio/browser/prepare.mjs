@@ -52,6 +52,7 @@ try {
   await page.goto(root + "/#datasets");
   await page.getByLabel("Pairing code").fill(readFileSync(0, "utf8").trim());
   await click("Connect Studio");
+  await page.locator(".list-row").filter({ hasText: "Awaiting review" }).click();
   await click("Register raw version");
   await title("Registered versions · 3").waitFor();
   const source = (await api("datasets")).find((s) => s.train);
@@ -65,6 +66,7 @@ try {
   await page.getByRole("combobox", { name: "Dataset version" }).selectOption(source.id);
   await page.getByLabel("Hands", { exact: true }).check();
   await click("Save revision");
+  await nav("Open Extract →");
   await btn("Register landmarks").waitFor();
   await shot("10-development-set");
   const run = async (name, mode) => {
@@ -193,9 +195,11 @@ try {
   await shot("18-historical-plan");
   await rejectHistorical();
   await page.goto(original);
+  await nav("Open Extract →");
   await title("Hands · 21 streams").waitFor();
   await click("Duplicate");
   await title("Desktop motion study copy").waitFor();
+  await nav("Open Extract →");
   await nav("Open Prepare →");
   await title("Reused from original").waitFor();
   await page.reload();

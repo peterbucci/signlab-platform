@@ -1,3 +1,4 @@
+import { Identifier } from "../../app/Controls";
 import { Workflow, StageHeading, Lineage } from "./Workflow";
 import { useState, useCallback, useEffect, useRef } from "react";
 import { request, state, terminal, Unpaired, type Summary } from "../../api/monitor";
@@ -88,7 +89,8 @@ export function Prepare({
   return (
     <>
       <StageHeading index={2} item={item}>
-        {batch && <a href={"#jobs/" + batch.job}>Extraction lineage ↗</a>}
+        <a href="#plans">Feature plans</a>
+        {batch && <a href={"#jobs/" + batch.job}>Extraction history</a>}
       </StageHeading>
       {error && <p role="alert">Could not confirm the latest results. Reconnecting…</p>}
       {!batch || !source ? (
@@ -241,7 +243,6 @@ function Panel({
       <div className="study-grid prepare-grid">
         <div>
           <section>
-            <span className="job-eyebrow">03 · Prepare</span>
             <h2>Feature plan</h2>
             <label>
               Ordered plan
@@ -323,7 +324,7 @@ function Panel({
               <summary>Selected extraction IDs</summary>
               {relevant.map((u) => (
                 <small key={u.extraction_id}>
-                  Clip {u.ordinal + 1} · {u.stream} <code>{u.extraction_id}</code>
+                  Clip {u.ordinal + 1} · {u.stream} <Identifier>{u.extraction_id}</Identifier>
                 </small>
               ))}
             </details>
@@ -344,7 +345,6 @@ function Panel({
           {!issue && <Output plan={plan} managed={null} />}
         </div>
         <div>
-          <Lineage item={item} />
           <section className="next-step">
             <span className="job-eyebrow">Next action</span>
             <h2>
@@ -376,7 +376,12 @@ function Panel({
                 {result && (
                   <p>
                     The processed dataset is saved.{" "}
-                    <a href={"#experiments/" + item.experiment_id + "/model"}>Open Model →</a>
+                    <a
+                      className="btn primary"
+                      href={"#experiments/" + item.experiment_id + "/model"}
+                    >
+                      Open Model →
+                    </a>
                   </p>
                 )}
                 {!active && (
@@ -394,7 +399,7 @@ function Panel({
                     </button>
                     {approved && (
                       <button
-                        className="primary"
+                        className={result ? "" : "primary"}
                         disabled={busy}
                         onClick={() => void submit("build")}
                       >
@@ -438,7 +443,7 @@ function Panel({
             </section>
           )}
           {result && <Published entry={result} />}
-          {latest && (
+          {latest && latest.job.status !== "succeeded" && (
             <Selected
               id={latest.job.job_id}
               key={latest.job.job_id}
@@ -459,8 +464,8 @@ function Panel({
             </details>
           )}
           {!!history.length && (
-            <section>
-              <h2>Preparation history</h2>
+            <details>
+              <summary>Preparation history · {history.length}</summary>
               {history.map((r) => (
                 <p key={r.job.job_id}>
                   <a href={"#jobs/" + r.job.job_id}>
@@ -470,15 +475,16 @@ function Panel({
                   {r.inherited ? " · Reused" : ""}
                   {r.processed_id && (
                     <small>
-                      Dataset <code>{r.processed_id}</code>
+                      Dataset <Identifier>{r.processed_id}</Identifier>
                     </small>
                   )}
                 </p>
               ))}
-            </section>
+            </details>
           )}
         </div>
       </div>
+      <Lineage item={item} />
     </>
   );
 }
@@ -502,11 +508,11 @@ function Published({ entry }: { entry: Entry }) {
       <p>
         {pins.eligible.length} samples · {output.size.toLocaleString()} bytes
       </p>
-      <code>{entry.processed_id}</code>
       <details>
         <summary>Feature lineage</summary>
         <dl>
           {Object.entries({
+            "Processed version": entry.processed_id,
             "Artifact ID": "processed-" + output.version,
             "Output SHA-256": output.sha256,
             Plan: entry.digest,
@@ -519,7 +525,7 @@ function Published({ entry }: { entry: Entry }) {
             <div key={k}>
               <dt>{k}</dt>
               <dd>
-                <code>{v}</code>
+                <Identifier>{v}</Identifier>
               </dd>
             </div>
           ))}

@@ -4,6 +4,7 @@
 !apps/studio/package-lock.json
 !apps/studio/tsconfig.json
 !apps/studio/vite.config.ts
+!apps/studio/validators.ts
 !apps/studio/index.html
 !apps/studio/monitor.conf
 !apps/studio/monitor-sw.js

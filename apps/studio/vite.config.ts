@@ -1,3 +1,4 @@
+import { validators } from "./validators";
 import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
@@ -5,6 +6,15 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   plugins: [
     react(),
+    {
+      name: "studio-static-schema",
+      resolveId(id) {
+        if (id === "virtual:studio-validators") return "\0" + id;
+      },
+      load(id) {
+        if (id === "\0virtual:studio-validators") return validators();
+      },
+    },
     {
       name: "studio-build-boundary",
       apply: "build",

@@ -44,6 +44,7 @@ export interface Study {
   id: string;
   name: string;
   revision: number;
+  preparationBlock?: string;
   configured: boolean;
   trained: boolean;
   evaluated: boolean;

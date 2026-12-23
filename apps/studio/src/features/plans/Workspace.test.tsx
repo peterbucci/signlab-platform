@@ -36,7 +36,7 @@ test("an invalid plan cannot be saved or exported", () => {
   click("+ Add group");
   click("+ Add group");
   expect(screen.getByRole("alert").textContent).toContain("already exists");
-  expect(screen.queryByRole("link")).toBeNull();
+  expect(screen.queryByRole("link", { name: "Export plan JSON" })).toBeNull();
   click("Save version");
   expect(read()).toHaveLength(0);
 });

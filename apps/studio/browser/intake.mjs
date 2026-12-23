@@ -62,10 +62,12 @@ try {
     .getByText(/Choose a dataset/)
     .waitFor();
   await nav("Datasets");
+  await page.locator(".list-row").filter({ hasText: "Raw hands" }).click();
   await btn("Register raw version").waitFor();
   await shot("02-source-review");
   await click("Register raw version");
   await title("Registered versions · 1").waitFor();
+  await page.locator(".list-row").filter({ hasText: "Video" }).click();
   await click("Register video version");
   await title("Registered versions · 2").waitFor();
   const sources = await api("datasets");
@@ -94,6 +96,7 @@ try {
   assert.ok(await page.getByLabel("Pose", { exact: true }).isDisabled());
   await page.getByLabel("Hands", { exact: true }).check();
   await click("Save revision");
+  await nav("Open Extract →");
   await btn("Register landmarks").waitFor();
   await shot("03-configuration");
   await click("Register landmarks");
@@ -154,13 +157,16 @@ try {
   await shot("05-registered");
   await click("Duplicate");
   await title("Hand motion baseline copy").waitFor();
+  await nav("Open Extract →");
   await title("Hands · 8 streams").waitFor();
+  await nav("Experiment overview");
   assert.equal((await api("experiments"))[0].reuse_job, batch.job);
   assert.equal(posts, 2);
   await dataset.selectOption(video.id);
   await page.getByLabel("Hands", { exact: true }).check();
   await page.getByLabel("Pose", { exact: true }).check();
   await click("Save revision");
+  await nav("Open Extract →");
   await click("Start extraction");
   await page.locator(".job-state.running").waitFor();
   await click("Cancel job");
@@ -194,6 +200,7 @@ try {
     if (width === 390) await shot("09-mobile");
   }
   await page.goto(original);
+  await nav("Open Extract →");
   await title("Hands · 8 streams").waitFor();
   assert.deepEqual(errors, []);
   console.log(
