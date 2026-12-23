@@ -75,6 +75,7 @@ try {
   const revision = (await api("experiments")).find((r) => r.version_id === source.id);
   const path = "experiments/" + revision.id + "/prepare";
   const history = () => api(path);
+  const stage = async () => (await api("experiments")).find((r) => r.id === revision.id).preparing;
   await shot("11-extracted");
   await nav("Open Prepare →");
   await btn("Save plan and preview").waitFor();
@@ -94,6 +95,7 @@ try {
   await page.getByText("15 training · 5 validation · 1 excluded").waitFor();
   await shot("12-preview");
   const preview = (await history())[0];
+  assert.equal(await stage(), "previewed");
   const data = {
     action: "build",
     batch: revision.job.id,
@@ -127,6 +129,7 @@ try {
   await page.reload();
   await title("New feature version").waitFor();
   const originalBatch = (await history())[0];
+  assert.equal(await stage(), "registered");
   assert.ok(
     originalBatch.available &&
       originalBatch.processed_id &&
@@ -162,6 +165,7 @@ try {
     ],
   );
   assert.equal(afterFailure.find((r) => r.processed_id).processed_id, hit.processed_id);
+  assert.ok(afterFailure.find((r) => r.processed_id).available);
   await shot("17-failed-build");
   await run("Retry build", "RESUME");
   await title("New feature version").waitFor();

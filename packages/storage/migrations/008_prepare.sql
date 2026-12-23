@@ -82,7 +82,9 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp A
         (SELECT jsonb_build_object('id',j.id,'status',j.status,'failed',f.ordinals)
             FROM execution_job j LEFT JOIN clip_failure f ON j.id=f.job_id
             WHERE j.revision_id=s.id AND j.stage='extraction' ORDER BY j.created_at DESC LIMIT 1) AS job,
-        (SELECT j.status FROM prepare_history h JOIN execution_job j ON h.job_id=j.id
+        (SELECT CASE WHEN j.status='succeeded' AND j.request->>'handler'='preview' THEN 'previewed'
+                     WHEN j.status='succeeded' THEN 'registered' ELSE j.status END
+            FROM prepare_history h JOIN execution_job j ON h.job_id=j.id
             WHERE h.revision_id=s.id ORDER BY j.created_at DESC LIMIT 1) AS preparing
         FROM studio_revision s JOIN experiment_revision r ON r.id=s.id
         ORDER BY r.experiment_id,r.revision DESC) w

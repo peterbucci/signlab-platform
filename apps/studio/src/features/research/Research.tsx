@@ -195,9 +195,11 @@ function Guide({
             key={step}
             title={stages[i]}
             className={
-              (i === 0 && item.version_id) || (i === 1 && result && !dirty)
+              (i === 0 && item.version_id) ||
+              (i === 1 && result && !dirty) ||
+              (i === 2 && result && !dirty && item.preparing === "registered")
                 ? "done"
-                : i === (item.version_id ? 1 : 0)
+                : i === (result && !dirty ? 2 : item.version_id ? 1 : 0)
                   ? "current"
                   : ""
             }
@@ -362,11 +364,11 @@ function Guide({
           {watch && <Selected key={watch} id={watch} update={update} denied={denied} />}
           {result && !dirty && <Output batch={result} kinds={streams} />}
           <section>
-            <h2>Remaining stages</h2>
-            {steps.slice(2).map((s, i) => (
+            <h2>Later stages</h2>
+            {steps.slice(3).map((s, i) => (
               <div className="remaining" key={s}>
                 <b>{s}</b>
-                <small>{stages[i + 2]}</small>
+                <small>{stages[i + 3]}</small>
               </div>
             ))}
           </section>

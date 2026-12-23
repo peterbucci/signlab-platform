@@ -44,7 +44,7 @@ export interface Study {
   id: string;
   name: string;
   revision: number;
-  preparing: Summary["status"] | null;
+  preparing: Summary["status"] | "previewed" | "registered" | null;
   version_id: string | null;
   streams: Kind[];
   reuse_job: string | null;
