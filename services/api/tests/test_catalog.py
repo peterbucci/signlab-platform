@@ -16,7 +16,8 @@ def test_operator_only_and_bounded(monkeypatch: pytest.MonkeyPatch) -> None:
         client.headers.update({"Authorization": "Bearer synthetic"})
         assert client.get("/catalog/runs").status_code == 401
         client.headers.update({"Authorization": "Bearer operator"})
-        assert client.get("/runs").status_code == 401
+        assert client.post("/queue/claim").status_code == 401
+        assert client.post("/jobs", json={}).status_code == 401
         assert client.get("/catalog/runs", headers={"Origin": "null"}).status_code == 403
         for route in [
             "runs?limit=101",

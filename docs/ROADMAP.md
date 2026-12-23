@@ -22,7 +22,7 @@ Deliver **two user-facing applications**, with shared capabilities but independe
 
 **Available today.** The [verified setup](DEVELOPMENT.md) has three entry points during transition. The visitor site and standalone camera tools share the demo project. Studio edits feature plans and reads reviewed comparisons. Local storage verifies private files. Python CLI commands perform extraction, training and offline evaluation. The [offline catalog](../experiments.html) preserves 464 historical runs.
 
-**Infrastructure.** The [development stack](STACK.md) serves Studio, migrates the [PostgreSQL catalog](CATALOG.md) and dispatches a synthetic task from FastAPI to a separate Python worker. The API holds one volatile job. Durable job attempts (#20) and persisted progress (#21) follow the catalog. Keep media, landmarks, features and weights in private storage. Recognition already uses isolated browser workers. Keep them responsive during training.
+**Infrastructure.** The [development stack](STACK.md) serves Studio, migrates the [PostgreSQL catalog](CATALOG.md) and dispatches a synthetic task from FastAPI to a separate Python worker. PostgreSQL records [leased attempts and lifecycle events](JOBS.md). #21 owns progress delivery and reconnects. Keep media, landmarks, features and weights in private storage. Recognition already uses isolated browser workers. Keep them responsive during training.
 
 ## Delivery sequence
 
@@ -46,7 +46,7 @@ This is a planning baseline, not a declaration that every issue or feature is co
 | --- | --- | --- |
 | Public | Existing static visitor example, shared controls and research/about routes. | Product-oriented landing page, approved media, curated evidence, stable verified deployment; optional gated live model. |
 | Recognition | Local camera loop, workers, guided evaluation, replay, recording and model-bundle safeguards. | Studio integration with persisted experiment context, transferable shared runtime, real detection under load and separately approved public assets. |
-| Services | Storage CLI, versioned contracts, offline extraction and training, FastAPI, PostgreSQL catalog, archive import, manifest indexing and a bounded synthetic worker. | Durable jobs, retries, progress and automatic lineage registration by each managed stage. |
+| Services | Storage CLI, versioned contracts, offline extraction and training, FastAPI, PostgreSQL catalog, archive import, manifest indexing and a bounded synthetic worker with durable leases and retries. | Progress delivery and automatic lineage registration by each managed stage. |
 | Studio | Feature plan editor, study dashboards and the separate offline archive. | Dataset/extraction/preprocessing workflow, training job UI and controls, independent evaluation jobs, integrated navigation, end-to-end acceptance. |
 | Research | Versioned plans, seven model graphs and comparison protocol, paired landmark results, results dashboard and the merged [27-run model and feature study](CROSS_RESULTS.md). | Reconcile evidence and reproducibility, independent test splits, approved qualification; defer exploratory work not needed to ship. |
 

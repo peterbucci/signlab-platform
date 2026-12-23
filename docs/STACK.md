@@ -29,9 +29,9 @@ health checks and returns with the containers running.
   stack. Keep the loopback bindings and never point it at a research database.
 
 Run `python tools/studio.py down` to stop this development project. Starting again retains
-the catalog and clears the in-memory task. For port conflicts or failed health checks,
+the catalog, queued jobs and synthetic output volume. For port conflicts or failed health checks,
 inspect `docker compose ls` and the container status in Docker Desktop. Correct the cause
-and run the launcher again. A lost reply can strand the single slot until restart.
+and run the launcher again. Replaying the same submission key returns the job ID.
 
 ## Verify CLI and queue parity
 
@@ -41,10 +41,10 @@ python tools/studio.py check
 
 This command uses a unique temporary Compose project and random loopback ports. It builds
 the worker and runs the CLI before starting any other component. It then verifies Studio,
-database readiness, the API image dependency boundary, authenticated submission and listing,
+database readiness, the API image dependency boundary, authenticated submission and status,
 and an exact match between the CLI and queue outputs. It also checks two archive imports,
 authorization, synthetic lineage, restart and restoration to a fresh database. Only the
-temporary check project and its own test volume are removed.
+temporary check project and its own test volumes are removed.
 
 The versioned [fixture](../packages/contracts/synthetic/manifest.json) contains 2–64 signed
 integer samples in the range −1000 to 1000. Both paths compute adjacent differences.
@@ -53,11 +53,8 @@ Invalid CLI input returns exit 2 and a JSON error on stderr. Both paths accept a
 bytes. API writes require a fixed Content-Length. Completion checks the result length against
 the submitted sample count.
 
-The development API accepts the manifest at `POST /runs` (202). `GET /runs` returns at most
-the latest synthetic run. A new submission replaces a completed result. While queued or running,
-a second submission receives 429. The worker uses `POST /queue/claim` (204 when idle) and
-`POST /queue/{run_id}/complete` (409 for a stale ID or duplicate). These routes require the
-launcher bearer token and reject browser origins. Only the worker and smoke test need this token.
+Use the [durable job protocol](JOBS.md) for submission, status and cancellation. The
+worker claims leased jobs over HTTP. Only successful, verified receipts enter the catalog.
 See [OpenAPI](http://127.0.0.1:8000/openapi.json) while running.
 
 ## Build or run independently
@@ -90,7 +87,10 @@ run `uv sync --locked` and `uv run --locked pytest -q`. Set `PYTHONPATH` to `src
 `../../packages/contracts/src` and `../../packages/storage/src` separated by the platform path separator. Run
 `uv run --locked uvicorn signlab_api.app:create_app --factory` on loopback. Health returns
 503 until a migrated PostgreSQL database is configured through libpq environment variables.
-Catalog reads need `SIGNLAB_CATALOG_TOKEN`. Queue routes need `SIGNLAB_TOKEN`. For a separate consumer use the worker
+Catalog reads need `SIGNLAB_CATALOG_TOKEN`. Operator routes need `SIGNLAB_JOBS_TOKEN`
+and queue exchanges need `SIGNLAB_TOKEN`. Configure `SIGNLAB_DISPATCH_PASSWORD` for
+the restricted dispatch login. The API requires read-only access to the same dedicated
+synthetic `SIGNLAB_RESULTS` directory the worker writes. For a separate consumer use the worker
 environment above with `--consume` in place of `--manifest ...`, a matching token and
 `SIGNLAB_API=http://127.0.0.1:8000`.
 
@@ -103,8 +103,7 @@ The Studio build rejects bundled recognition runtimes and its browser test verif
 
 ## Handoff
 
-The [catalog](CATALOG.md) records metadata separately from the one-slot synthetic queue.
-#20 owns durable claims, retries and leases. #21 owns persisted progress and reconnects.
+The [catalog](CATALOG.md) persists attempts and ordered [job events](JOBS.md). #21 owns persisted progress and reconnects.
 
 On the Windows verification host Docker Desktop startup timed out and the Linux engine pipe
 was unavailable. WSL enumeration returned access denied in the restricted shell. The local

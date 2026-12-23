@@ -16,6 +16,7 @@ from signlab_storage.catalog import (
     import_archive,
     migrate,
 )
+from signlab_storage.jobs import grant_dispatch
 from signlab_storage.lineage import index_version
 from signlab_storage.records import StorageError
 
@@ -32,6 +33,7 @@ REVIEWED = {
 def bootstrap(db: Database) -> int:
     migrate(db)
     grant_reader(db, os.environ["SIGNLAB_READER_PASSWORD"])
+    grant_dispatch(db, os.environ["SIGNLAB_DISPATCH_PASSWORD"])
     archive = experiments.load()
     verify_archive.verify(archive, json.loads(verify_archive.REFERENCE.read_bytes()))
     added = import_archive(db, archive, experiments.PAYLOAD_HASH)
