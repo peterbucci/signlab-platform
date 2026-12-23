@@ -1,3 +1,4 @@
+import { WorkspaceHeading } from "./WorkspaceHeading";
 import { Chrome, Camera } from "./Chrome";
 import {
   lazy,
@@ -80,6 +81,12 @@ export function App() {
     return () => controller.abort();
   }, [research, session, updateIndex]);
   const section = results ? "#results" : jobs ? "#jobs" : (route.split("/")[0] ?? "");
+  const loading = (
+    <main className={jobs ? "jobs" : section === "#datasets" ? "jobs research" : ""}>
+      <WorkspaceHeading route={section} />
+      <p role="status">Loading…</p>
+    </main>
+  );
   const selected = section === "#experiments" ? route.split("/")[1] : undefined;
   useEffect(() => {
     document.title =
@@ -102,14 +109,14 @@ export function App() {
       <Workspace hidden={!plans} />
       {research && (
         <LoadBoundary key="research">
-          <Suspense fallback={<p role="status">Loading workspace…</p>}>
+          <Suspense fallback={loading}>
             <Research key={route} hash={route} updateIndex={updateIndex} />
           </Suspense>
         </LoadBoundary>
       )}
       {jobs && (
         <LoadBoundary key="jobs">
-          <Suspense fallback={<p role="status">Loading jobs…</p>}>
+          <Suspense fallback={loading}>
             <Monitor
               hash={hash}
               paired={() => refresh((v) => v + 1)}

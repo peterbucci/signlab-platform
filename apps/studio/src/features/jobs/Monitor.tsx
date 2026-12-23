@@ -1,3 +1,4 @@
+import { WorkspaceHeading } from "../../app/WorkspaceHeading";
 import { useEffect, useState, useRef, type FormEvent } from "react";
 import {
   follow,
@@ -217,18 +218,13 @@ export default function Monitor({
 
   return (
     <main className="jobs">
-      <div className="between heading">
-        <div>
-          <span className="eyebrow">Workspace</span>
-          <h1>Jobs &amp; lineage</h1>
-          <p className="lead">Attempts stay attached to the experiment, including retries.</p>
-        </div>
+      <WorkspaceHeading route="#jobs">
         {access === "ready" && (
           <button className="btn primary" disabled={busy} onClick={() => void start()}>
             {busy ? "Submitting…" : error ? "Check submission" : "Run synthetic check"}
           </button>
         )}
-      </div>
+      </WorkspaceHeading>
       <p>
         Follow extraction, preparation, training and registration jobs across attempts. Synthetic
         checks compute differences. No model is trained.

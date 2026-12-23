@@ -76,6 +76,10 @@ try {
   // Hold real requests in flight. Neither the pending state nor a failed
   // connection may briefly render the experiment home on a different route.
   const header = await page.locator(".topbar").elementHandle();
+  assert.equal(
+    await page.evaluate(() => getComputedStyle(document.documentElement).overflowY),
+    "scroll",
+  );
   for (const width of [390, 841, 946, 1280]) {
     await page.setViewportSize({ width, height: 844 });
     const initial = await header.boundingBox();
@@ -96,7 +100,10 @@ try {
         .click();
       try {
         await page.getByRole("heading", { name: title, exact: true }).waitFor();
-        await page.getByRole("heading", { name: "Opening workspace" }).waitFor();
+        await page
+          .getByRole("status")
+          .filter({ hasText: /Loading datasets|Checking registered outputs/ })
+          .waitFor();
         assert.equal(await page.locator(".hero").count(), 0);
         assert.deepEqual(await header.boundingBox(), initial);
         assert.ok(

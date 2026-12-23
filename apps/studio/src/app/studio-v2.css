@@ -1,6 +1,8 @@
 /* Adapted from the approved #109 reference in docs/design/v2. */
 
 :root {
+  /* Keep controls fixed when Windows adds a scrollbar after data arrives. */
+  overflow-y: scroll;
   --ink: #12312e;
   --muted: #49635f;
   --green: #006b5e;

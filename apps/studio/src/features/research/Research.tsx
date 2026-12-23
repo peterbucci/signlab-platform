@@ -1,3 +1,4 @@
+import { WorkspaceHeading } from "../../app/WorkspaceHeading";
 import { Dashboard, Create } from "./Dashboard";
 import { Resources } from "./Resources";
 import { Workflow, StageHeading, Lineage } from "./Workflow";
@@ -339,23 +340,6 @@ function Guide({
   );
 }
 
-const sections = {
-  "#datasets": {
-    title: "Datasets",
-    description: "Register a raw version once. Reuse its verified streams across experiments.",
-  },
-  "#library": {
-    title: "Model registry",
-    description:
-      "Private checkpoints from the latest saved experiment revisions. Browser inference requires separate qualification.",
-  },
-  "#compare": {
-    title: "Compare experiments",
-    description:
-      "Choose two or three saved independent reports from current revisions. The first selection is the reference.",
-  },
-};
-
 export default function Research({
   hash,
   updateIndex,
@@ -363,11 +347,7 @@ export default function Research({
   hash: string;
   updateIndex: (items?: Study[], problem?: string) => void;
 }) {
-  const [route, id, stage] = hash.split("/");
-  const section =
-    route === "#datasets" || route === "#library" || route === "#compare"
-      ? sections[route]
-      : undefined;
+  const [route = "", id, stage] = hash.split("/");
   const home = route === "#experiments" && (!id || id === "new");
   const needsSources = route === "#datasets" || (route === "#experiments" && stage !== "register");
   const [data, setData] = useState<Payload>();
@@ -504,13 +484,15 @@ export default function Research({
     <Pairing ready={() => void load()} />
   ) : (
     <div className="stack">
-      <h2>{error ? "Connection interrupted" : "Opening workspace"}</h2>
+      {error && <h2>Connection interrupted</h2>}
       <p role="status">
         {error
           ? "Reconnecting to the private stack. Saved jobs continue on the worker."
-          : section
-            ? "Loading " + section.title.toLowerCase() + "…"
-            : "Loading experiment details…"}
+          : route === "#datasets"
+            ? "Loading datasets…"
+            : route === "#library" || route === "#compare"
+              ? "Checking registered outputs…"
+              : "Loading experiment details…"}
       </p>
       {error && (
         <button className="btn" onClick={() => void load()}>
@@ -521,22 +503,7 @@ export default function Research({
   );
   return (
     <main className={standalone ? "" : "jobs research"}>
-      {section && (
-        <div className="heading between">
-          <div>
-            <div className="eyebrow">
-              {route === "#compare" ? "Workspace" : "Workspace resources"}
-            </div>
-            <h1>{section.title}</h1>
-            <p className="lead">{section.description}</p>
-          </div>
-          {route === "#datasets" && (
-            <a className="btn" href="#experiments">
-              Back to experiments →
-            </a>
-          )}
-        </div>
-      )}
+      <WorkspaceHeading route={route} />
       {data && !pair && creating && (
         <Create
           valid={valid}
