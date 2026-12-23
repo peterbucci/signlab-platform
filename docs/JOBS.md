@@ -102,7 +102,7 @@ A synthetic experiment revision is initialized on first submission, outside the 
 The launcher derives independent jobs and dispatcher credentials from the retained
 owner secret with separate HMAC labels. It never rewrites the #19 profile. Only migration
 and the trusted API receive the dispatcher password. The catalog login remains read-only.
-The `signlab_dispatch` login can execute the five queue functions and has no table grants.
+The `signlab_dispatch` login can execute queue and progress functions and has no table grants.
 The API authorizes each role separately. The worker gets a rotating service token and
 no database or operator secret. Keep the loopback deployment private. This is a trusted
 single-operator development system.
@@ -135,10 +135,8 @@ ordered lifecycle after restoring the synthetic dump into a new database.
 
 ## Handoff
 
-- **#21** can read committed events by `(job_id, seq)` after a cursor. Add a scoped read
-  function, versioned bounded progress payloads, retention and replay semantics, SSE
-  and polling fallback. Test two API processes, reconnects, gaps and duplicate cursors.
-  Reloads must use the existing ID. No streaming endpoint or progress UI ships here.
+- **#21** adds [Jobs & lineage](MONITOR.md), browser pairing, retained progress and
+  replay. #110 can link to the monitor by job UUID and reuse the same event reader.
 - **#23** must register and browse raw dataset versions independently of preprocessing.
   The current `dataset_summary` joins preprocessing and lists derived outputs. Add a raw
   projection keyed by dataset version with provenance, permissions and coverage. Test

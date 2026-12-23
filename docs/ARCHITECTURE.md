@@ -10,12 +10,13 @@ The public model-free site has no private API dependency, model, camera permissi
 
 **Target workflow.** PostgreSQL records versioned metadata and lineage. Large artifacts stay in private storage under opaque IDs and digests. Each managed stage will register a reproducible output for the next stage. File import and export remain optional. See the [delivery roadmap](ROADMAP.md) for real stage integration.
 
-**Implemented development stack (#18–#20).** The [Compose launcher](STACK.md) serves Studio,
+**Implemented development stack (#18–#21).** The [Compose launcher](STACK.md) serves Studio,
 FastAPI, persistent PostgreSQL and a separate bounded synthetic consumer. A one-shot owner
 process migrates and verifies the [catalog](CATALOG.md). The API reads metadata projections
 and calls restricted [durable job functions](JOBS.md) for five synthetic stage contracts.
 Studio still uses local plans and aggregate results. Lifecycle events are durable.
-Progress delivery and reconnects remain in #21.
+[Jobs & lineage](MONITOR.md) follows persisted events through a paired same-origin session.
+The bounded worker reports completed synthetic units. Real ML handlers remain offline.
 
 ## Current browser implementation (before consolidation)
 

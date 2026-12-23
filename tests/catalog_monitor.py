@@ -31,11 +31,8 @@ def exercise(address, compose, env):
             with urlopen(request, timeout=8) as response:
                 assert response.status == code
                 raw = response.read(16385)
-                assert (
-                    len(raw) <= 16384 and b'"token"' not in raw
-                    if route.endswith("events")
-                    else True
-                )
+                if "/events" in route:
+                    assert len(raw) <= 16384 and b'"token"' not in raw
                 return json.loads(raw) if raw else None
         except HTTPError as error:
             assert error.code == code, (route, error.code, code)

@@ -40,6 +40,7 @@ of the previous revision for rollback. Preserve the original volume during recov
 | [003](../packages/storage/migrations/003_lineage.sql) | Metadata projections, job associations and camera approval check |
 | [004](../packages/storage/migrations/004_identity_guards.sql) | Frozen historical evidence, model and artifact pins, source consistency and historical job rejection |
 | [005](../packages/storage/migrations/005_durable_jobs.sql) | Durable jobs, bounded attempts, ordered events and fenced synthetic publication |
+| [006](../packages/storage/migrations/006_job_progress.sql) | Bounded progress samples, pruning watermark and scoped event replay |
 
 ```mermaid
 flowchart TD
@@ -168,5 +169,4 @@ research bytes. Independent private artifact backup and recovery remain with #11
 
 ## Next step
 
-See [durable jobs](JOBS.md) for attempt fencing, receipt verification and the #21 event
-handoff. #23 must expose raw versions independently of the processed dataset projection.
+See [durable jobs](JOBS.md) for attempt fencing, receipt verification and [progress recovery](MONITOR.md). #23 must expose raw versions independently of the processed dataset projection.

@@ -29,6 +29,7 @@ export const terminal = (job: Summary) => ["succeeded", "failed", "cancelled"].i
 
 export function state(job: Summary) {
   if (job.status === "queued") return job.attempts ? "Retrying" : "Waiting";
+  if (job.status === "running" && job.attempts > 1) return "Retrying";
   return { running: "Running", succeeded: "Succeeded", failed: "Failed", cancelled: "Cancelled" }[
     job.status
   ];

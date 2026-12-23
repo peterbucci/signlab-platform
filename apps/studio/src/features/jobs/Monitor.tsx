@@ -100,12 +100,12 @@ export default function Monitor({ hash }: { hash: string }) {
   const id = hash.match(/^#jobs\/([0-9a-f-]{36})$/)?.[1];
   const [items, setItems] = useState<Summary[]>([]);
   const [access, setAccess] = useState<"checking" | "pair" | "ready" | "offline">("checking");
-  const [missing, setMissing] = useState(false);
+  const [missing, setMissing] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   const key = useRef("");
   const [denied] = useState(() => (missing: boolean) => {
-    if (missing) setMissing(true);
+    if (missing) setMissing(location.hash);
     else setAccess("pair");
   });
   const [update] = useState(
@@ -142,7 +142,12 @@ export default function Monitor({ hash }: { hash: string }) {
       try {
         const data = await request<{ items: Summary[] }>("jobs");
         if (!active) return;
-        setItems(data.items);
+        setItems((old) =>
+          data.items.map((job) => {
+            const seen = old.find((item) => item.job_id === job.job_id);
+            return seen && seen.event_seq > job.event_seq ? seen : job;
+          }),
+        );
         setAccess("ready");
         timer = window.setTimeout(() => void refresh(), 10000);
       } catch (e) {
@@ -166,8 +171,8 @@ export default function Monitor({ hash }: { hash: string }) {
     if (id) localStorage.setItem("signlab.last-job", id);
     else {
       const previous = localStorage.getItem("signlab.last-job");
-      const next = items.find((j) => j.job_id === previous) ?? items[0];
-      if (next) location.replace("#jobs/" + next.job_id);
+      const next = previous && /^[0-9a-f-]{36}$/.test(previous) ? previous : items[0]?.job_id;
+      if (next) location.replace("#jobs/" + next);
     }
   }, [access, id, items]);
 
@@ -183,7 +188,7 @@ export default function Monitor({ hash }: { hash: string }) {
       });
       key.current = "";
       setError(false);
-      setMissing(false);
+      setMissing(undefined);
       location.hash = "#jobs/" + job.job_id;
     } catch (e) {
       if (e instanceof Unpaired) setAccess("pair");
@@ -232,7 +237,7 @@ export default function Monitor({ hash }: { hash: string }) {
                 <a
                   href={"#jobs/" + item.job_id}
                   key={item.job_id}
-                  onClick={() => setMissing(false)}
+                  onClick={() => setMissing(undefined)}
                   aria-current={id === item.job_id ? "page" : undefined}
                 >
                   <strong>
@@ -245,7 +250,7 @@ export default function Monitor({ hash }: { hash: string }) {
               ))}
             </nav>
           </section>
-          {missing ? (
+          {missing === hash ? (
             <section role="alert">This job is unavailable. Select another recent job.</section>
           ) : id ? (
             <Selected key={id} id={id} denied={denied} update={update} />

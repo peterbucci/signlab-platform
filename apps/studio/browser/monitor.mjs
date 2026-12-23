@@ -41,6 +41,12 @@ try {
   await page.locator(".job-detail").waitFor();
   await page.waitForFunction(async () => !!(await caches.match("/")));
   const before = page.url();
+  job = before.split("/").at(-1);
+  const recovered = await snapshot("Recovered");
+  assert.equal(recovered.job.attempts, 2);
+  assert.equal(recovered.job.status, "succeeded");
+  await page.getByText("Attempt 2", { exact: true }).waitFor();
+  assert.equal(await page.locator(".job-attempt").count(), 2);
   await button("Run synthetic check").click();
   await page.waitForURL((url) => url.href !== before && url.hash.startsWith("#jobs/"));
   job = page.url().split("/").at(-1);
@@ -118,6 +124,10 @@ try {
   await later.getByRole("button", { name: "Cancel job" }).click();
   await later.getByRole("button", { name: "Confirm cancellation" }).click();
   await later.locator(".job-state.cancelled").waitFor();
+  job = later.url().split("/").at(-1);
+  const cancelled = await snapshot("Cancelled");
+  assert.equal(cancelled.job.status, "cancelled");
+  assert.equal(cancelled.job.output_id, null);
   assert.equal(checks, 2);
   console.log(
     "Browser passed. Live SSE, online and offline reload, connection loss, API restart, polling, completion while closed, cancellation, narrow layouts and accessibility. One submission per deliberate click.",

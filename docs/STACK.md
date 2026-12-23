@@ -13,7 +13,8 @@ The first build needs network access for base images and locked packages. Open
 Stop any existing dev server on those two ports first. The launcher waits for all four
 health checks and returns with the containers running.
 
-- Studio serves its production build. Existing views still read local plans and reviewed
+- Studio serves its production build. Pair [Jobs & lineage](MONITOR.md) with
+  `python tools/studio.py pair` in an interactive terminal. Existing views still read local plans and reviewed
   aggregates. The Local recognition link opens a separate tab on port 4176. Run that tool
   separately. #87 owns integration into Studio.
 - The owner container applies [catalog migrations and verified imports](CATALOG.md) before
@@ -103,7 +104,7 @@ The Studio build rejects bundled recognition runtimes and its browser test verif
 
 ## Handoff
 
-The [catalog](CATALOG.md) persists attempts and ordered [job events](JOBS.md). #21 owns persisted progress and reconnects.
+The [catalog](CATALOG.md) persists attempts and ordered [job events](JOBS.md). [Studio monitoring](MONITOR.md) adds cursor replay, SSE and polling.
 
 On the Windows verification host Docker Desktop startup timed out and the Linux engine pipe
 was unavailable. WSL enumeration returned access denied in the restricted shell. The local
