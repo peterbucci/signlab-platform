@@ -92,9 +92,15 @@ python tools/studio.py pair
 
 ## Repeatable verification
 
-Run `python tools/studio.py check` with Docker and Node 24 available. It creates a
-separate temporary Compose project. Set `SIGNLAB_SCREENSHOTS` to an empty output
-directory to keep the generated Chromium captures. The browser rehearsal exercises
+With Docker and Node 24 available, enable the browser checks explicitly outside CI.
+
+```powershell
+$env:SIGNLAB_BROWSER_CHECK = "1"
+python tools/studio.py check
+```
+
+This uses a separate temporary Compose project. Set `SIGNLAB_SCREENSHOTS` to an
+empty output directory to keep the generated Chromium captures. The browser rehearsal exercises
 actual fits, disconnection, a crash after epoch four, lease expiry, cancellation,
 a missing mount, an API restart, and a fresh-process reload of registered checkpoints.
 [Test driver](../apps/studio/browser/train.mjs) · [Database assertions](../tests/catalog_train.sql).

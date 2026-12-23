@@ -232,7 +232,7 @@ def perform(job: FitClaim) -> None:
 
     # The supervisor renews the lease and kills the child on cancellation, even inside a batch.
     def check() -> None:
-        if not (root.is_dir()):
+        if not root.is_dir():
             raise OSError("Results volume unavailable")
 
     result = execute(job, task, root, report, check)
@@ -301,11 +301,12 @@ def main() -> None:
             sys.exit(1)
         return
     while True:
-        pulse()
         try:
             consume_once()
         except (OSError, ValueError):
             print("training_exchange_failed", file=sys.stderr, flush=True)
+        else:
+            pulse()
         time.sleep(1)
 
 

@@ -301,6 +301,7 @@ export function Train({ item, denied }: Props) {
         if (w) set(w);
         lost(false);
       } catch (e) {
+        if (generation !== seq.current) return;
         if (e instanceof Unpaired) denied(true);
         else lost(true);
       }
@@ -328,8 +329,17 @@ export function Train({ item, denied }: Props) {
   }, [load]);
   useEffect(() => {
     if (busy || (!active && !offline)) return;
-    const timer = window.setInterval(() => void load(offline), 1800);
-    return () => window.clearInterval(timer);
+    let stopped = false;
+    let timer: number;
+    const refresh = async () => {
+      await load(offline);
+      if (!stopped) timer = window.setTimeout(() => void refresh(), 1800);
+    };
+    timer = window.setTimeout(() => void refresh(), 1800);
+    return () => {
+      stopped = true;
+      window.clearTimeout(timer);
+    };
   }, [active, offline, busy, load]);
   const focusJob = (id: string) => {
     sessionStorage.setItem(key, id);

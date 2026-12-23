@@ -19,6 +19,10 @@ const signal = async (name) => {
 const errors = [];
 page.on("pageerror", (e) => errors.push(e.name));
 page.setDefaultTimeout(50000);
+page.on("response", (r) => {
+  if (r.status() >= 400)
+    console.log("Studio HTTP", r.status(), new URL(r.url()).pathname.split("/").at(-1));
+});
 const btn = (name) => page.getByRole("button", { name, exact: true });
 const title = (name) => page.getByRole("heading", { name, exact: true });
 const shot = async (name) => {
@@ -156,15 +160,17 @@ try {
   assert.equal(dense.attempts[1].epochs.length, 4);
   assert.notEqual(dense.result.initial, first.find((r) => r.seed === 43).result.initial);
   await signal("RESTART");
-  await page.waitForFunction(async () => {
-    try {
-      return (await fetch("/monitor/experiments")).ok;
-    } catch {
-      return false;
-    }
-  });
+  // Reload immediately while the API is starting. Only GETs may be retried.
+  let writes = 0;
+  const countWrite = (r) => {
+    if (r.method() === "POST") writes++;
+  };
+  page.on("request", countWrite);
   await page.reload();
   await title("Checkpoint registered").waitFor();
+  page.off("request", countWrite);
+  assert.equal(writes, 0);
+  assert.equal((await api(path)).runs.length, 3);
   await page.getByText("Checkpoint and run lineage", { exact: true }).click();
   await shot("33-train-checkpoint");
   await page.getByText("Checkpoint and run lineage", { exact: true }).click();
