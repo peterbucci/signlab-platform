@@ -32,13 +32,11 @@ export function Chrome({
   route,
   items,
   current,
-  create,
   status,
 }: {
   route: string;
   items?: Study[];
-  current?: Study;
-  create?: () => void;
+  current?: string;
   status?: string;
 }) {
   const [open, toggle] = useState(false);
@@ -137,40 +135,26 @@ export function Chrome({
           >
             <Icon name="menu" />
           </button>
-          {items?.length ? (
-            <>
-              <span className="desktop muted">Experiment</span>
-              <select
-                id="pick"
-                aria-label="Current experiment"
-                value={current?.experiment_id ?? ""}
-                onChange={(e) => (location.hash = "#experiments/" + e.target.value)}
-              >
-                <option disabled value="">
-                  Choose experiment
-                </option>
-                {items.map((i) => (
-                  <option key={i.id} value={i.experiment_id}>
-                    {i.name}
-                  </option>
-                ))}
-              </select>
-            </>
-          ) : (
-            <a href="#experiments" className="backHome">
-              <span className="desktop">Experiment workspace</span>
-              <span className="handheld">SignLab Studio</span>
-            </a>
-          )}
-          {create ? (
-            <button className="solo" aria-label="Create a new experiment" onClick={create}>
-              <Icon name="plus" />
-            </button>
-          ) : (
-            <a className="solo" aria-label="Create a new experiment" href="#experiments/new">
-              <Icon name="plus" />
-            </a>
-          )}
+          <span className="desktop muted">Experiment</span>
+          <select
+            id="pick"
+            aria-label="Current experiment"
+            disabled={!items?.length}
+            value={items?.some((i) => i.experiment_id === current) ? current : ""}
+            onChange={(e) => (location.hash = "#experiments/" + e.target.value)}
+          >
+            <option disabled value="">
+              {items?.length === 0 ? "No experiments yet" : "Choose experiment"}
+            </option>
+            {items?.map((i) => (
+              <option key={i.experiment_id} value={i.experiment_id}>
+                {i.name}
+              </option>
+            ))}
+          </select>
+          <a className="solo" aria-label="Create a new experiment" href="#experiments/new">
+            <Icon name="plus" />
+          </a>
         </div>
         <div className="vrow">
           <span className={"pill " + (status ? "warn" : "good")}>{status ?? "Private"}</span>

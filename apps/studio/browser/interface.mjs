@@ -73,6 +73,56 @@ try {
     await page.getByRole("link", { name: /Accuracy test/ }).getAttribute("href"),
     "http://127.0.0.1:4176/#/accuracy",
   );
+  // Hold real requests in flight. Neither the pending state nor a failed
+  // connection may briefly render the experiment home on a different route.
+  const header = await page.locator(".topbar").elementHandle();
+  for (const width of [390, 841, 946, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    const initial = await header.boundingBox();
+    for (const [name, title] of [
+      ["Compare", "Compare experiments"],
+      ["Datasets", "Datasets"],
+      ["Model registry", "Model registry"],
+    ]) {
+      const gate = Promise.withResolvers();
+      await page.route("**/monitor/{experiments,datasets}", async (route) => {
+        await gate.promise;
+        await route.continue();
+      });
+      if (width <= 840) await page.getByRole("button", { name: "Open menu" }).click();
+      await page
+        .getByRole("navigation", { name: "Studio" })
+        .getByRole("link", { name, exact: true })
+        .click();
+      try {
+        await page.getByRole("heading", { name: title, exact: true }).waitFor();
+        await page.getByRole("heading", { name: "Opening workspace" }).waitFor();
+        assert.equal(await page.locator(".hero").count(), 0);
+        assert.deepEqual(await header.boundingBox(), initial);
+        assert.ok(
+          await header.evaluate((bar) => {
+            const [picker, actions] = [...bar.children].map((el) => el.getBoundingClientRect());
+            return (
+              Math.abs(picker.y + picker.height / 2 - actions.y - actions.height / 2) < 1 &&
+              picker.right <= actions.left &&
+              bar.scrollWidth <= bar.clientWidth
+            );
+          }),
+          "one header row at " + width,
+        );
+      } finally {
+        gate.resolve();
+        await page.unrouteAll({ behavior: "wait" });
+      }
+      await page.getByRole("heading", { name: "Connection interrupted" }).waitFor();
+      assert.equal(await page.locator("main h1:visible").innerText(), title);
+      assert.deepEqual(await header.boundingBox(), initial);
+    }
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: "Open menu" }).click();
+  await page.getByRole("link", { name: "Camera lab", exact: true }).click();
+  await page.getByRole("button", { name: "Accuracy test", exact: true }).waitFor();
   await page.addScriptTag({ path: createRequire(import.meta.url).resolve("axe-core/axe.min.js") });
   assert.deepEqual(
     await page.evaluate(async () => (await window.axe.run()).violations.map((v) => v.id)),

@@ -144,18 +144,6 @@ export function Catalog({
     available = sources.filter((s) => s.id);
   return (
     <>
-      <div className="between heading">
-        <div>
-          <span className="eyebrow">Workspace resources</span>
-          <h1>Datasets</h1>
-          <p className="lead">
-            Register a raw version once. Reuse its verified streams across experiments.
-          </p>
-        </div>
-        <a className="btn" href="#experiments">
-          Back to experiments →
-        </a>
-      </div>{" "}
       <h2 className="registryCount">Registered versions · {available.length}</h2>
       <div className="source-grid pair">
         {available.map((s) => (

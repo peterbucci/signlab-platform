@@ -96,10 +96,21 @@ export function Selected({
   );
 }
 
-export default function Monitor({ hash }: { hash: string }) {
+export default function Monitor({
+  hash,
+  paired,
+  denied: clearIndex,
+}: {
+  hash: string;
+  paired: () => void;
+  denied: () => void;
+}) {
   const id = hash.match(/^#jobs\/([0-9a-f-]{36})$/)?.[1];
   const [items, setItems] = useState<Summary[]>([]);
   const [access, setAccess] = useState<"checking" | "pair" | "ready" | "offline">("checking");
+  useEffect(() => {
+    if (access === "pair") clearIndex();
+  }, [access, clearIndex]);
   const [missing, setMissing] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
@@ -233,7 +244,14 @@ export default function Monitor({ hash }: { hash: string }) {
         </section>
       )}
       {access === "checking" && <p role="status">Connecting to Studio…</p>}
-      {access === "pair" && <Pairing ready={() => setAccess("checking")} />}
+      {access === "pair" && (
+        <Pairing
+          ready={() => {
+            paired();
+            setAccess("checking");
+          }}
+        />
+      )}
       {access === "ready" && (
         <div className="job-layout">
           <section className="job-recent">

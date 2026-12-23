@@ -282,13 +282,26 @@ body {
 .shell {
   margin-left: 236px;
 }
+.topbar,
+.topbar .vrow {
+  flex-wrap: nowrap;
+}
+.topbar .vrow:last-child,
+.topbar .desktop,
+.topbar .solo {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
 .topbar {
   padding: 13px 4%;
   border-bottom: 1px solid var(--line);
   background: white;
 }
-.topbar select {
-  max-width: min(32vw, 280px);
+.topbar #pick {
+  width: 280px;
+  min-width: 0;
+  margin: 0;
+  text-overflow: ellipsis;
   font-size: 14px;
   font-weight: 620;
 }
@@ -688,9 +701,6 @@ summary {
   #hide {
     display: inline-flex;
   }
-  .topbar select {
-    max-width: 49vw;
-  }
   .desktop {
     display: none;
   }
@@ -756,17 +766,6 @@ summary {
   }
   .hero .btn {
     width: 100%;
-  }
-}
-@media (max-width: 600px) {
-  .topbar #pick {
-    max-width: calc(92vw - 181px);
-    padding: 9px 3px;
-    font-size: 13px;
-  }
-  .topbar .pill {
-    padding: 4px 7px;
-    font-size: 11px;
   }
 }
 .heading .eyebrow {
@@ -1185,17 +1184,6 @@ summary {
   }
 }
 /* Studio controls inside the shared #109 shell */
-.topbar #pick {
-  width: auto;
-  margin: 0;
-}
-.topbar .backHome {
-  text-decoration: none;
-  font-weight: 600;
-}
-.handheld {
-  display: none;
-}
 .shell .flow small {
   font-size: 12px;
   color: var(--muted);
@@ -1340,12 +1328,6 @@ summary {
   }
 }
 @media (max-width: 840px) {
-  .handheld {
-    display: inline;
-  }
-  .topbar .vrow {
-    flex-wrap: nowrap;
-  }
   .shell .flow small {
     font-size: 11px;
   }
@@ -1359,15 +1341,12 @@ summary {
     font-size: 11px;
     padding: 4px 7px;
   }
-  .shell .topbar {
-    flex-wrap: nowrap;
-  }
   .topbar .solo {
     min-width: 36px;
   }
   .topbar #pick {
-    max-width: calc(92vw - 166px);
-    padding-inline: 6px;
+    padding: 9px 6px;
+    font-size: 13px;
   }
   .hero .btn {
     padding-inline: 12px;

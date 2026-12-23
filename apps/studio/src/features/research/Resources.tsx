@@ -74,21 +74,15 @@ export function Resources({ route, item, items, denied }: Props) {
   }, [library, items, item, denied, version]);
   return (
     <>
-      <div className="heading between">
-        <div>
-          <div className="eyebrow">
-            {item ? item.name + " / Step 7 of 7" : library ? "Workspace resources" : "Workspace"}
-          </div>
-          <h1>{item ? "Registration" : library ? "Model registry" : "Compare experiments"}</h1>
+      {item && (
+        <div className="heading">
+          <div className="eyebrow">{item.name} / Step 7 of 7</div>
+          <h1>Registration</h1>
           <p className="lead">
-            {item
-              ? "Private registration is automatic. Inspect the checkpoint and linked report."
-              : library
-                ? "Private checkpoints from the latest saved experiment revisions. Browser inference requires separate qualification."
-                : "Choose two or three saved independent reports from current revisions. The first selection is the reference."}
+            Private registration is automatic. Inspect the checkpoint and linked report.
           </p>
         </div>
-      </div>
+      )}
       {item && <Workflow item={item} current={6} />}
       {error ? (
         <div role="alert" className="box">

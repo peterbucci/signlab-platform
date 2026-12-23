@@ -200,11 +200,31 @@ try {
   // Revisit the saved reports through Studio, including the compact navigation.
   await page.getByRole("button", { name: "Open menu" }).click();
   await link("Experiments");
-  await page.locator("#pick").waitFor();
+  await page.locator(".item.selected").waitFor();
   assert.equal(await page.locator(".flow a").count(), 7);
   await shot("47-studio-mobile");
   await page.setViewportSize({ width: 1440, height: 940 });
   await shot("48-studio-dashboard");
+  // Follow the authenticated transitions, including intermediate React commits.
+  const picker = await page.locator("#pick").elementHandle();
+  const navigation = await page.evaluateHandle(() => {
+    const headings = [];
+    const observer = new MutationObserver((records) => {
+      for (const record of records)
+        for (const node of record.addedNodes)
+          if (node instanceof Element) {
+            const h = node.matches("h1") ? node : node.querySelector("h1");
+            if (h) headings.push(h.textContent);
+          }
+    });
+    observer.observe(document.querySelector(".shell"), { childList: true, subtree: true });
+    return { headings, observer };
+  });
+  await link("Jobs & lineage");
+  await title("Recent jobs").waitFor();
+  await page.locator("#pick:enabled").waitFor();
+  await link("Datasets");
+  await page.locator(".registryCount").waitFor();
   await link("Model registry");
   for (const saved of [originalEntry, entry]) {
     await page
@@ -223,6 +243,13 @@ try {
   }
   await title("Independent reports").waitFor();
   assert.equal(await page.locator(".compareRows tbody tr").first().locator("td").count(), 2);
+  assert.ok(await picker.evaluate((el) => el.isConnected && !el.disabled));
+  const headings = await navigation.evaluate(({ observer, headings }) => {
+    observer.disconnect();
+    return headings;
+  });
+  assert.ok(!headings.includes("Experiments"), "Unexpected dashboard during navigation");
+  assert.ok(headings.includes("Compare experiments"));
   await shot("50-studio-comparison");
   await page.goto(root + "/#experiments/" + fork.experiment_id + "/evaluate");
   await link("View registration →");
