@@ -72,11 +72,11 @@ export async function reviewModel({
   await api(path, { ...body, previous: 1, fingerprint: "0".repeat(64) }, 409);
   await api(path, { ...body, previous: 1, processed_id: revision.id }, 409);
   await nav("Experiment overview");
-  await title("Hands · 21 streams").waitFor();
+  await title("Desktop motion study").waitFor();
   await page.getByLabel("Experiment name").fill("Model branch");
   await click("Duplicate");
   await title("Model branch").waitFor();
-  await nav("Open Model →");
+  await page.locator('.flow a[href$="/model"]').click();
   await saved(1);
   const copy = (await api("experiments")).find((r) => r.name === "Model branch");
   const fork = () => api("experiments/" + copy.id + "/model");

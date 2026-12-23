@@ -5,12 +5,14 @@ import { Workflow, StageHeading, Lineage } from "./Workflow";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { Pairing, Selected } from "../jobs/Monitor";
 import { request, Unpaired, terminal, state, type Summary } from "../../api/monitor";
+import { preparationBlock, routeFor } from "./progress";
 import { Evaluate } from "./Evaluate";
 import { Train } from "./Train";
 import { Model } from "./Model";
 import { Prepare } from "./Prepare";
 import { Catalog, Coverage, Output } from "./Catalog";
-import { format, steps, stages, compatible, type Study, type Kind, type Source } from "./records";
+import { format, compatible, type Study, type Kind, type Source } from "./records";
+
 import "./research.css";
 
 const write = <T,>(path: string, body: unknown, key = crypto.randomUUID()) =>
@@ -97,95 +99,94 @@ function Guide({
         v === k ? !streams.includes(k) : streams.includes(v),
       ),
     );
-  const status = [
-    version !== (item.version_id ?? "") ? "Unsaved" : item.version_id ? "Selected" : "Choose",
-    dirty
-      ? "Unsaved"
-      : result
-        ? "Registered"
-        : item.reuse_job
-          ? "Reused"
-          : live && live.job_id === watch
-            ? state(live)
-            : (item.job?.status ?? (item.version_id ? "Configure" : "Blocked")),
-    !result || dirty ? "Blocked" : (item.preparing ?? (source?.train ? "Ready" : "Restricted")),
-    dirty
-      ? "Blocked"
-      : item.configured
-        ? "Saved"
-        : item.preparing === "registered"
-          ? "Review"
-          : "Blocked",
-    dirty ? "Blocked" : item.trained ? "Trained" : item.configured ? "Review" : "Blocked",
-    dirty ? "Blocked" : (item.scoring ?? (item.trained ? "Review" : "Blocked")),
-    dirty ? "Blocked" : item.evaluated ? "Private" : "After report",
-  ];
+  const extract = location.hash.endsWith("/extract");
   return (
     <>
-      <StageHeading item={item} index={location.hash.endsWith("/extract") ? 1 : 0}>
-        {" "}
-        <div className="actions">
-          <button className="btn" disabled={busy || !valid(name)} onClick={() => save(true)}>
-            Duplicate
-          </button>
+      <StageHeading item={item} index={extract ? 1 : 0}>
+        <button disabled={busy || !valid(name)} onClick={() => save(true)}>
+          Duplicate
+        </button>
+        {dirty ? (
           <button
-            className="btn primary"
-            disabled={busy || !dirty || !valid(name) || active}
+            className="primary"
+            disabled={busy || !valid(name) || active}
             onClick={() => save()}
           >
             Save revision
           </button>
-        </div>
+        ) : !extract && source ? (
+          <a className="btn primary" href={routeFor(item, 1)}>
+            Open Extract →
+          </a>
+        ) : null}
       </StageHeading>
       <Workflow
         item={item}
-        current={location.hash.endsWith("/extract") ? 1 : 0}
-        labels={status}
-        limit={dirty ? 0 : undefined}
+        current={extract ? 1 : 0}
+        labels={
+          dirty
+            ? { [extract ? 1 : 0]: "Unsaved" }
+            : live && live.job_id === watch && !terminal(live)
+              ? { 1: state(live) }
+              : undefined
+        }
+        limit={dirty ? (extract ? 1 : 0) : undefined}
       />
-      <div className={location.hash.endsWith("/extract") ? "study-grid is-extract" : "study-grid"}>
-        <div>
-          <section className="configure">
-            <div className="between">
-              <h2>{item.name}</h2>
-              <span className={"pill " + (dirty ? "warn" : "good")}>
-                Revision {item.revision} · {dirty ? "Unsaved changes" : "Saved"}
-              </span>
-            </div>
-            <label>
-              Experiment name
-              <input value={name} maxLength={56} onChange={(e) => rename(e.target.value)} />
-            </label>
-            <label>
-              Dataset version
-              <select
-                aria-label="Dataset version"
-                value={version}
-                disabled={active}
-                onChange={(e) => {
-                  choose(e.target.value);
-                  configure([]);
-                }}
-              >
-                <option value="">Choose a registered version</option>
-                {sources
-                  .filter((s) => s.id)
-                  .map((s) => (
-                    <option key={s.id} value={s.id ?? ""}>
-                      {s.dataset} · {s.id?.slice(0, 8)}
-                    </option>
-                  ))}
-              </select>
-            </label>
-            <a href="#datasets">Review and register datasets →</a>
-            {source && (
-              <div className="source-summary">
-                <Coverage source={source} />
+      {dirty && (
+        <p className="notice" role="status">
+          {valid(name)
+            ? "Saving creates a revision. Earlier results remain linked to their original inputs."
+            : "Use a short name starting with a letter or digit."}
+        </p>
+      )}
+      <div className="study-grid intake">
+        <section className="configure" hidden={extract}>
+          {!extract && (
+            <>
+              <div className="between">
+                <h2>{item.name}</h2>
+                <span className={"pill " + (dirty ? "warn" : "good")}>
+                  Revision {item.revision} · {dirty ? "Unsaved changes" : "Saved"}
+                </span>
               </div>
-            )}
-          </section>
+              <label>
+                Experiment name
+                <input value={name} maxLength={56} onChange={(e) => rename(e.target.value)} />
+              </label>
+              <label>
+                Dataset version
+                <select
+                  aria-label="Dataset version"
+                  value={version}
+                  disabled={active}
+                  onChange={(e) => {
+                    choose(e.target.value);
+                    configure(e.target.value ? ["hands"] : []);
+                  }}
+                >
+                  <option value="">Choose a registered version</option>
+                  {sources
+                    .filter((s) => s.id)
+                    .map((s) => (
+                      <option key={s.id} value={s.id ?? ""}>
+                        {s.dataset} · {s.id?.slice(0, 8)}
+                      </option>
+                    ))}
+                </select>
+              </label>
+              <a href="#datasets">Review and register datasets →</a>
+            </>
+          )}
+        </section>
+        {!extract && (
           <section>
+            {source ? <Coverage source={source} /> : <h2>Choose a dataset version</h2>}
+          </section>
+        )}
+        {(extract || dirty) && (
+          <section className="configure">
             <h2>Landmark streams</h2>
+            <p>{source?.dataset}</p>
             <p>
               {!source
                 ? "Select an authorized version first."
@@ -212,50 +213,20 @@ function Guide({
               </small>
             )}
           </section>
-        </div>
-        <div>
+        )}
+        {extract && (
           <section className="next-step">
-            <span className="job-eyebrow">Next action</span>
-            {!valid(name) ? (
-              <h2>Use a short name with letters, numbers, spaces, underscores or hyphens.</h2>
-            ) : dirty ? (
-              <>
-                <h2>Save your configuration</h2>
-                <p>
-                  Changing inputs creates a new revision. Previous results stay linked to the saved
-                  revision.
-                </p>
-                <button className="primary" disabled={busy || active} onClick={() => save()}>
-                  Save changes
-                </button>
-              </>
-            ) : !source ? (
-              <>
-                <h2>Choose a dataset version</h2>
-                <p>Review the source and its permissions before extracting landmarks.</p>
-              </>
-            ) : !ready ? (
-              <h2>Choose at least one stream</h2>
+            {dirty ? (
+              <h2>Save your configuration</h2>
+            ) : !source || !ready ? (
+              <h2>Choose a dataset and at least one stream</h2>
             ) : result ? (
               <>
                 <h2>Streams registered</h2>
-                {item.preparing === "registered" && (
-                  <p>
-                    <a href={"#experiments/" + item.experiment_id + "/model"}>Open Model →</a>
-                    {" · "}
-                    <a href={"#experiments/" + item.experiment_id + "/train"}>Open Train →</a>
-                    {" · "}
-                    <a href={"#experiments/" + item.experiment_id + "/evaluate"}>Open Evaluate →</a>
-                  </p>
-                )}
-                <a href={"#experiments/" + item.experiment_id + "/prepare"}>
-                  {source.train ? "Open Prepare →" : "Review Prepare requirements →"}
+                <a className="btn primary" href={routeFor(item, 2)}>
+                  {item.preparationBlock ? "Review Prepare requirements →" : "Open Prepare →"}
                 </a>
-                <p>
-                  {source.train
-                    ? "Review a sample and prepare features from these streams."
-                    : "Preparation requires separate development permission and a reviewed split."}
-                </p>
+                {item.preparationBlock && <p>{item.preparationBlock}</p>}
               </>
             ) : active ? (
               <h2>Follow the current job</h2>
@@ -301,41 +272,14 @@ function Guide({
                 </button>
               </>
             )}
-            {watch && (
-              <p>
-                <a href={"#jobs/" + watch}>Open Jobs &amp; lineage →</a>
-              </p>
-            )}
           </section>
-          {watch && <Selected key={watch} id={watch} update={update} denied={denied} />}
-          {result && !dirty && <Output batch={result} kinds={streams} />}
-          <Lineage item={item} />
-          <section>
-            <h2>Stage requirements</h2>
-            {steps.slice(3).map((s, i) => (
-              <div className="remaining" key={s}>
-                <b>{s}</b>
-                <small>{stages[i + 3]}</small>
-              </div>
-            ))}
-          </section>
-          <details className="identity">
-            <summary>Saved configuration</summary>
-            <p>
-              Revision <code>{item.id}</code>
-            </p>
-            <p>
-              Dataset version <code>{item.version_id ?? "None"}</code>
-            </p>
-            <p>{format(item.streams) || "No streams selected"}</p>
-            {item.copied_from && (
-              <p>
-                Copied from <code>{item.copied_from}</code>
-              </p>
-            )}
-          </details>
-        </div>
+        )}
       </div>
+      {extract && result && !dirty && <Output batch={result} kinds={streams} />}
+      {extract && watch && !result && (
+        <Selected key={watch} id={watch} update={update} denied={denied} />
+      )}
+      <Lineage item={item} />
     </>
   );
 }
@@ -368,7 +312,15 @@ export default function Research({
         request<Study[]>("experiments"),
       ]);
       if (seq === requestNo.current) {
-        setData({ sources, experiments });
+        setData({
+          sources,
+          experiments: needsSources
+            ? experiments.map((item) => ({
+                ...item,
+                preparationBlock: preparationBlock(item, sources),
+              }))
+            : experiments,
+        });
         setError("");
         setPair(false);
       }

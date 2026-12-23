@@ -135,7 +135,7 @@ try {
   const copied = "experiments/" + fork.id;
   assert.equal(fork.copied_from, original.id);
   await api(copied + "/evaluate", a.body, 409);
-  await link("Open Model →");
+  await page.locator('.flow a[href$="/model"]').click();
   await page.getByLabel("Seeds", { exact: true }).fill("73");
   await btn("Save configuration").click();
   await page.getByText("Saved version 2", { exact: true }).waitFor();
@@ -201,7 +201,14 @@ try {
   await page.getByRole("button", { name: "Open menu" }).click();
   await link("Experiments");
   await page.locator(".item.selected").waitFor();
+  assert.equal(await page.locator(".flow").count(), 0);
+  await page.getByRole("link", { name: "View results for Independent duplicate" }).click();
+  await title("Registration").waitFor();
   assert.equal(await page.locator(".flow a").count(), 7);
+  assert.equal(await page.locator('.flow a[aria-current="step"]').count(), 1);
+  await page.getByRole("button", { name: "Open menu" }).click();
+  await page.locator("#nav").getByRole("link", { name: "Experiments", exact: true }).click();
+  await page.locator(".item.selected").waitFor();
   await shot("47-studio-mobile");
   await page.setViewportSize({ width: 1440, height: 940 });
   await shot("48-studio-dashboard");
@@ -228,7 +235,11 @@ try {
   await link("Model registry");
   for (const saved of [originalEntry, entry]) {
     await page
-      .getByText("Model · " + saved.selection.model_id, { exact: true })
+      .locator(".list-row")
+      .filter({ hasText: saved.selection.model_id.slice(0, 8) })
+      .click();
+    await page
+      .getByText(saved.selection.model_id, { exact: true })
       .first()
       .waitFor({ state: "attached" });
   }
@@ -257,6 +268,7 @@ try {
   // Verify the visible registration summary, including the pinned checkpoint.
   const registration = async () => {
     await title("Registration").waitFor();
+    await page.getByText("Registered identities", { exact: true }).first().click();
     for (const [label, id] of [
       ["Report", entry.evaluation_id],
       ["Checkpoint", entry.selection.checkpoint_id],
@@ -274,6 +286,54 @@ try {
   await shot("51-studio-registration");
   await link("Jobs & lineage");
   await title("Recent jobs").waitFor();
+  // Check the authenticated, populated production frontend. No new requests to run work.
+  const studyUrl = "#experiments/" + fork.experiment_id;
+  for (const [path, selector] of [
+    ["#experiments", ".experiments .item"],
+    ["#jobs", ".job-panels"],
+    ["#compare", "label.choice"],
+    ["#datasets", ".browser-list .resource"],
+    ["#library", ".browser-list .resource"],
+    ["#camera", ".menuTabs"],
+    ["#plans", ".plans .toolbar"],
+    ["#results", ".comparison"],
+    [studyUrl, ".intake select"],
+    [studyUrl + "/extract", ".units"],
+    [studyUrl + "/prepare", ".preview-summary"],
+    [studyUrl + "/model", ".architecture"],
+    [studyUrl + "/train", ".fit-curves"],
+    [studyUrl + "/evaluate", ".score-pair"],
+    [studyUrl + "/register", ".registration .counts"],
+  ]) {
+    await page.goto(root + "/" + path);
+    await page.locator(selector).first().waitFor();
+    for (const [width, height] of [
+      [1920, 1080],
+      [1440, 900],
+      [1280, 800],
+      [1024, 768],
+    ]) {
+      await page.setViewportSize({ width, height });
+      const size = await page.evaluate(() => {
+        const flow = document.querySelector(".flow");
+        return {
+          overflow: document.documentElement.scrollWidth > innerWidth,
+          steps: flow?.children.length,
+          current: flow?.querySelectorAll("[aria-current=step]").length,
+          height: flow?.getBoundingClientRect().height,
+          charts: document.querySelector(".fit-curves")?.getBoundingClientRect().width,
+        };
+      });
+      assert.ok(!size.overflow, path + " overflow at " + width);
+      if (path.startsWith(studyUrl)) {
+        assert.equal(size.steps, 7);
+        assert.equal(size.current, 1);
+        assert.ok(size.height < 80, path + " stage height at " + width);
+      }
+      if (size.charts) assert.ok(size.charts > width * 0.45, "Learning curve area at " + width);
+    }
+  }
+  console.log("Checked 15 populated Studio views at four desktop sizes");
   assert.equal(writes, 0);
   assert.equal((await api(copied + "/evaluate")).entries.length, 2);
   assert.deepEqual(errors, []);

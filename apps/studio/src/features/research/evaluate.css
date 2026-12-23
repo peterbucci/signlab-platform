@@ -1,32 +1,27 @@
-.score-control,
-.score-results {
-  overflow-wrap: anywhere;
-}
-.score-control select,
-.score-results select {
-  max-width: 100%;
+.evaluation-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
 }
 .score-strip,
 .score-pair {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
-  gap: 1rem;
-  margin: 1.25rem 0;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr));
+  gap: 12px;
+  margin: 12px 0;
 }
 .score-strip div {
   background: #edf6f4;
   border-radius: 10px;
-  padding: 1rem;
+  padding: 12px;
   color: #205450;
   font-size: 0.88rem;
 }
 .score-strip strong {
   display: block;
-  font-size: 1.7rem;
+  font-size: 23px;
   letter-spacing: -0.03em;
 }
 .score-pair {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 375px), 1fr));
 }
 .score-pair > div {
   min-width: 0;
@@ -40,24 +35,4 @@
   text-align: left;
   padding: 0.6rem 0;
   color: #325a5b;
-}
-.score-results summary,
-.score-control summary {
-  cursor: pointer;
-  color: #006653;
-  font-weight: 650;
-}
-.research label.approve-score {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  line-height: 1.5;
-  margin: 1.2rem 0;
-}
-.research .approve-score input {
-  width: 1.1rem;
-  height: 1.1rem;
-  min-height: 0;
-  accent-color: #006653;
-  flex-shrink: 0;
 }

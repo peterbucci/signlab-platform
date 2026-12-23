@@ -5,6 +5,7 @@ const {
   ipcMain,
   Menu,
   protocol,
+  screen,
   session,
   shell,
 } = require("electron");
@@ -260,6 +261,45 @@ async function openStudio() {
           { role: "resetZoom" },
           { role: "zoomIn" },
           { role: "zoomOut" },
+          {
+            label: "Workspace size",
+            submenu: [
+              [1024, 768],
+              [1280, 800],
+              [1440, 900],
+              [1920, 1080],
+            ].map(([width, height]) => ({
+              label: width + " × " + height,
+              click: () => {
+                // Fit the requested workspace into the usable display at Windows' current DPI.
+                const resize = () => {
+                  const area = screen.getDisplayMatching(
+                    win.getBounds(),
+                  ).workAreaSize;
+                  const [outerWidth, outerHeight] = win.getSize();
+                  const [innerWidth, innerHeight] = win.getContentSize();
+                  const factor = Math.max(
+                    0.5,
+                    Math.min(
+                      1,
+                      (area.width - outerWidth + innerWidth - 20) / width,
+                      (area.height - outerHeight + innerHeight - 20) / height,
+                    ),
+                  );
+                  win.setContentSize(
+                    Math.round(width * factor),
+                    Math.round(height * factor),
+                  );
+                  win.webContents.setZoomFactor(factor);
+                  win.center();
+                };
+                if (win.isMaximized()) {
+                  win.once("unmaximize", resize);
+                  win.unmaximize();
+                } else resize();
+              },
+            })),
+          },
         ],
       },
     ]),

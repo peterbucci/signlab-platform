@@ -1,49 +1,27 @@
-.fit-disclosure {
-  background: #e3f3ee;
-  border-left: 3px solid #147562;
-  padding: 0.85rem 1rem;
-  font-size: 0.92rem;
-  line-height: 1.55;
-}
-.fit-grid > div,
-.fit-grid section,
-.fit-grid select {
-  min-width: 0;
-  max-width: 100%;
+.fit-grid {
+  grid-template-columns: clamp(245px, 24%, 330px) minmax(0, 1fr);
 }
 .fit-grid small {
   display: block;
-  line-height: 1.5;
 }
-.research .fit-row {
-  display: block;
-  text-align: left;
-  white-space: normal;
-  width: 100%;
-  padding: 0.7rem 0.85rem;
-  line-height: 1.45;
-  color: #183f45;
-}
-.research .fit-row[aria-pressed="true"] {
-  background: #e3f3ee;
-  border-color: #007360;
-}
-.fit-table {
-  overflow: auto;
-  max-height: 19rem;
-}
-.fit-table table {
-  font-size: 0.84rem;
-  border-collapse: collapse;
-  width: 100%;
+.fit-report .fit-table table {
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
 .fit-table td,
 .fit-table th {
-  border-bottom: 1px solid var(--edge);
-  padding: 0.5rem;
   text-align: right;
   white-space: nowrap;
+}
+@container (max-width:850px) {
+  .fit-grid {
+    grid-template-columns: 1fr;
+  }
+  .fit-grid:has(.fit-report) > div:first-child {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+    align-items: start;
+  }
 }
 .fit-key {
   display: flex;
@@ -71,7 +49,7 @@
 }
 .fit-curves {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
   gap: 0.8rem;
   margin-top: 0.85rem;
 }
@@ -94,10 +72,4 @@
 .fit-curves text {
   font-size: 11px;
   fill: #334f52;
-}
-.fit-grid .job-panels {
-  grid-template-columns: 1fr;
-}
-.fit-grid .job-detail {
-  min-width: 0;
 }

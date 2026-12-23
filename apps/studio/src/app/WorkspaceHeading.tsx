@@ -28,17 +28,9 @@ export function WorkspaceHeading({ route, children }: { route: string; children?
   return (
     <div className="heading between">
       <div>
-        <div className="eyebrow">
-          {route === "#datasets" || route === "#library" ? "Workspace resources" : "Workspace"}
-        </div>
         <h1>{section.title}</h1>
         <p className="lead">{section.description}</p>
       </div>
-      {route === "#datasets" && (
-        <a className="btn" href="#experiments">
-          Back to experiments →
-        </a>
-      )}
       {children}
     </div>
   );

@@ -1,3 +1,5 @@
+import { BrowserList, Identifier } from "../../app/Controls";
+import { StageHeading } from "./Workflow";
 import { useEffect, useState } from "react";
 import { request, Unpaired } from "../../api/monitor";
 import { families } from "./models";
@@ -74,15 +76,7 @@ export function Resources({ route, item, items, denied }: Props) {
   }, [library, items, item, denied, version]);
   return (
     <>
-      {item && (
-        <div className="heading">
-          <div className="eyebrow">{item.name} / Step 7 of 7</div>
-          <h1>Registration</h1>
-          <p className="lead">
-            Private registration is automatic. Inspect the checkpoint and linked report.
-          </p>
-        </div>
-      )}
+      {item && <StageHeading index={6} item={item} />}
       {item && <Workflow item={item} current={6} />}
       {error ? (
         <div role="alert" className="box">
@@ -120,58 +114,66 @@ function Registry({ models }: { models: ModelRecord[] }) {
       </div>
     );
   return (
-    <div className="pair">
-      {models.map(({ study, run, dataset }) => (
-        <div className="box resource stack" key={run.model_id}>
-          <div className="between">
-            <span className="eyebrow">Model · {run.model_id?.slice(0, 8)}</span>
-            <span className="pill good">Registered</span>
-          </div>
-          <div>
-            <h2>
-              {families[run.architecture][0]} · Seed {run.seed}
-            </h2>
-            <p>
-              {study.name} · {dataset}
-            </p>
-          </div>
-          <div className="lines">
-            <p>
-              Feature plan <strong>{run.plan.slice(0, 12)}</strong>
-            </p>
-            <p>
-              Parameters <strong>{run.result?.parameters.toLocaleString()}</strong>
-            </p>
-            <p>
-              Origin <strong>{run.origin === "synthetic" ? "Generated" : "Development"}</strong>
-            </p>
-          </div>
-          <details>
-            <summary>Checkpoint &amp; lineage</summary>
-            <p>Model · {run.model_id}</p>
-            <p>Checkpoint · {run.checkpoint_id}</p>
-            <code>{run.result?.checkpoint}</code>
-            <p>Configuration · {run.configuration_id}</p>
-            <p>Processed version · {run.processed_id}</p>
-          </details>
-          <div className="vrow push">
-            <a className="btn primary" href={routeFor(study, 5) + "/" + run.model_id}>
-              Review evaluation
-            </a>
-            <a className="btn" href={"#jobs/" + run.job.job_id}>
-              View lineage
-            </a>
-            <a href={routeFor(study, 3)}>Configuration</a>
-          </div>
-        </div>
-      ))}
-    </div>
+    <BrowserList
+      label="models"
+      initial={new URLSearchParams(location.hash.split("?")[1]).get("model") ?? undefined}
+      rows={models.map(({ study, run, dataset }) => ({
+        key: run.model_id!,
+        title: study.name,
+        subtitle: families[run.architecture][0] + " · Seed " + run.seed,
+        meta:
+          "Configuration " +
+          run.ordinal +
+          " · " +
+          (dataset ?? "Private dataset") +
+          " · " +
+          run.model_id?.slice(0, 8),
+        detail: () => (
+          <>
+            <div>
+              <h2>
+                {families[run.architecture][0]} · Seed {run.seed}
+              </h2>
+              <p>
+                {study.name} · {dataset}
+              </p>
+            </div>
+            <div className="lines">
+              <p>
+                Parameters <strong>{run.result?.parameters.toLocaleString()}</strong>
+              </p>
+              <p>
+                Origin <strong>{run.origin === "synthetic" ? "Generated" : "Development"}</strong>
+              </p>
+            </div>
+            <details>
+              <summary>Checkpoint &amp; lineage</summary>
+              Model <Identifier>{run.model_id}</Identifier>
+              Checkpoint <Identifier>{run.checkpoint_id}</Identifier>
+              Checkpoint SHA-256 <Identifier>{run.result?.checkpoint}</Identifier>
+              Configuration <Identifier>{run.configuration_id}</Identifier>
+              Processed version <Identifier>{run.processed_id}</Identifier>
+              Feature plan <Identifier>{run.plan}</Identifier>
+            </details>
+            <div className="vrow push">
+              <a className="btn primary" href={routeFor(study, 5) + "/" + run.model_id}>
+                Review evaluation
+              </a>
+              <a className="btn" href={"#jobs/" + run.job.job_id}>
+                View lineage
+              </a>
+              <a href={routeFor(study, 3)}>Configuration</a>
+            </div>
+          </>
+        ),
+      }))}
+    />
   );
 }
 
 function Registration({ item, reports }: { item: Study; reports: Entry[] }) {
   return (
-    <div className="cols">
+    <div className="registration">
       <div className="stack">
         {!reports.length && (
           <div className="box">
@@ -188,11 +190,34 @@ function Registration({ item, reports }: { item: Study; reports: Entry[] }) {
               <span className="pill good">Registered</span>
             </div>
             <p>Generated independent protocol · Infrastructure verification only.</p>
-            <p>Model · {e.selection.model_id}</p>
-            <p>Checkpoint · {e.selection.checkpoint_id}</p>
-            <p>Report · {e.evaluation_id}</p>
+            <div className="counts">
+              {e.report &&
+                Object.entries({
+                  Accuracy: e.report.metrics.accuracy,
+                  "Macro F1": e.report.metrics.macro.f1,
+                }).map(([k, v]) => (
+                  <div key={k}>
+                    <strong>{(100 * v).toFixed(1)}%</strong>
+                    <small>{k}</small>
+                  </div>
+                ))}
+            </div>
+            <details>
+              <summary>Registered identities</summary>
+              {Object.entries({
+                Model: e.selection.model_id,
+                Checkpoint: e.selection.checkpoint_id,
+                Report: e.evaluation_id,
+              }).map(([label, id]) => (
+                <div key={label}>
+                  <Identifier>
+                    {label} · {id}
+                  </Identifier>
+                </div>
+              ))}
+            </details>
             <div className="vrow">
-              <a className="btn primary" href="#library">
+              <a className="btn primary" href={"#library?model=" + e.selection.model_id}>
                 Model registry
               </a>
               <a className="btn" href="#compare">
@@ -220,7 +245,7 @@ function Compare({ reports }: { reports: Entry[] }) {
         <a href="#compare" aria-current="page">
           My experiments
         </a>
-        <a href="#grid">Study #100</a>
+        <a href="#grid">Historical research</a>
       </div>
       <div className="box space stack">
         <div className="between">
@@ -299,6 +324,14 @@ function Compare({ reports }: { reports: Entry[] }) {
                       const m = e.report?.metrics;
                       return (
                         <td key={e.evaluation_id}>
+                          {m && k !== "median_ms" && (
+                            <meter
+                              aria-label={k}
+                              min={0}
+                              max={1}
+                              value={k === "accuracy" ? m.accuracy : m.macro[k]}
+                            />
+                          )}
                           {m
                             ? k === "median_ms"
                               ? m.median_ms.toFixed(2) + " ms"

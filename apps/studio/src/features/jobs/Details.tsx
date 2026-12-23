@@ -1,3 +1,4 @@
+import { Identifier } from "../../app/Controls";
 import { useState } from "react";
 import { state, terminal, type Batch, type Transport } from "../../api/monitor";
 import "./monitor.css";
@@ -137,6 +138,7 @@ export function Details({
             {confirm ? (
               <>
                 <button
+                  className="danger"
                   onClick={() => {
                     setConfirm(false);
                     cancel();
@@ -147,7 +149,7 @@ export function Details({
                 <button onClick={() => setConfirm(false)}>Keep running</button>
               </>
             ) : (
-              <button disabled={disconnected} onClick={() => setConfirm(true)}>
+              <button className="danger" disabled={disconnected} onClick={() => setConfirm(true)}>
                 Cancel job
               </button>
             )}
@@ -210,7 +212,10 @@ export function Details({
                       ? "Lease expired"
                       : "Lease acquired"}
                 </small>
-                <code>{a.attempt_id}</code>
+                <details>
+                  <summary>Attempt ID</summary>
+                  <Identifier>{a.attempt_id}</Identifier>
+                </details>
               </div>
             );
           })}
@@ -229,7 +234,7 @@ export function Details({
                     <div key={label}>
                       <dt>{label}</dt>
                       <dd>
-                        <code>{value}</code>
+                        <Identifier>{value}</Identifier>
                       </dd>
                     </div>
                   ),

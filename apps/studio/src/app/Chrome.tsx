@@ -22,7 +22,7 @@ const groups: [string, [string, string, Glyph][]][] = [
   [
     "Reference",
     [
-      ["results", "Research · #100", "list"],
+      ["results", "Research archive", "list"],
       ["plans", "Feature plans", "tune"],
     ],
   ],
@@ -197,10 +197,10 @@ export function Camera() {
   return (
     <main>
       <div className="heading">
-        <div className="eyebrow">Camera lab / Local tools</div>
-        <h1>{title}</h1>
+        <h1>Camera lab</h1>
         <p className="lead">
-          Camera tools run separately on this computer. Start the recognition app on port 4176.
+          Camera tools run in the separate recognition app. Studio checkpoints and camera sessions
+          are not connected yet.
         </p>
       </div>
       <div className="menuTabs">
@@ -210,18 +210,9 @@ export function Camera() {
           </button>
         ))}
       </div>
-      <div className="box cSetup between">
-        <div>
-          <div className="eyebrow">Browser compatibility</div>
-          <p>Private Studio checkpoints cannot be sent to the camera yet.</p>
-        </div>
-        <a className="btn" href="#library">
-          Model registry
-        </a>
-      </div>
-      <div className="cols space">
-        <div className="box dark stack">
-          <div className="eyebrow">Separate application</div>
+      <div className="box stack">
+        <div className="stack">
+          <div className="eyebrow">Standalone tool · Requires the recognition app on port 4176</div>
           <h2>{title}</h2>
           <p>{detail}</p>
           <div className="vrow">
@@ -235,7 +226,7 @@ export function Camera() {
             </a>
           </div>
         </div>
-        <div className="box stack">
+        <div className="stack">
           <h2>Camera sessions</h2>
           <p>
             Session accuracy stays separate from training validation and independent evaluation.

@@ -6,6 +6,9 @@ Approved 2026-12-22. [GitHub Issues](https://github.com/peterbucci/signlab-platf
 
 [Recovery epic #139](https://github.com/peterbucci/signlab-platform/issues/139) is in progress. The approved interface landed in #138 at `a452bf7`. [#140 local startup](DESKTOP.md) is in progress in an isolated source worktree. Owner review and restart acceptance are required before completion. Keep the existing browser entry point and research storage. Dataset intake, broader workflow changes, integrated Camera Lab and real research stay deferred. #143 owns the offline installer and release qualification.
 
+The desktop usability correction stays inside [#140 / PR #144](https://github.com/peterbucci/signlab-platform/pull/144). Review the same React build in Electron across all seven stages, the resource lists, comparisons, job recovery, reference views and disconnected states. Check populated and incomplete generated experiments at four workspace sizes, including a service restart. Personal Windows review remains a release gate. Camera tools still run separately. No change to dataset authorization, training scope or sealed-test access.
+
+
 ## Implementation order after design approval
 
 The [Version 2 design](DESIGN.md) and [workflow inventory](WORKFLOWS.md) govern implementation. The archive reconciliation for #8 covers public metadata only. #10 still owns private resolution and #11 independent backup. No retirement or bulk migration is authorized.

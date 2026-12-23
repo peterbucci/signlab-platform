@@ -1,3 +1,4 @@
+import { BrowserList, Identifier } from "../../app/Controls";
 import type { Batch, Kind, Source } from "./records";
 import { format } from "./records";
 
@@ -14,7 +15,7 @@ export function Output({ batch, kinds }: { batch: Batch; kinds: Kind[] }) {
             {format(kinds)} · {units.length} streams
           </h2>
         </div>
-        <a href={"#jobs/" + batch.job}>Jobs &amp; lineage ↗</a>
+        <a href={"#jobs/" + batch.job}>Jobs &amp; lineage →</a>
       </div>
       <p>
         {units.filter((u) => u.cached).length} cache hits ·{" "}
@@ -30,8 +31,22 @@ export function Output({ batch, kinds }: { batch: Batch; kinds: Kind[] }) {
           Some streams have no detections. Review coverage before preparing features.
         </p>
       )}
-      <small>Receipt · SHA-256</small>
-      <code>{batch.receipt}</code>
+      <div className="coverage-strip" aria-label="Landmark detection coverage">
+        {units.map((u) => (
+          <label key={u.extraction_id}>
+            Clip {u.ordinal + 1} · {u.stream}
+            <meter min={0} max={u.frames || 1} value={u.detected} />
+            <small>
+              {u.detected} / {u.frames} frames
+            </small>
+          </label>
+        ))}
+      </div>
+      <p>Frame coverage only. Coordinate previews are unavailable for these stored streams.</p>
+      <details>
+        <summary>Receipt · SHA-256</summary>
+        <Identifier>{batch.receipt}</Identifier>
+      </details>
       <div className="units">
         {units.map((u) => (
           <details key={u.extraction_id}>
@@ -48,7 +63,7 @@ export function Output({ batch, kinds }: { batch: Batch; kinds: Kind[] }) {
                 <div key={label}>
                   <dt>{label}</dt>
                   <dd>
-                    <code>{val}</code>
+                    <Identifier>{val}</Identifier>
                   </dd>
                 </div>
               ))}
@@ -118,7 +133,7 @@ export function Coverage({ source: s }: { source: Source }) {
                 <div key={k}>
                   <dt>{k}</dt>
                   <dd>
-                    <code>{v}</code>
+                    <Identifier>{v}</Identifier>
                   </dd>
                 </div>
               ),
@@ -140,57 +155,62 @@ export function Catalog({
   register: (s: Source) => void;
   busy: boolean;
 }) {
-  const waiting = sources.filter((s) => !s.id),
-    available = sources.filter((s) => s.id);
+  const available = sources.filter((s) => s.id);
+  const waiting = sources.filter((s) => !s.id);
   return (
     <>
-      <h2 className="registryCount">Registered versions · {available.length}</h2>
-      <div className="source-grid pair">
-        {available.map((s) => (
-          <section className="box dataCard" key={s.id}>
-            <div className="between">
-              <span className="eyebrow">DS-{s.id?.slice(0, 8)}</span>
-              <span className="pill good">Registered</span>
-            </div>
-            <Coverage source={s} />
-            <details>
-              <summary>
-                Derived outputs · {s.batches.length} batches · {s.features.length} feature sets
-              </summary>
-              {s.features.map((f) => (
-                <p key={f}>
-                  <code>{f}</code>
-                </p>
-              ))}
-              {s.batches.map((b) => (
-                <Output key={b.job} batch={b} kinds={b.streams} />
-              ))}
-            </details>
-            <button className="btn primary space" onClick={() => start(s)}>
-              New experiment with dataset →
-            </button>
-          </section>
-        ))}
+      <div className="between">
+        <h2 className="registryCount">Registered versions · {available.length}</h2>
+        <span>Source review · {waiting.length} ready</span>
       </div>
-      <section className="box">
-        <h2>Source review · {waiting.length} ready</h2>
-        <p>
-          For the generated experiment, run <code>python tools/studio.py prepare-fixtures</code>.
-          Use <code>python tools/studio.py intake</code> only for an authorized inbox. Refresh this
-          page to see the dry run.
-        </p>
-      </section>
-      <div className="source-grid pair">
-        {waiting.map((s) => (
-          <section key={s.digest}>
-            <span className="job-eyebrow">Dry run</span>
-            <Coverage source={s} />
-            <button className="primary" disabled={busy} onClick={() => register(s)}>
-              Register {s.route} version
-            </button>
-          </section>
-        ))}
-      </div>
+      <p>
+        Review the permitted use before registering a source. New inbox imports require the separate
+        intake tools.
+      </p>
+      <BrowserList
+        label="datasets"
+        rows={[...available, ...waiting].map((s) => ({
+          key: s.digest,
+          title: s.dataset,
+          subtitle:
+            (s.route === "video" ? "Video" : "Raw hands") +
+            " · " +
+            s.eligible +
+            " eligible · " +
+            (s.train ? "Development" : "Extraction only"),
+          meta: (s.id ? "Registered" : "Awaiting review") + " · " + (s.id ?? s.digest).slice(0, 8),
+          detail: () => (
+            <>
+              <Coverage source={s} />
+              {s.id ? (
+                <>
+                  <button className="primary" onClick={() => start(s)}>
+                    New experiment with dataset →
+                  </button>
+                  <details>
+                    <summary>
+                      Derived outputs · {s.batches.length} batches · {s.features.length} feature
+                      sets
+                    </summary>
+                    {s.features.map((f) => (
+                      <p key={f}>
+                        <Identifier>{f}</Identifier>
+                      </p>
+                    ))}
+                    {s.batches.map((b) => (
+                      <Output key={b.job} batch={b} kinds={b.streams} />
+                    ))}
+                  </details>
+                </>
+              ) : (
+                <button className="primary" disabled={busy} onClick={() => register(s)}>
+                  Register {s.route} version
+                </button>
+              )}
+            </>
+          ),
+        }))}
+      />
     </>
   );
 }

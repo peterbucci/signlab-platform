@@ -262,7 +262,7 @@ export default function Monitor({
                   aria-current={id === item.job_id ? "page" : undefined}
                 >
                   <strong>
-                    {item.stage} <code>#{item.job_id.slice(0, 6)}</code>
+                    {item.stage} · {new Date(item.created_at).toLocaleDateString()}
                   </strong>
                   <small>
                     {state(item)} · {new Date(item.created_at).toLocaleTimeString("en-GB")}

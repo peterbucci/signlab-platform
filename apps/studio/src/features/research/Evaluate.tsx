@@ -1,3 +1,4 @@
+import { Identifier } from "../../app/Controls";
 import { comparable } from "./comparable";
 import { Workflow, StageHeading, Lineage } from "./Workflow";
 import { useState, useCallback, useEffect, useRef } from "react";
@@ -125,7 +126,6 @@ export function Results({ entry, entries }: { entry: Entry; entries: Entry[] }) 
     <section className="configure score-results">
       <div className="row">
         <div>
-          <span className="job-eyebrow">07 · Registered privately</span>
           <h2>Independent report</h2>
         </div>
         <button onClick={() => download(entry)}>Export generated aggregates</button>
@@ -266,7 +266,7 @@ export function Results({ entry, entries }: { entry: Entry; entries: Entry[] }) 
           TensorFlow: report.runtime.tensorflow,
         }).map(([name, id]) => (
           <p key={name}>
-            {name} · <code>{id}</code>
+            {name} · <Identifier>{id}</Identifier>
           </p>
         ))}
         <a href={"#jobs/" + entry.job.job_id}>Evaluation job and events →</a>
@@ -387,7 +387,6 @@ export function Evaluate({
             current={5}
             labels={{
               5: current ? state(current.job) : run ? "Ready" : "Blocked",
-              6: current?.report ? "Private" : undefined,
             }}
           />
           <p className="fit-disclosure">
@@ -395,10 +394,21 @@ export function Evaluate({
             performance on unseen generated recordings. Training validation, real-world recognition
             and live camera sessions are separate. The sealed test is unavailable.
           </p>
-          <div className="study-grid fit-grid">
+          {current?.report && (
+            <>
+              <div className="between">
+                <h2>Saved results</h2>
+                <a className="btn primary" href={base + "/register"}>
+                  View registration →
+                </a>
+              </div>
+              <Results key={current.evaluation_id} entry={current} entries={data.catalog.entries} />
+            </>
+          )}
+          <div className="study-grid evaluation-grid">
             <div>
               <section className="configure score-control">
-                <span className="job-eyebrow">06 · Independent evaluation</span>
+                <h2>Evaluation setup</h2>
                 {available.length ? (
                   <>
                     <label>
@@ -426,7 +436,6 @@ export function Evaluate({
                           {data.history.dataset?.name} · Configuration {run.ordinal} · Corrected v2
                           · 30 × 126
                           <br />
-                          Run <code>{short(run.job.run_id ?? "")}</code> ·{" "}
                           <a href={"#jobs/" + run.job.job_id}>Training lineage →</a>
                         </small>
                         <label>
@@ -466,7 +475,7 @@ export function Evaluate({
                             Protocol: rule.protocol,
                           }).map(([name, v]) => (
                             <p key={name}>
-                              {name} · <code>{v}</code>
+                              {name} · <Identifier>{v}</Identifier>
                             </p>
                           ))}
                         </details>
@@ -480,7 +489,7 @@ export function Evaluate({
                           Approve this generated independent protocol
                         </label>
                         <button
-                          className="primary"
+                          className={current?.report ? "" : "primary"}
                           disabled={!!active || busy || offline || !consent}
                           onClick={() => void start()}
                         >
@@ -544,17 +553,9 @@ export function Evaluate({
                   update={refresh}
                 />
               )}
-              {current?.report && (
-                <a className="btn primary space" href={base + "/register"}>
-                  View registration →
-                </a>
-              )}
-              <Lineage item={{ ...item, evaluated: own.some((e) => !!e.report) }} />{" "}
             </div>
           </div>
-          {current?.report && (
-            <Results key={current.evaluation_id} entry={current} entries={data.catalog.entries} />
-          )}
+          <Lineage item={{ ...item, evaluated: own.some((e) => !!e.report) }} />
         </>
       )}
     </>

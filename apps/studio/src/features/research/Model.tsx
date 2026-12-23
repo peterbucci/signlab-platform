@@ -1,3 +1,4 @@
+import { Identifier } from "../../app/Controls";
 import { Workflow, StageHeading, Lineage } from "./Workflow";
 import { useEffect, useState } from "react";
 import { request, Unpaired } from "../../api/monitor";
@@ -40,16 +41,9 @@ export function Model({ item, denied }: Props) {
       live = false;
     };
   }, [url, denied]);
-  const base = "#experiments/" + item.experiment_id;
   return (
     <>
-      <StageHeading item={item} index={3}>
-        {workspace?.history.length && workspace.binding ? (
-          <a className="btn primary" href={base + "/train"}>
-            Open Train →
-          </a>
-        ) : null}
-      </StageHeading>{" "}
+      <StageHeading item={item} index={3} />
       {workspace ? (
         <Editor
           item={item}
@@ -140,7 +134,7 @@ function Input({ data }: { data: Workspace }) {
             <div key={label}>
               <dt>{label}</dt>
               <dd>
-                <code>{value}</code>
+                <Identifier>{value}</Identifier>
               </dd>
             </div>
           ))}
@@ -189,7 +183,11 @@ function Graph({ arch, change }: { arch: Architecture; change: (a: Architecture)
       </label>
       <div className="row">
         <span className="tag">{same(arch, original) ? "Verified preset" : "Custom settings"}</span>
-        <code>{arch.id}</code>
+      </div>
+      <div className="architecture" aria-label="Model input and output">
+        <span>30 × 126</span>
+        <span>{families[arch.id][0]}</span>
+        <span>5 classes</span>
       </div>
       <p>{families[arch.id][1]}</p>
       {fixed ? (
@@ -310,13 +308,13 @@ function Editor({
         item={{ ...item, configured: !!latest }}
         current={3}
         labels={{ 3: state }}
-        limit={!ready || !latest ? 3 : undefined}
+        limit={!ready || !saved ? 3 : undefined}
       />
       <div className="study-grid">
         <div>
           <section className="configure">
             <div className="row">
-              <span className="job-eyebrow">04 · Model</span>
+              <h2>Architecture</h2>
               <span className="tag" role="status">
                 {saved
                   ? "Saved version " + latest.ordinal
@@ -333,14 +331,6 @@ function Editor({
                     {issue(arch, schedule) ? "—" : parameters(arch).toLocaleString("en-US")}
                   </strong>
                   <small>Estimated parameters</small>
-                </div>
-                <div>
-                  <strong>30 × 126</strong>
-                  <small>Required input</small>
-                </div>
-                <div>
-                  <strong>5 classes</strong>
-                  <small>Full clip only</small>
                 </div>
               </div>
               <h2>Run settings</h2>
@@ -388,28 +378,25 @@ function Editor({
                 Could not confirm this save. Reload to check for changed inputs or newer versions.
               </p>
             )}
-            <button className="primary" disabled={disabled} onClick={() => void submit()}>
-              {busy ? "Checking input…" : "Save configuration"}
-            </button>
-          </section>
-          <section className="next-step">
-            <span className="job-eyebrow">Support</span>
-            <h2>Train from a saved version</h2>
-            <p>
-              Open Train to review saved settings, choose a seed schedule and start a private CPU
-              job. Draft edits are excluded.
-            </p>
-            <small>
-              Browser inference is unverified for new configurations. The earlier Dense browser
-              export has separate approval. A save creates no weights.
-            </small>
+            <div className="actions">
+              {saved && ready && (
+                <a className="btn primary" href={"#experiments/" + item.experiment_id + "/train"}>
+                  Open Train →
+                </a>
+              )}
+              <button
+                className={saved ? "" : "primary"}
+                disabled={disabled}
+                onClick={() => void submit()}
+              >
+                {busy ? "Checking input…" : "Save configuration"}
+              </button>
+            </div>
           </section>
         </div>
         <div>
-          <Lineage item={{ ...item, configured: !!latest }} />
           <Input data={data} />
           <section>
-            <span className="job-eyebrow">Version history</span>
             <h2>Saved configurations · {data.history.length}</h2>
             {!latest ? (
               <p>Your first save pins this input, graph and run settings together.</p>
@@ -422,10 +409,6 @@ function Editor({
                       {v.inherited ? "Inherited · " : ""}Seeds {v.options.training.seeds.join(", ")}{" "}
                       · {v.options.training.epochs} epochs
                     </small>
-                    <small>
-                      <code>{v.id.slice(0, 8)}</code> · Input{" "}
-                      <code>{v.processed_id.slice(0, 8)}</code>
-                    </small>
                   </div>
                   <button disabled={busy} onClick={() => open(v)}>
                     Open version {v.ordinal}
@@ -437,17 +420,24 @@ function Editor({
               <details>
                 <summary>Version {selected.ordinal} identity</summary>
                 <p>
-                  Configuration <code>{selected.id}</code>
+                  Configuration <Identifier>{selected.id}</Identifier>
                 </p>
                 <p>
-                  SHA-256 <code>{selected.sha256}</code>
+                  SHA-256 <Identifier>{selected.sha256}</Identifier>
                 </p>
                 <p>
-                  Prepare job <code>{selected.job}</code>
+                  Prepare job <Identifier>{selected.job}</Identifier>
+                </p>
+                <p>
+                  Processed version <Identifier>{selected.processed_id}</Identifier>
                 </p>
               </details>
             )}
           </section>
+          <p>
+            Train uses saved configurations only. Browser inference is unverified for new models.
+          </p>
+          <Lineage item={{ ...item, configured: !!latest }} />
         </div>
       </div>
     </>

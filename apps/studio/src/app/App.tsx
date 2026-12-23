@@ -106,7 +106,7 @@ export function App() {
       <Chrome route={section} items={items} current={selected} status={status} />
       {camera && <Camera />}
       {/* Keep drafts, preview files and in-progress edits intact across navigation. */}
-      <Workspace hidden={!plans} />
+      <Workspace experiments={items} hidden={!plans} />
       {research && (
         <LoadBoundary key="research">
           <Suspense fallback={loading}>
@@ -127,6 +127,10 @@ export function App() {
       )}
       {study && (
         <main className="results">
+          <div className="between heading">
+            <strong>Research archive · Historical development validation</strong>
+            <a href="#compare">Current experiments →</a>
+          </div>
           <nav className="study-links" aria-label="Results by study">
             {studies.map((s) => (
               <a

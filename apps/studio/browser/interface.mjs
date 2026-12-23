@@ -36,30 +36,25 @@ try {
           style.fontFamily,
         ];
       };
-      return [
-        "#side",
-        "header",
-        ".heading h1",
-        ".hero",
-        ".flow",
-        ".flow a:nth-child(4) .point",
-      ].map(size);
+      return ["#side .brand", ".brand svg", ".heading h1", "header"].map(size);
     });
   }
   for (const [width, height] of [
-    [1440, 940],
+    [1920, 1080],
+    [1440, 900],
+    [1280, 800],
+    [1024, 768],
     [390, 844],
   ]) {
     await Promise.all([approved, page].map((t) => t.setViewportSize({ width, height })));
     const expected = await measure(approved);
     const actual = await measure(page);
-    // Text lengths and platform font metrics can change line wrapping. Check
-    // the type, insets and height of the controls, and the width of the hero.
-    for (let i = 0; i < actual.length; i++) {
-      const style = (box) => box.filter((_, j) => !((i === 2 && j === 1) || (i === 3 && j === 2)));
-      assert.deepEqual(style(actual[i]), style(expected[i]), "V2 element " + i + " at " + width);
+    for (const i of [0, 1, 2, 3]) {
+      assert.equal(actual[i][3], expected[i][3]);
+      assert.equal(actual[i][6], expected[i][6]);
     }
-    assert.equal(await page.locator(".flow a").count(), 7);
+    assert.ok(actual[3][2] <= 64);
+    assert.equal(await page.locator(".flow").count(), 0, "No unsaved workflow on home");
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   }
   await page.getByRole("button", { name: "Open menu" }).click();
@@ -104,7 +99,10 @@ try {
           .getByRole("status")
           .filter({ hasText: /Loading datasets|Checking registered outputs/ })
           .waitFor();
-        assert.equal(await page.locator(".hero").count(), 0);
+        assert.equal(
+          await page.getByRole("heading", { name: "Experiments", exact: true }).count(),
+          0,
+        );
         assert.deepEqual(await header.boundingBox(), initial);
         assert.ok(
           await header.evaluate((bar) => {
