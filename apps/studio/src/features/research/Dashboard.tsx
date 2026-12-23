@@ -156,7 +156,7 @@ export function Dashboard({
               )}
               {items.map((item, index) => {
                 const step = progress(item);
-                const source = sources.find((s) => s.id === item.version_id);
+                const source = sources.find((s) => s.id !== null && s.id === item.version_id);
                 return (
                   <a
                     key={item.id}

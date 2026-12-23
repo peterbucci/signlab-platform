@@ -511,7 +511,7 @@ export default function Research({ hash }: { hash: string }) {
           <Prepare
             key={item.id}
             item={item}
-            source={data.sources.find((s) => s.id === item.version_id)}
+            source={data.sources.find((s) => s.id !== null && s.id === item.version_id)}
             denied={deny}
           />
         ) : item ? (
