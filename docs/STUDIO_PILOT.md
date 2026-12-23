@@ -57,6 +57,14 @@ qualification sources outside the allowlist. Keep all sealed inputs closed.
    generated independent protocols only. Keep that gate. End the real pilot at
    Train with a verified private checkpoint and development validation.
 
+**Scale check on the accepted revision.** Using invented identifiers and the class
+counts above, the offline checker accepted 3,182 metadata rows and verified the
+split receipt. It rejected overlap, duplicates, changed order and missing sessions
+on the generic route. Studio's development partitions and job progress accepted
+63 rows and rejected both 64 and 3,182. The corrected A plan digest matched #99.
+Only metadata was exercised. The projected feature tensor alone would occupy
+48,111,840 bytes before packaging. Full pipeline capacity still needs verification.
+
 ## Approval sequence
 
 1. Prove the integration on generated inputs at the target scale, including

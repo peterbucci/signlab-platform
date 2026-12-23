@@ -9,8 +9,8 @@ private run, independent report and comparable duplicate.
 
 ## Standalone editor and reviewed studies
 
-Use this option only for frontend work. It shares port 5180 with the full stack
-and cannot run pipeline jobs alone. Open `apps/studio` with Node 24.20.0 and npm 11.19.0.
+Use this option only for frontend work. It shares port 5180 with the full stack and cannot run
+pipeline jobs alone. Open `apps/studio` with Node 24.20.0 and npm 11.19.0.
 
 ```sh
 npm ci
@@ -30,8 +30,8 @@ The [workspace rehearsal](../../docs/INTAKE.md) uses generated fixtures. Run
 verified features from a reviewed grouped split. [Open Model](../../docs/MODEL_STAGE.md) on a
 corrected v2 build to configure one of seven graphs and save a version.
 [Open Train](../../docs/TRAIN.md) to queue seeds, inspect epoch history and trace a verified private
-checkpoint. Open [Evaluate](../../docs/STUDIO_EVALUATION.md) from the run for
-generated independent reports. Release approval remains separate.
+checkpoint. Open [Evaluate](../../docs/STUDIO_EVALUATION.md) from the run for generated independent
+reports. Release approval remains separate.
 
 ## Jobs & lineage
 
