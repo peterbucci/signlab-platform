@@ -63,6 +63,7 @@ class SourceView(Pin):
     use: Literal["extraction"]
     eligible: int
     unmatched: int
+    missing_files: int
     excluded: int
     duplicates: int
     grouped: int

@@ -83,6 +83,12 @@ export function Coverage({ source: s }: { source: Source }) {
           </div>
         ))}
       </div>
+      {s.excluded > 0 && (
+        <small>
+          Excluded · {s.missing_files} unavailable files, {s.excluded - s.missing_files} videos
+          without confirmed groups
+        </small>
+      )}
       <div className="actions">
         {Object.entries(s.classes).map(([label, n]) => (
           <span className="tag" key={label}>

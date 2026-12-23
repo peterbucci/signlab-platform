@@ -31,6 +31,7 @@ class Offer(Wire):
     route: Literal["raw", "video"]
     duplicates: int = Field(ge=0)
     excluded: int = Field(ge=0)
+    missing_files: int = Field(ge=0)
     unmatched: int = Field(ge=0)
     clips: list[SourceRef] = Field(min_length=1, max_length=63)
 

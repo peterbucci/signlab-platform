@@ -203,6 +203,7 @@ function Guide({
             <label>
               Dataset version
               <select
+                aria-label="Dataset version"
                 value={version}
                 disabled={active}
                 onChange={(e) => {
@@ -303,7 +304,9 @@ function Guide({
                     {item.job?.failed?.length
                       ? "Failed clips " +
                         item.job.failed.map((n) => n + 1).join(", ") +
-                        ". Check source hashes and task files. "
+                        ". Check source hashes and task files. Up to " +
+                        item.job.failed.length * streams.length +
+                        " streams to retry. "
                       : "Check the worker and approved inputs. "}
                     Retry revalidates cached streams and computes only missing units.
                   </p>

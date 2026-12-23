@@ -121,3 +121,15 @@ def test_invalid_arrays() -> None:
         np.save(f, a)
         with pytest.raises(ValueError):
             points(f.getvalue())
+
+
+def test_manifest_size_separate_from_smoke(tmp_path: Path) -> None:
+    from signlab_worker.runner import persist
+
+    data = b"a" * 9000
+    with pytest.raises(ValueError):
+        persist(tmp_path, data)
+    key = persist(tmp_path, data, limit=131072)
+    assert (tmp_path / key).read_bytes() == data
+    with pytest.raises(ValueError):
+        persist(tmp_path, b"x" * 131073, limit=131072)

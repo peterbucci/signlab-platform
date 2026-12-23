@@ -13,6 +13,7 @@ The first build needs network access for base images and locked packages. Open
 Stop any existing dev server on those two ports first. The launcher waits for all four
 health checks and returns with the containers running.
 
+- Open [Experiments](http://127.0.0.1:5180/#experiments) for [dataset review and extraction](INTAKE.md). No sources are scanned by startup.
 - Studio serves its production build. Pair [Jobs & lineage](MONITOR.md) with
   `python tools/studio.py pair` in an interactive terminal. Existing views still read local plans and reviewed
   aggregates. The Local recognition link opens a separate tab on port 4176. Run that tool
@@ -21,8 +22,8 @@ health checks and returns with the containers running.
   the API starts. Readiness requires the expected migration version through a reader login.
   PostgreSQL stays private to Compose and stores metadata on a named volume.
 - One worker polls once per second with a maximum of one active task, one CPU, one native
-  thread per configured library, 256 MiB and 32 processes/threads. Its health check requires
-  a recent successful exchange. Training, extraction and camera runtimes stay outside this image.
+  thread per configured library, 768 MiB and 128 processes/threads. Its health check requires
+  a recent successful exchange. The locked intake group adds CPU extraction. Training and camera runtimes stay outside this image.
 - The launcher keeps database credentials and a catalog token in a local user profile outside
   Git. Each launch rotates the synthetic service token. No dotenv file, host
   mounts, credentials in client code or private artifacts are required. Avoid publishing

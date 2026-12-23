@@ -1,6 +1,6 @@
 # SignLab Studio
 
-For Studio with FastAPI, PostgreSQL and the synthetic worker, run `python tools/studio.py` from the
+For Studio with FastAPI, PostgreSQL and the intake worker, run `python tools/studio.py` from the
 repository root. See [stack verification](../../docs/STACK.md). The Local recognition link uses the
 separate [camera launcher](../demo/README.md) at its default port 4176.
 
@@ -14,13 +14,21 @@ npm run dev
 Visit [http://127.0.0.1:5180](http://127.0.0.1:5180). After installation, editing and preview
 inspection work offline. The browser loads no ML runtime and sends no recordings or landmarks.
 
+## Experiments and Datasets
+
+The [workspace rehearsal](../../docs/INTAKE.md) uses generated fixtures. Run
+`python tools/studio.py fixtures`, then `python tools/studio.py pair` and open
+[Experiments](http://127.0.0.1:5180/#experiments). Install the pinned MediaPipe tasks with
+`python tools/studio.py tasks` before extracting video. Prepare through Register remain
+disconnected.
+
 ## Jobs & lineage
 
 Use the full stack and run `python tools/studio.py pair` in an interactive terminal.
 [Connect Studio](http://127.0.0.1:5180/#jobs) and choose **Run synthetic check**.
 [Monitoring and verification](../../docs/MONITOR.md) explains real worker progress, reconnection,
 the offline shell and the isolated Playwright check. Vite alone cannot reach the private services.
-No real ML stages are available in this view.
+The same monitor follows raw registration and MediaPipe jobs.
 
 ## Compare model results
 

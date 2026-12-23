@@ -20,7 +20,6 @@ page.on("response", (r) => {
 page.setDefaultTimeout(18000);
 const btn = (name) => page.getByRole("button", { name, exact: true });
 const title = (name) => page.getByRole("heading", { name, exact: true });
-const exact = (name) => page.getByText(name, { exact: true });
 const click = async (name) => btn(name).click();
 const nav = async (name) => page.getByRole("link", { name, exact: true }).click();
 const shot = async (name) => {
@@ -75,7 +74,7 @@ try {
     409,
   );
   await page.goto(original);
-  const dataset = page.getByLabel("Dataset version", { exact: true });
+  const dataset = page.getByRole("combobox", { name: "Dataset version" });
   await dataset.selectOption(raw.id);
   assert.ok(await page.getByLabel("Pose", { exact: true }).isDisabled());
   await page.getByLabel("Hands", { exact: true }).check();
@@ -84,6 +83,7 @@ try {
   await shot("02-configuration");
   await click("Register landmarks");
   await title("Hands · 8 streams").waitFor();
+  console.log("Raw job published eight streams");
   await page.reload();
   await title("Hands · 8 streams").waitFor();
   assert.equal(posts, 1);
@@ -110,6 +110,7 @@ try {
   await page.locator(".job-state.cancelled").waitFor();
   await btn("Retry extraction").waitFor();
   assert.equal((await api("datasets")).find((s) => s.id === video.id).batches.length, 0);
+  console.log("Cancellation verified, starting retry");
   await click("Retry extraction");
   await page.locator(".job-state.running").waitFor();
   await page.getByRole("progressbar").waitFor();

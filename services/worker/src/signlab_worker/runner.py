@@ -72,8 +72,10 @@ def stage(job: Claim, report: Callable[[int, int], None] | None = None) -> bytes
     return receipt.model_dump_json().encode()
 
 
-def persist(root: Path, data: bytes) -> str:
+def persist(root: Path, data: bytes, *, limit: int = 4096) -> str:
     """Publish immutable bytes without replacing any existing result."""
+    if not 0 < len(data) <= limit:
+        raise ValueError
     digest = hashlib.sha256(data).hexdigest()
     final = root / digest
     with NamedTemporaryFile(dir=root, suffix=".partial", delete=False) as out:
@@ -92,7 +94,7 @@ def persist(root: Path, data: bytes) -> str:
             if final.is_symlink() or not final.is_file():
                 raise ValueError
         with final.open("rb") as source:
-            if source.read(4097) != data:
+            if source.read(len(data) + 1) != data:
                 raise ValueError
         if os.name == "posix":
             directory = os.open(root, os.O_RDONLY)
@@ -172,7 +174,11 @@ def consume_once() -> None:
             return
     post(route + "heartbeat", ticket)
     try:
-        digest = persist(Path(os.environ["SIGNLAB_RESULTS"]), data)
+        digest = persist(
+            Path(os.environ["SIGNLAB_RESULTS"]),
+            data,
+            limit=131072 if isinstance(job, IntakeClaim) else 4096,
+        )
     except OSError:
         fail(Failure(token=job.token, reason="transient"))
         return

@@ -30,6 +30,7 @@ export interface Source {
   eligible: number;
   duplicates: number;
   excluded: number;
+  missing_files: number;
   unmatched: number;
   grouped: number;
   classes: Record<string, number>;

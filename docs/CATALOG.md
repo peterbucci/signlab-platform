@@ -15,7 +15,7 @@ use local plans and reviewed resources. The authenticated API is available indep
 | `signlab` | Owner used for migrations, operator imports and recovery. PostgreSQL has no host port. |
 | `signlab_reader` | API login. SELECT on catalog projections, reviewed reports and migration history. No writes, raw configuration, source aliases or filesystem access. |
 | `signlab_dispatch` | Execute only the [queue functions](JOBS.md). No direct table grants. |
-| Synthetic worker | A separate token rotates on launch. It can exchange synthetic tasks and cannot query the catalog. |
+| Worker | A separate token rotates on launch. It can offer reviewed sources and exchange tasks. It cannot query the catalog. |
 
 Never publish the credential file, Compose environment dumps or database backups. If the
 named volume already exists and the file is absent, startup stops. Restore the matching
@@ -41,6 +41,7 @@ of the previous revision for rollback. Preserve the original volume during recov
 | [004](../packages/storage/migrations/004_identity_guards.sql) | Frozen historical evidence, model and artifact pins, source consistency and historical job rejection |
 | [005](../packages/storage/migrations/005_durable_jobs.sql) | Durable jobs, bounded attempts, ordered events and fenced synthetic publication |
 | [006](../packages/storage/migrations/006_job_progress.sql) | Bounded progress samples, pruning watermark and scoped event replay |
+| [007](../packages/storage/migrations/007_workspace.sql) | Reviewed raw versions, Studio revisions, extraction batches and stream membership |
 
 ```mermaid
 flowchart TD
@@ -169,4 +170,4 @@ research bytes. Independent private artifact backup and recovery remain with #11
 
 ## Next step
 
-See [durable jobs](JOBS.md) for attempt fencing, receipt verification and [progress recovery](MONITOR.md). #23 must expose raw versions independently of the processed dataset projection.
+See [durable jobs](JOBS.md) for attempt fencing, receipt verification and [progress recovery](MONITOR.md). [Studio](INTAKE.md) lists raw versions independently of the processed dataset projection.

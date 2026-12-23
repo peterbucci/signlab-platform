@@ -17,7 +17,7 @@ Check which frames reach the detector and which decisions reach the user.
 
 ## Where code belongs
 
-The table below describes target responsibilities. See the [development baseline](docs/DEVELOPMENT.md), [private stack](docs/STACK.md) and [catalog](docs/CATALOG.md) for current commands. FastAPI serves persistent PostgreSQL metadata. The synthetic worker consumes [durable jobs](docs/JOBS.md). Studio [replays progress](docs/MONITOR.md) for synthetic work. Managed ML stages and the training UI remain planned. Keep storage and research CLIs independent.
+The table below describes target responsibilities. See the [development baseline](docs/DEVELOPMENT.md), [private stack](docs/STACK.md) and [catalog](docs/CATALOG.md) for current commands. FastAPI serves persistent PostgreSQL metadata. The worker consumes [durable jobs](docs/JOBS.md). Studio [replays progress](docs/MONITOR.md) for [intake](docs/INTAKE.md) and synthetic work. Managed training and evaluation remain planned. Keep storage and research CLIs independent.
 
 Build the two target user-facing applications (public SignLab website and private SignLab Studio) and services independently in one repository. Until #87 and #114 are accepted, preserve the existing standalone local tools as a transitional entry point. Add paths incrementally as needed.
 

@@ -95,7 +95,7 @@ def inspect(root: Path, store: LocalStore, review: Review, alias: str) -> Offer:
     sessions: dict[str, str] = {}
     sources: list[Source] = []
     pins: dict[str, str] = {}
-    duplicate = excluded = unmatched = 0
+    duplicate = excluded = unmatched = missing_files = 0
     for entry in review.clips:
         signer, session = group(entry.signer), group(entry.session)
         if session and signer and sessions.setdefault(session, signer) != signer:
@@ -105,6 +105,7 @@ def inspect(root: Path, store: LocalStore, review: Review, alias: str) -> Offer:
         try:
             file = source_path(root, entry.file)
         except FileNotFoundError:
+            missing_files += 1
             excluded += 1
             continue
         if not 0 < file.stat().st_size <= 64 * 1024 * 1024:
@@ -152,6 +153,7 @@ def inspect(root: Path, store: LocalStore, review: Review, alias: str) -> Offer:
         use="extraction",
         duplicates=duplicate,
         excluded=excluded,
+        missing_files=missing_files,
         unmatched=unmatched,
         clips=clips,
     )

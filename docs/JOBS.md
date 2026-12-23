@@ -71,7 +71,7 @@ a camera session.
 
 These references are closed synthetic identifiers. No user-supplied path, script,
 private model or participant file can be selected. The local Compose worker processes
-one job at a time with one CPU, 256 MiB, 32 processes/threads and one thread per native
+one job at a time with one CPU, 768 MiB, 128 processes/threads and one thread per native
 library. It polls once a second, renews every four seconds during computation and checks
 ownership before staging. Errors are bounded codes. There is no buffered log stream.
 
@@ -112,7 +112,7 @@ single-operator development system.
 The worker writes a temporary receipt on `signlab-studio-dev_job-results`, flushes and
 syncs it, installs the SHA-256 name without replacement and verifies the bytes. Linux
 uses a same-volume hard link and directory sync. Windows uses a no-replace rename.
-The API sees only this dedicated synthetic volume read-only. It checks bounded canonical
+The API verifies receipts on the read-only results volume. It checks bounded canonical
 bytes, digest, job, attempt, input fingerprint and output shape. The final locked transaction
 registers the artifact and verified observation, ends the attempt and records success.
 A filesystem entry alone is never a published output. Replaying completion after a lost
@@ -137,10 +137,9 @@ ordered lifecycle after restoring the synthetic dump into a new database.
 
 - **#21** adds [Jobs & lineage](MONITOR.md), browser pairing, retained progress and
   replay. #110 can link to the monitor by job UUID and reuse the same event reader.
-- **#23** must register and browse raw dataset versions independently of preprocessing.
-  The current `dataset_summary` joins preprocessing and lists derived outputs. Add a raw
-  projection keyed by dataset version with provenance, permissions and coverage. Test
-  zero and multiple derived outputs with one visible version in either case.
+- **#23** adds [studio-extract/1](INTAKE.md) separately from the five operator smoke
+  tasks. The worker uses the existing lease and event routes. Only a complete verified
+  manifest can publish a stream batch under the revision's original permissions.
 - **Later stages** need versioned real handlers and foreign keys to authorized source
   versions, extraction inputs, feature plans, splits, configurations and approved models.
   Add attempt-scoped output manifests for multiple files, real checkpoint pins, evaluation
