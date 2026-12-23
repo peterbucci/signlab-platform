@@ -71,10 +71,17 @@ with psycopg.connect() as db, tempfile.TemporaryDirectory() as scratch:
                 raise AssertionError("Unexpected reader privileges")
 
     for role, forbidden in {
-        "signlab_reader": ["SELECT job_claim()", "SELECT * FROM job_event"],
+        "signlab_reader": [
+            "SELECT job_claim()",
+            "SELECT * FROM job_event",
+            "SELECT job_recent()",
+            "SELECT job_feed(gen_random_uuid(),NULL)",
+        ],
         "signlab_dispatch": [
             "SELECT * FROM training_run",
             "SELECT * FROM job_attempt",
+            "SELECT * FROM job_progress",
+            "DELETE FROM job_event",
             "UPDATE execution_job SET status='queued'",
             "DELETE FROM artifact",
             "SELECT end_attempt(null::execution_job, 'cancelled')",

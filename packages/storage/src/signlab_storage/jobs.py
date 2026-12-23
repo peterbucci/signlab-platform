@@ -11,7 +11,16 @@ from psycopg.types.json import Jsonb
 from .catalog import Database
 from .records import StorageError
 
-Operation = Literal["job_status", "job_submit", "job_cancel", "job_claim", "job_exchange"]
+Operation = Literal[
+    "job_status",
+    "job_submit",
+    "job_cancel",
+    "job_claim",
+    "job_exchange",
+    "job_report",
+    "job_feed",
+    "job_recent",
+]
 
 
 def grant_dispatch(db: Database, password: str) -> None:
@@ -24,7 +33,9 @@ def grant_dispatch(db: Database, password: str) -> None:
     db.execute("GRANT USAGE ON SCHEMA public TO signlab_dispatch")
     db.execute("""
         GRANT EXECUTE ON FUNCTION job_submit(text,jsonb), job_status(uuid), job_cancel(uuid),
-            job_claim(), job_exchange(uuid,uuid,text,text,integer) TO signlab_dispatch
+            job_claim(), job_exchange(uuid,uuid,text,text,integer),
+            job_feed(uuid,bigint), job_report(uuid,uuid,integer,integer), job_recent()
+            TO signlab_dispatch
     """)
 
 

@@ -52,6 +52,17 @@ export interface Failure {
   readonly reason: "transient" | "handler_error" | "invalid_output";
 }
 
+export interface JobEvent {
+  readonly seq: number;
+  readonly ordinal: number | null;
+  readonly attempt_id: string | null;
+  readonly occurred_at: string;
+  readonly kind: "submitted" | "claimed" | "progress" | "expired" | "cancelled" | "transient" | "invalid_output" | "handler_error" | "succeeded";
+  readonly status: "queued" | "running" | "cancelled" | "failed" | "succeeded";
+  readonly completed: number | null;
+  readonly total: number | null;
+}
+
 export interface Preparation {
   readonly format: "signlab-job/1";
   readonly handler: "synthetic";
@@ -61,7 +72,15 @@ export interface Preparation {
   readonly stage: "preprocessing";
   readonly extraction_id: "fixture:points:1";
   readonly plan: "fixture:deltas:1";
+  readonly pace_ms?: number;
   readonly split_id: "fixture:split:1";
+}
+
+export interface Progress {
+  readonly token: string;
+  readonly format: "signlab-progress/1";
+  readonly completed: number;
+  readonly total: number;
 }
 
 export interface Receipt {

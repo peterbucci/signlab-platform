@@ -69,6 +69,11 @@ def test_parity(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
             return json.dumps(
                 {"job_id": key, "attempt_id": key, "token": key, "request": task}
             ).encode()
+        if route.endswith("/progress"):
+            progress = json.loads(data)
+            assert progress["format"] == "signlab-progress/1"
+            assert progress["completed"] in (1, 4) and progress["total"] == 4
+            return b""
         if route.endswith("/heartbeat"):
             assert json.loads(data) == {"token": key}
             return b""
@@ -80,7 +85,13 @@ def test_parity(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
 
     monkeypatch.setattr(runner, "post", reply)
     runner.consume_once()
-    assert calls == ["/queue/claim", f"/queue/{key}/heartbeat", f"/queue/{key}/complete"]
+    assert calls == [
+        "/queue/claim",
+        f"/queue/{key}/progress",
+        f"/queue/{key}/progress",
+        f"/queue/{key}/heartbeat",
+        f"/queue/{key}/complete",
+    ]
 
 
 def test_no_clobber(tmp_path: Path) -> None:

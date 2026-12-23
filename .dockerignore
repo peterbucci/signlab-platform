@@ -5,6 +5,9 @@
 !apps/studio/tsconfig.json
 !apps/studio/vite.config.ts
 !apps/studio/index.html
+!apps/studio/monitor.conf
+!apps/studio/monitor-sw.js
+!packages/contracts/jobs/types.ts
 !apps/studio/src/**/*.ts
 !apps/studio/src/**/*.tsx
 !apps/studio/src/**/*.css
@@ -25,6 +28,7 @@
 !services/api/src/signlab_api/*.py
 !services/api/tests/test_api.py
 !services/api/tests/test_catalog.py
+!services/api/tests/test_monitor.py
 !packages/storage/src/signlab_storage/*.py
 !packages/storage/migrations/*.sql
 !packages/contracts/desktop/desktop-pos-vel-30-v1.json

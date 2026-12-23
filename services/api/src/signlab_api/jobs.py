@@ -20,6 +20,7 @@ from signlab_contracts.jobs import (
     Failure,
     Job,
     JobRequest,
+    Progress,
     Receipt,
     Ticket,
     fingerprint,
@@ -88,7 +89,7 @@ def submit(
     request: Job,
     idempotency_key: Annotated[str, Header(pattern="^[A-Za-z0-9_-]{1,96}$")],
 ) -> Status:
-    return known(query(jobs.submit, idempotency_key, request.model_dump()))
+    return known(query(jobs.submit, idempotency_key, request.model_dump(exclude_defaults=True)))
 
 
 @operator.get("/{job_id}")
@@ -112,6 +113,14 @@ def exchange(job_id: UUID, proof: Ticket, action: str, *args: object) -> dict[st
     if not row:
         raise HTTPException(409, "lease_lost")
     return row
+
+
+@worker.post("/{job_id}/progress")
+def progress(job_id: UUID, update: Progress) -> Status:
+    row = query(jobs.call, "job_report", job_id, UUID(update.token), update.completed, update.total)
+    if not row:
+        raise HTTPException(409, "lease_lost")
+    return known(row)
 
 
 @worker.post("/{job_id}/heartbeat")
