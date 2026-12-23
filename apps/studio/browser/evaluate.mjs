@@ -224,10 +224,26 @@ try {
   await title("Independent reports").waitFor();
   assert.equal(await page.locator(".compareRows tbody tr").first().locator("td").count(), 2);
   await shot("50-studio-comparison");
-  await page.goto(root + "/#experiments/" + fork.experiment_id + "/register");
-  await page.getByText("Report · " + entry.evaluation_id, { exact: true }).waitFor();
+  await page.goto(root + "/#experiments/" + fork.experiment_id + "/evaluate");
+  await link("View registration →");
+  // The expanded independent report repeats its identity in its own provenance.
+  // Verify the visible registration summary, including the pinned checkpoint.
+  const registration = async () => {
+    await title("Registration").waitFor();
+    for (const [label, id] of [
+      ["Report", entry.evaluation_id],
+      ["Checkpoint", entry.selection.checkpoint_id],
+      ["Model", entry.selection.model_id],
+    ]) {
+      await page
+        .getByText(label + " · " + id, { exact: true })
+        .filter({ visible: true })
+        .waitFor();
+    }
+  };
+  await registration();
   await page.reload();
-  await page.getByText("Report · " + entry.evaluation_id, { exact: true }).waitFor();
+  await registration();
   await shot("51-studio-registration");
   await link("Jobs & lineage");
   await title("Recent jobs").waitFor();
