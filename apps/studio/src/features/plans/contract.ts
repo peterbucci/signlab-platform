@@ -1,6 +1,6 @@
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js";
-import Ajv from "ajv";
+import { validStructure } from "virtual:studio-validators";
 import generated from "../../../../../packages/contracts/features/presets.json";
 import schema from "../../../../../packages/contracts/features/schema.json";
 import type { FeaturePlan, Group, Preview } from "../../../../../packages/contracts/features/types";
@@ -8,13 +8,6 @@ import type { FeaturePlan, Group, Preview } from "../../../../../packages/contra
 export type { FeaturePlan, Group, Preview };
 export const fields = schema.properties;
 export const groupFields = schema.$defs.Group.properties;
-// Studio always edits fully expanded plans. Python also accepts omitted defaults on input.
-const validStructure = new Ajv().compile<FeaturePlan>({
-  ...schema,
-  required: Object.keys(fields),
-  $defs: { Group: { ...schema.$defs.Group, required: Object.keys(groupFields) } },
-});
-
 export function isPlan(value: unknown): value is FeaturePlan {
   return validStructure(value) && !problem(value);
 }

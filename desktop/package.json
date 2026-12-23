@@ -1,0 +1,7 @@
+{
+  "name": "signlab-studio",
+  "productName": "SignLab Studio",
+  "private": true,
+  "version": "0.1.0",
+  "main": "main.cjs"
+}

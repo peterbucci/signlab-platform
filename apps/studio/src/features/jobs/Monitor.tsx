@@ -118,7 +118,13 @@ export default function Monitor({ hash }: { hash: string }) {
   );
 
   useEffect(() => {
-    if (access !== "ready" || !("serviceWorker" in navigator) || !import.meta.env.PROD) return;
+    if (
+      window.signlabDesktop ||
+      access !== "ready" ||
+      !("serviceWorker" in navigator) ||
+      !import.meta.env.PROD
+    )
+      return;
     void navigator.serviceWorker
       .register("/monitor-sw.js")
       .then(() => navigator.serviceWorker.ready)

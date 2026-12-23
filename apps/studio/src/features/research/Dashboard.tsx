@@ -50,11 +50,15 @@ export function Dashboard({
   current,
   sources,
   create,
+  sample,
+  busy,
   children,
 }: {
   items: Study[];
   current?: Study;
   sources: Source[];
+  sample?: () => void;
+  busy?: boolean;
   create?: () => void;
   children?: ReactNode;
 }) {
@@ -71,7 +75,15 @@ export function Dashboard({
               : "Connect to load your private experiments and resources."}
           </p>
         </div>
-        <button className="btn primary" disabled={!create} onClick={create}>
+        {sample && (
+          <div className="stack">
+            <button className="btn" disabled={busy} onClick={sample}>
+              {busy ? "Preparing sample…" : "Create sample experiment"}
+            </button>
+            <small>Generated data · workflow checks only</small>
+          </div>
+        )}
+        <button className="btn primary" disabled={!create || busy} onClick={create}>
           <Icon name="plus" />
           New experiment
         </button>

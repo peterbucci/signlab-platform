@@ -418,6 +418,54 @@ export default function Research({ hash }: { hash: string }) {
     if (item) sessionStorage.setItem("signlab.lastExperiment", item.experiment_id);
   }, [item]);
   const create = data && !pair ? () => open(true) : undefined;
+  const desktop = window.signlabDesktop;
+  const sample = desktop
+    ? () =>
+        act(async () => {
+          const pending = "studio.pendingSample";
+          const experiment_id = localStorage.getItem(pending) ?? crypto.randomUUID();
+          localStorage.setItem(pending, experiment_id);
+          const result = await desktop.sample();
+          if (result.error) {
+            setError(result.error);
+            return;
+          }
+          const find = async () => {
+            const rows = (await request<Source[]>("datasets")).filter(
+              (s) =>
+                s.dataset === "Five signs development" &&
+                s.origin === "synthetic" &&
+                s.route === "raw" &&
+                s.train === 16 &&
+                s.validation === 5 &&
+                s.eligible === 21 &&
+                s.grouped === 21 &&
+                s.use === "extraction",
+            );
+            if (rows.length !== 1) throw Error("Unverified fixture");
+            return rows[0]!;
+          };
+          let source = await find();
+          if (!source.id) {
+            await write("datasets", { digest: source.digest });
+            source = await find();
+          }
+          if (!source.id) throw Error("Registration not confirmed");
+          const previous = (await request<Study[]>("experiments")).find(
+            (s) => s.experiment_id === experiment_id,
+          );
+          if (!previous) {
+            await write("experiments", {
+              name: "Generated sample " + experiment_id.slice(0, 8),
+              experiment_id,
+              version_id: source.id,
+              streams: ["hands"],
+            });
+          } else if (previous.version_id !== source.id) throw Error("Sample conflict");
+          localStorage.removeItem(pending);
+          location.hash = "#experiments/" + experiment_id + "/extract";
+        })
+    : undefined;
   const home = route === "#experiments" && (!id || id === "new");
   const standalone =
     home || pair || !data || route === "#compare" || route === "#library" || stage === "register";
@@ -498,6 +546,8 @@ export default function Research({ hash }: { hash: string }) {
             current={current}
             sources={data.sources}
             create={create}
+            sample={sample}
+            busy={busy}
           />
         ) : route === "#library" || route === "#compare" || (item && stage === "register") ? (
           <Resources route={route ?? ""} item={item} items={data.experiments} denied={deny} />
