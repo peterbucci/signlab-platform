@@ -1,4 +1,5 @@
 // Only invoked inside the isolated synthetic PostgreSQL rehearsal.
+import { reviewModel } from "./model.mjs";
 import { chromium } from "playwright";
 import { readFileSync, mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -95,6 +96,7 @@ try {
   await page.getByText("15 training · 5 validation · 1 excluded").waitFor();
   await shot("12-preview");
   const preview = (await history())[0];
+  assert.equal((await api("experiments/" + revision.id + "/model")).binding, null);
   assert.equal(await stage(), "previewed");
   const data = {
     action: "build",
@@ -144,6 +146,18 @@ try {
   assert.equal(hit.summary.output.sha256, originalBatch.summary.output.sha256);
   assert.ok(hit.summary.output.cache_hit);
   await shot("15-reuse");
+  const rejectHistorical = await reviewModel({
+    page,
+    api,
+    nav,
+    btn,
+    click,
+    shot,
+    title,
+    revision,
+    original,
+    hit,
+  });
   await choose(/Historical live/);
   await run("Save plan and preview", "ONE");
   await btn("Build features").waitFor();
@@ -176,6 +190,7 @@ try {
   assert.equal(originalBatch.summary.pins.split, changed.summary.pins.split);
   assert.equal((await api("datasets")).find((s) => s.id === source.id).features.length, 2);
   await shot("18-historical-plan");
+  await rejectHistorical();
   await page.goto(original);
   await title("Hands · 21 streams").waitFor();
   await click("Duplicate");

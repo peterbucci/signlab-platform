@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { Pairing, Selected } from "../jobs/Monitor";
 import { request, Unpaired, terminal, state, type Summary } from "../../api/monitor";
+import { Model } from "./Model";
 import { Prepare } from "./Prepare";
 import { Catalog, Coverage, Output } from "./Catalog";
 import { format, steps, stages, compatible, type Study, type Kind, type Source } from "./records";
@@ -164,6 +165,7 @@ function Guide({
             ? state(live)
             : (item.job?.status ?? (item.version_id ? "Configure" : "Blocked")),
     !result || dirty ? "Blocked" : (item.preparing ?? (source?.train ? "Ready" : "Restricted")),
+    !dirty && item.preparing === "registered" ? "Review" : "Blocked",
   ];
   return (
     <>
@@ -199,7 +201,14 @@ function Guide({
               (i === 1 && result && !dirty) ||
               (i === 2 && result && !dirty && item.preparing === "registered")
                 ? "done"
-                : i === (result && !dirty ? 2 : item.version_id ? 1 : 0)
+                : i ===
+                    (result && !dirty
+                      ? item.preparing === "registered"
+                        ? 3
+                        : 2
+                      : item.version_id
+                        ? 1
+                        : 0)
                   ? "current"
                   : ""
             }
@@ -302,6 +311,11 @@ function Guide({
             ) : result ? (
               <>
                 <h2>Streams registered</h2>
+                {item.preparing === "registered" && (
+                  <p>
+                    <a href={"#experiments/" + item.experiment_id + "/model"}>Open Model →</a>
+                  </p>
+                )}
                 <a href={"#experiments/" + item.experiment_id + "/prepare"}>
                   {source.train ? "Open Prepare →" : "Review Prepare requirements →"}
                 </a>
@@ -468,6 +482,8 @@ export default function Research({ hash }: { hash: string }) {
         />
       ) : !id ? (
         <Listing items={data.experiments} busy={busy} act={act} />
+      ) : item && hash.endsWith("/model") ? (
+        <Model key={item.id} item={item} denied={deny} />
       ) : item && hash.endsWith("/prepare") ? (
         <Prepare
           key={item.id}

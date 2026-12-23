@@ -198,6 +198,7 @@ def check_browser(studio, compose, operator):
             "browser/monitor.mjs",
             "browser/intake.mjs",
             "browser/prepare.mjs",
+            "browser/model.mjs",
         ):
             shutil.copy(src / name, scratch)
         subprocess.run(

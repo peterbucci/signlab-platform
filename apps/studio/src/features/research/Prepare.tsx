@@ -251,7 +251,11 @@ function Panel({
                               : approved
                                 ? "Previewed"
                                 : "Configure"
-                    : "Unconnected"}
+                    : i === 3
+                      ? result
+                        ? "Review"
+                        : "Blocked"
+                      : "Unconnected"}
             </small>
           </li>
         ))}
@@ -392,8 +396,8 @@ function Panel({
                 )}
                 {result && (
                   <p>
-                    The processed dataset is saved. Model configuration will use this version when
-                    connected.
+                    The processed dataset is saved.{" "}
+                    <a href={"#experiments/" + item.experiment_id + "/model"}>Open Model →</a>
                   </p>
                 )}
                 {!active && (
