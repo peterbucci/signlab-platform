@@ -21,7 +21,7 @@ BEGIN
     ASSERT (SELECT count(DISTINCT model_id) FROM score_selection)=2;
     ASSERT (SELECT count(*) FROM job_attempt a JOIN score_selection s ON s.job_id=a.job_id)=5;
     ASSERT (SELECT count(*) FROM score_result f JOIN evaluation e ON f.evaluation_id=e.id
-        JOIN score_selection s USING(job_id) JOIN execution_job j ON j.id=f.job_id
+        JOIN score_selection s ON s.job_id=f.job_id JOIN execution_job j ON j.id=f.job_id AND j.id=e.job_id
         JOIN artifact_summary p ON j.output_id=p.id JOIN job_attempt a ON j.id=a.job_id
         WHERE j.status='succeeded' AND a.outcome='succeeded' AND f.manifest->>'attempt_id'=a.id::text
         AND j.output_id=f.artifact_id AND p.state='verified' AND e.version_id=s.version_id

@@ -126,8 +126,8 @@ BEGIN
     END IF;
     INSERT INTO artifact(id,kind,sha256,size_bytes,origin) VALUES(pin,'report',pin,nbytes,'generated-independent');
     INSERT INTO artifact_check(artifact_id,state) VALUES(pin,'verified');
-    INSERT INTO evaluation(model_id,version_id,scope,protocol_sha256,metrics)
-        VALUES(sel.model_id,sel.version_id,'independent',sel.protocol,doc->'metrics') RETURNING id INTO eid;
+    INSERT INTO evaluation(job_id,model_id,version_id,scope,protocol_sha256,metrics)
+        VALUES(target,sel.model_id,sel.version_id,'independent',sel.protocol,doc->'metrics') RETURNING id INTO eid;
     INSERT INTO score_result VALUES(target,eid,pin,doc);
     PERFORM end_attempt(j,'succeeded',pin);
     IF j.lease_until<=clock_timestamp() THEN RAISE EXCEPTION 'lease_lost' USING ERRCODE='23514'; END IF;
