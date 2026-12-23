@@ -156,6 +156,13 @@ try {
   assert.equal(dense.attempts[1].epochs.length, 4);
   assert.notEqual(dense.result.initial, first.find((r) => r.seed === 43).result.initial);
   await signal("RESTART");
+  await page.waitForFunction(async () => {
+    try {
+      return (await fetch("/monitor/experiments")).ok;
+    } catch {
+      return false;
+    }
+  });
   await page.reload();
   await title("Checkpoint registered").waitFor();
   await page.getByText("Checkpoint and run lineage", { exact: true }).click();
@@ -238,6 +245,20 @@ try {
   assert.equal(last.schedule, rerun.schedule);
   compare(dense, last);
   assert.deepEqual(errors, []);
+  console.log(
+    "Training lineage",
+    JSON.stringify({
+      processed: dense.processed_id,
+      sha256: dense.result.output_sha256,
+      source: dense.source,
+      split: dense.split,
+      plan: dense.plan,
+      order: dense.result.order,
+      config: dense.configuration_sha256,
+      streams: dense.stream_ids.length,
+      code: dense.result.runtime.code,
+    }),
+  );
   console.log(
     "Training evidence",
     JSON.stringify(

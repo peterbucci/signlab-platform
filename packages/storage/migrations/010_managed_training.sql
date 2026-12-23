@@ -94,6 +94,7 @@ DECLARE j execution_job; a job_attempt;
 BEGIN
     -- No independent scheduler. Recover a bounded batch even when all tries were used.
     FOR j IN SELECT * FROM execution_job WHERE status='running' AND lease_until<=clock_timestamp()
+        AND (request->>'handler'='fit')=fitting
         ORDER BY lease_until,id LIMIT 16 FOR UPDATE SKIP LOCKED
     LOOP
         PERFORM end_attempt(j,'expired');
@@ -209,6 +210,9 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp A
         'build',s.build_job,'configuration_id',r.configuration_id,'processed_id',pr.processed_id,
         'split',c.settings#>>'{binding,split}','plan',c.settings#>>'{binding,features,plan_sha256}',
         'source',b.request->>'manifest_id','streams',c.settings#>>'{binding,sources}',
+        'stream_ids',(SELECT jsonb_agg(i.extraction_id ORDER BY i.extraction_id)
+                      FROM preprocessing_input i WHERE i.preprocessing_id=pr.processed_id),
+        'configuration_sha256',c.sha256,
         'origin',o.body->>'origin','total',j.request->'total',
         'attempts',coalesce((SELECT jsonb_agg(jsonb_build_object('id',a.id,'ordinal',a.ordinal,
             'outcome',a.outcome,'started',a.started_at,'ended',a.ended_at,

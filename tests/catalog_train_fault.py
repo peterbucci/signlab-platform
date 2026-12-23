@@ -43,7 +43,12 @@ if mode == "MISSING":
         try:
             managed.perform(job)
         except (StorageError, OSError, ValueError):
-            post(route + "fail", Failure(token=job.token, reason="handler_error").model_dump_json().encode())
+            post(
+                route + "fail",
+                Failure(token=job.token, reason="handler_error")
+                .model_dump_json()
+                .encode(),
+            )
         else:
             raise AssertionError("Accepted missing input")
 else:

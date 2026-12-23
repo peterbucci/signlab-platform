@@ -47,6 +47,8 @@ interface Run {
   plan: string;
   source: string;
   streams: string;
+  stream_ids: string[];
+  configuration_sha256: string;
   origin: string;
   total: number;
   attempts: Attempt[];
@@ -127,7 +129,7 @@ function Chart({ rows, accuracy }: { rows: Epoch[]; accuracy: boolean }) {
   );
 }
 
-function Metrics({ attempt, total }: { attempt: Attempt; total: number }) {
+export function Metrics({ attempt, total }: { attempt: Attempt; total: number }) {
   const rows = attempt.epochs;
   const last = rows.at(-1);
   if (!last) return <p>Waiting for the first completed epoch of attempt {attempt.ordinal}.</p>;
@@ -202,6 +204,7 @@ function Evidence({ run }: { run: Run }) {
     "Research run": run.job.run_id,
     Schedule: run.schedule,
     Configuration: run.configuration_id,
+    "Configuration SHA-256": run.configuration_sha256,
     "Source manifest": run.source,
     "Source streams": run.streams,
     "Prepare job": run.build,
@@ -255,6 +258,17 @@ function Evidence({ run }: { run: Run }) {
             </div>
           ))}
         </dl>
+        <details>
+          <summary>Registered streams · {run.stream_ids.length}</summary>
+          <ul>
+            {run.stream_ids.map((id) => (
+              <li key={id}>
+                <code>{id}</code>
+              </li>
+            ))}
+          </ul>
+        </details>
+        <a href={"#jobs/" + run.build}>Inspect Prepare job →</a>
       </details>
       <a href={"#jobs/" + run.job.job_id}>Open Jobs &amp; lineage →</a>
     </section>
@@ -323,7 +337,7 @@ export function Train({ item, denied }: Props) {
   };
   const binding = data?.binding;
   const choices = data?.history.filter((v) => v.processed_id === binding?.processed_id) ?? [];
-  const chosen = choices.find((v) => v.ordinal === ordinal) ?? choices[0];
+  const chosen = choices.find((v) => v.ordinal === (ordinal ?? selected?.ordinal)) ?? choices[0];
   const disabled = busy || active || offline || !chosen || !binding || !compatible(binding);
   async function submit(seed?: number) {
     if (disabled) return;
@@ -482,7 +496,10 @@ export function Train({ item, denied }: Props) {
                     className="fit-row"
                     key={run.job.job_id}
                     aria-pressed={selected === run}
-                    onClick={() => focusJob(run.job.job_id)}
+                    onClick={() => {
+                      focusJob(run.job.job_id);
+                      version(run.ordinal);
+                    }}
                   >
                     <strong>{runName(run)}</strong>
                     <small>
@@ -522,7 +539,8 @@ export function Train({ item, denied }: Props) {
                     {selected.job.status === "failed" && (
                       <p role="alert">
                         Training stopped. Check the registered features and worker before starting a
-                        new run. Earlier checkpoints remain available.
+                        new run. Earlier checkpoints remain available.{" "}
+                        <a href={"#jobs/" + selected.build}>Inspect the Prepare job →</a>
                       </p>
                     )}
                     {selected.job.status === "cancelled" && (

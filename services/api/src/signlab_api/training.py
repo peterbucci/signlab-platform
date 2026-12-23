@@ -81,6 +81,8 @@ class Run(BaseModel):
     plan: Digest
     source: Digest
     streams: Digest
+    stream_ids: list[UUID]
+    configuration_sha256: Digest
     origin: str
     total: int
     attempts: list[Attempt]

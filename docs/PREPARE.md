@@ -130,5 +130,5 @@ the private artifact and bind exact plan, ordered channels, dtype, time axis, ma
 vocabulary, grouped split, eligible order and code identity through #102 compatibility
 checks. Start with Dense + Attention on A. Version configuration separately from each
 seed-specific run and execution attempt. Do not mutate a saved experiment revision.
-Train, Evaluate and Register remain disconnected. Keep #110 open until a full
+[Train](TRAIN.md) reuses verified A builds. Independent evaluation and release approval remain separate. Keep #110 open until a full
 run, registered evaluation and compatible fork are independently verified.
