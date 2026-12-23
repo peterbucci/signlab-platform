@@ -5,6 +5,7 @@ import hashlib
 import os
 import sys
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor, wait
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -17,6 +18,8 @@ from signlab_contracts.jobs import (
     Completion,
     Failure,
     JobRequest,
+    Preparation,
+    Progress,
     Receipt,
     Ticket,
     fingerprint,
@@ -56,16 +59,16 @@ def post(route: str, data: bytes = b"") -> bytes:
         return bytes(response.read(4097))
 
 
-def stage(job: Claim) -> bytes:
+def stage(job: Claim, report: Callable[[int, int], None] | None = None) -> bytes:
     # Every v1 stage explicitly selects the same bounded #18 smoke handler.
-    report = Receipt(
+    receipt = Receipt(
         format="signlab-receipt/1",
         job_id=job.job_id,
         attempt_id=job.attempt_id,
         request_sha256=fingerprint(job.request),
-        result=preprocess(job.request.manifest),
+        result=preprocess(job.request.manifest, report),
     )
-    return report.model_dump_json().encode()
+    return receipt.model_dump_json().encode()
 
 
 def persist(root: Path, data: bytes) -> str:
@@ -112,12 +115,41 @@ def consume_once() -> None:
     def fail(reason: Failure) -> None:
         post(route + "fail", reason.model_dump_json().encode())
 
+    pace = job.request.pace_ms if isinstance(job.request, Preparation) else 0
+    last_sent = 0.0
+
+    def report(done: int, total: int) -> None:
+        nonlocal last_sent
+        if pace:
+            time.sleep(pace / 1000)
+        if done < total and time.monotonic() - last_sent < 0.5:
+            return
+        last_sent = time.monotonic()
+        update = Progress(format="signlab-progress/1", token=job.token, completed=done, total=total)
+        try:
+            post(route + "progress", update.model_dump_json().encode())
+        except HTTPError as error:
+            if error.code < 500:
+                raise
+        except OSError:
+            # A later cumulative update supersedes this one after an outage.
+            return
+
     with ThreadPoolExecutor(max_workers=1) as pool:
-        future = pool.submit(stage, job)
+        future = pool.submit(stage, job, report)
         while not future.done():
             # A denied renewal aborts before publication. A lost response expires safely.
             if wait([future], timeout=4).not_done:
-                post(route + "heartbeat", ticket)
+                try:
+                    post(route + "heartbeat", ticket)
+                except HTTPError as error:
+                    if error.code < 500:
+                        raise
+                except OSError:
+                    continue
+                else:
+                    if heartbeat := os.environ.get("SIGNLAB_HEARTBEAT"):
+                        Path(heartbeat).touch()
         if future.exception() is not None:
             fail(Failure(token=job.token, reason="handler_error"))
             return

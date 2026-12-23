@@ -14,6 +14,14 @@ npm run dev
 Visit [http://127.0.0.1:5180](http://127.0.0.1:5180). After installation, editing and preview
 inspection work offline. The browser loads no ML runtime and sends no recordings or landmarks.
 
+## Jobs & lineage
+
+Use the full stack and run `python tools/studio.py pair` in an interactive terminal.
+[Connect Studio](http://127.0.0.1:5180/#jobs) and choose **Run synthetic check**.
+[Monitoring and verification](../../docs/MONITOR.md) explains real worker progress, reconnection,
+the offline shell and the isolated Playwright check. Vite alone cannot reach the private services.
+No real ML stages are available in this view.
+
 ## Compare model results
 
 Open [Results](http://127.0.0.1:5180/#results) from the Studio header. Switch back to **Feature

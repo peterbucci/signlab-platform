@@ -34,6 +34,8 @@ class Preparation(Task):
     stage: Literal["preprocessing"]
     extraction_id: Literal["fixture:points:1"]
     plan: Literal["fixture:deltas:1"]
+    # Pacing lets operators inspect real units of work during a synthetic check.
+    pace_ms: int = Field(default=0, ge=0, le=500)
     split_id: Literal["fixture:split:1"]
 
 
@@ -69,12 +71,39 @@ class JobRequest(RootModel[Job]):
 
 
 def fingerprint(job: Job) -> str:
-    raw = json.dumps(job.model_dump(), sort_keys=True, separators=(",", ":"))
+    raw = json.dumps(job.model_dump(exclude_defaults=True), sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(raw.encode()).hexdigest()
 
 
 class Ticket(Wire):
     token: Identifier
+
+
+class Progress(Ticket):
+    format: Literal["signlab-progress/1"]
+    completed: int = Field(ge=1, le=63)
+    total: int = Field(ge=1, le=63)
+
+
+class JobEvent(Wire):
+    seq: int = Field(ge=1)
+    ordinal: int | None
+    attempt_id: Identifier | None
+    occurred_at: str = Field(max_length=40)
+    kind: Literal[
+        "submitted",
+        "claimed",
+        "progress",
+        "expired",
+        "cancelled",
+        "transient",
+        "invalid_output",
+        "handler_error",
+        "succeeded",
+    ]
+    status: Literal["queued", "running", "cancelled", "failed", "succeeded"]
+    completed: int | None
+    total: int | None
 
 
 class Claim(Ticket):

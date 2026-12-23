@@ -9,6 +9,7 @@ import secrets
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
@@ -108,7 +109,9 @@ def exercise(api: str, studio: str) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["up", "down", "check", "index"], nargs="?", default="up")
+    parser.add_argument(
+        "action", choices=["up", "down", "check", "index", "pair"], nargs="?", default="up"
+    )
     parser.add_argument("version", nargs="?")
     args = parser.parse_args()
     action = args.action
@@ -154,6 +157,15 @@ def launch(action: str, version: str | None, project: str, path: Path, token: st
 
     if action == "down":
         compose("down")
+        return
+    if action == "pair":
+        if not sys.stdout.isatty():
+            raise SystemExit("Display a pairing code only in an interactive terminal")
+        end = str(int(time.time()) + 300)
+        key = env["SIGNLAB_JOBS_TOKEN"].encode()
+        proof = hmac.digest(key, f"pair/{end}".encode(), "sha256").hex()
+        print("Paste in Studio > Jobs & lineage within five minutes. Keep this code private.")
+        print(f"{end}.{proof}")
         return
     if action == "index":
         if not version or not os.environ.get("SIGNLAB_STORE") or sys.version_info < (3, 12):
@@ -260,6 +272,8 @@ def launch(action: str, version: str | None, project: str, path: Path, token: st
             catalog_check(api, env["SIGNLAB_CATALOG_TOKEN"], token, 467)
             jobs["after_restart"](api, compose, env, success, pending)
             print("Named volume restart and fresh database restore passed.")
+            monitor = runpy.run_path(str(ROOT / "tests/catalog_monitor.py"))
+            monitor["exercise"](address, compose, env)
         else:
             print(f"Studio {studio}    API readiness {api}/health")
     finally:

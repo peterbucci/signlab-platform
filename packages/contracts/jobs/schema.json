@@ -290,6 +290,104 @@
       "title": "Failure",
       "type": "object"
     },
+    "JobEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "seq": {
+          "minimum": 1,
+          "title": "Seq",
+          "type": "integer"
+        },
+        "ordinal": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Ordinal"
+        },
+        "attempt_id": {
+          "anyOf": [
+            {
+              "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Attempt Id"
+        },
+        "occurred_at": {
+          "maxLength": 40,
+          "title": "Occurred At",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "submitted",
+            "claimed",
+            "progress",
+            "expired",
+            "cancelled",
+            "transient",
+            "invalid_output",
+            "handler_error",
+            "succeeded"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "queued",
+            "running",
+            "cancelled",
+            "failed",
+            "succeeded"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "completed": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Completed"
+        },
+        "total": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Total"
+        }
+      },
+      "required": [
+        "seq",
+        "ordinal",
+        "attempt_id",
+        "occurred_at",
+        "kind",
+        "status",
+        "completed",
+        "total"
+      ],
+      "title": "JobEvent",
+      "type": "object"
+    },
     "Preparation": {
       "additionalProperties": false,
       "properties": {
@@ -333,6 +431,13 @@
           "title": "Plan",
           "type": "string"
         },
+        "pace_ms": {
+          "default": 0,
+          "maximum": 500,
+          "minimum": 0,
+          "title": "Pace Ms",
+          "type": "integer"
+        },
         "split_id": {
           "const": "fixture:split:1",
           "title": "Split Id",
@@ -351,6 +456,41 @@
         "split_id"
       ],
       "title": "Preparation",
+      "type": "object"
+    },
+    "Progress": {
+      "additionalProperties": false,
+      "properties": {
+        "token": {
+          "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$",
+          "title": "Token",
+          "type": "string"
+        },
+        "format": {
+          "const": "signlab-progress/1",
+          "title": "Format",
+          "type": "string"
+        },
+        "completed": {
+          "maximum": 63,
+          "minimum": 1,
+          "title": "Completed",
+          "type": "integer"
+        },
+        "total": {
+          "maximum": 63,
+          "minimum": 1,
+          "title": "Total",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "token",
+        "format",
+        "completed",
+        "total"
+      ],
+      "title": "Progress",
       "type": "object"
     },
     "Receipt": {

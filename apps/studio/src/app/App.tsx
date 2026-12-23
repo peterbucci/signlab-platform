@@ -2,6 +2,8 @@ import { lazy, Suspense, useEffect, useSyncExternalStore } from "react";
 import { Workspace } from "../features/plans/Workspace";
 import { LoadBoundary } from "./LoadBoundary";
 
+const Monitor = lazy(() => import("../features/jobs/Monitor"));
+
 const studies = [
   {
     route: "#results",
@@ -30,9 +32,11 @@ export function App() {
   const route = hash.split("?")[0];
   const study = studies.find((s) => s.route === route);
   const results = !!study;
+  const jobs = route === "#jobs" || route?.startsWith("#jobs/") === true;
   useEffect(() => {
-    document.title = (results ? "Results" : "Feature plans") + " · SignLab Studio";
-  }, [results]);
+    document.title =
+      (jobs ? "Jobs & lineage" : results ? "Results" : "Feature plans") + " · SignLab Studio";
+  }, [results, jobs]);
 
   return (
     <>
@@ -41,8 +45,11 @@ export function App() {
           <b>SignLab</b> Studio
         </div>
         <nav aria-label="Studio">
-          <a href="#plans" aria-current={!results ? "page" : undefined}>
+          <a href="#plans" aria-current={!results && !jobs ? "page" : undefined}>
             Feature plans
+          </a>
+          <a href={jobs ? hash : "#jobs"} aria-current={jobs ? "page" : undefined}>
+            Jobs &amp; lineage
           </a>
           <a href={results ? hash : "#results"} aria-current={results ? "page" : undefined}>
             Results
@@ -58,7 +65,14 @@ export function App() {
         </a>
       </header>
       {/* Keep drafts, preview files and in-progress edits intact across navigation. */}
-      <Workspace hidden={results} />
+      <Workspace hidden={results || jobs} />
+      {jobs && (
+        <LoadBoundary key="jobs">
+          <Suspense fallback={<p role="status">Loading jobs…</p>}>
+            <Monitor hash={hash} />
+          </Suspense>
+        </LoadBoundary>
+      )}
       {study && (
         <main className="results">
           <nav className="study-links" aria-label="Results by study">
