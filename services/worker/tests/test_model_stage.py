@@ -4,8 +4,10 @@ from uuid import uuid4
 
 import pytest
 from signlab_contracts.architectures import presets
+from signlab_contracts.intake import Offer
 from signlab_contracts.model_stage import Binding, Configuration, Policy, desktop_layout
 from signlab_contracts.prepare import Report
+from signlab_contracts.training import FitClaim, FitInput, FitRequest
 from signlab_storage import LocalStore
 from signlab_storage.records import digest, encode
 
@@ -16,6 +18,7 @@ else:
 
 from signlab_worker.prepare import execute
 from signlab_worker.training.inputs import LABELS
+from signlab_worker.training.managed import load_batch
 from signlab_worker.training.registry import FAMILIES, Experiment, baseline
 from signlab_worker.training.studio import validate_settings
 
@@ -42,6 +45,9 @@ def test_round_trip(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     receipt = encode(proof)
     order = encode(store.read_link(doc.pins.order))
     assert baseline().model_dump(mode="json") == desktop_layout()
+    source = doc.request.manifest_id
+    permission = Offer.model_validate(store.read_link(source)).development
+    assert permission
     binding = Binding(
         processed_id=str(uuid4()),
         dataset_version=doc.output.version,
@@ -52,7 +58,7 @@ def test_round_trip(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         sources=doc.request.binding,
         code=doc.pins.code,
         adapter=doc.pins.adapter,
-        permission="a" * 64,
+        permission=permission.permission,
         statistics=None,
         dtype="float32-le",
         label_order=list(LABELS),
@@ -79,6 +85,35 @@ def test_round_trip(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         for plan in plans:
             assert plan.architecture == architecture and plan.features == baseline()
             assert Experiment.model_validate_json(plan.model_dump_json()) == plan
+        task = FitInput(configuration=config, source=source, build=job.job_id)
+        claim = FitClaim(
+            job_id=str(uuid4()),
+            attempt_id=str(uuid4()),
+            token=str(uuid4()),
+            request=FitRequest(
+                format="studio-train/1",
+                handler="fit",
+                stage="training",
+                configuration_id=str(uuid4()),
+                configuration_sha256=digest(config.model_dump()),
+                processed_id=binding.processed_id,
+                seed=42,
+                total=30,
+                run_id=str(uuid4()),
+            ),
+        )
+        chosen, _ = load_batch(store, claim, task)
+        assert chosen == plans[0]
+    with pytest.raises(ValueError):
+        load_batch(
+            store,
+            claim.model_copy(update={"request": claim.request.model_copy(update={"seed": 90})}),
+            task,
+        )
+    with monkeypatch.context() as patch:
+        patch.setattr(store, "read", lambda _: b"corrupt")
+        with pytest.raises(ValueError, match="Corrupt input"):
+            load_batch(store, claim, task)
     layout = desktop_layout()
     broken: list[dict[str, object]] = [
         {"plan_sha256": "0" * 64},

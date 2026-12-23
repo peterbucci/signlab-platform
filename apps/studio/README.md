@@ -22,8 +22,9 @@ The [workspace rehearsal](../../docs/INTAKE.md) uses generated fixtures. Run
 `python tools/studio.py tasks` before extracting video. For [Prepare](../../docs/PREPARE.md), use
 `python tools/studio.py prepare-fixtures` and register **Five signs development**. The worker builds
 verified features from a reviewed grouped split. [Open Model](../../docs/MODEL_STAGE.md) on a
-corrected v2 build to configure one of seven graphs and save a version. Train through Register
-remain disconnected.
+corrected v2 build to configure one of seven graphs and save a version.
+[Open Train](../../docs/TRAIN.md) to queue seeds, inspect epoch history and trace a verified private
+checkpoint. Evaluate and release approval remain disconnected.
 
 ## Jobs & lineage
 

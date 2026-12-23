@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { Pairing, Selected } from "../jobs/Monitor";
 import { request, Unpaired, terminal, state, type Summary } from "../../api/monitor";
+import { Train } from "./Train";
 import { Model } from "./Model";
 import { Prepare } from "./Prepare";
 import { Catalog, Coverage, Output } from "./Catalog";
@@ -166,6 +167,7 @@ function Guide({
             : (item.job?.status ?? (item.version_id ? "Configure" : "Blocked")),
     !result || dirty ? "Blocked" : (item.preparing ?? (source?.train ? "Ready" : "Restricted")),
     !dirty && item.preparing === "registered" ? "Review" : "Blocked",
+    !dirty && item.preparing === "registered" ? "Check model" : "Blocked",
   ];
   return (
     <>
@@ -314,6 +316,8 @@ function Guide({
                 {item.preparing === "registered" && (
                   <p>
                     <a href={"#experiments/" + item.experiment_id + "/model"}>Open Model →</a>
+                    {" · "}
+                    <a href={"#experiments/" + item.experiment_id + "/train"}>Open Train →</a>
                   </p>
                 )}
                 <a href={"#experiments/" + item.experiment_id + "/prepare"}>
@@ -431,14 +435,31 @@ export default function Research({ hash }: { hash: string }) {
         setPair(false);
       }
     } catch (e) {
+      if (seq !== requestNo.current) return;
       if (e instanceof Unpaired) setPair(true);
-      else setError("Workspace unavailable. Retry when the private stack is running.");
+      else setError("Workspace unavailable. Check the private stack.");
     }
   }, []);
   useEffect(() => {
     const timer = window.setTimeout(() => void load(), 0);
     return () => window.clearTimeout(timer);
   }, [load]);
+  // A refresh can race an API restart before the stage monitor mounts.
+  // Retry only the initial GETs, never an action or a pairing exchange.
+  useEffect(() => {
+    if (data || pair || !error) return;
+    let stopped = false;
+    let timer: number;
+    const retry = async () => {
+      await load();
+      if (!stopped) timer = window.setTimeout(() => void retry(), 2500);
+    };
+    timer = window.setTimeout(() => void retry(), 2500);
+    return () => {
+      stopped = true;
+      window.clearTimeout(timer);
+    };
+  }, [data, pair, error, load]);
   const action = async (fn: () => Promise<void>) => {
     if (busy) return;
     setBusy(true);
@@ -468,7 +489,7 @@ export default function Research({ hash }: { hash: string }) {
       {pair ? (
         <Pairing ready={() => void load()} />
       ) : !data ? (
-        <p role="status">{error ? "Waiting for the private stack" : "Opening workspace…"}</p>
+        <p role="status">{error ? "Reconnecting to the private stack…" : "Opening workspace…"}</p>
       ) : hash === "#datasets" ? (
         <Catalog
           sources={data.sources}
@@ -482,6 +503,8 @@ export default function Research({ hash }: { hash: string }) {
         />
       ) : !id ? (
         <Listing items={data.experiments} busy={busy} act={act} />
+      ) : item && hash.endsWith("/train") ? (
+        <Train key={item.id} item={item} denied={deny} />
       ) : item && hash.endsWith("/model") ? (
         <Model key={item.id} item={item} denied={deny} />
       ) : item && hash.endsWith("/prepare") ? (

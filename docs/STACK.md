@@ -10,7 +10,7 @@ python tools/studio.py
 The first build needs network access for base images and locked packages. Open
 [Studio](http://127.0.0.1:5180/) for feature plans and comparison results. Check
 [API readiness](http://127.0.0.1:8000/health) for `{"api":"ok","postgres":"ok"}`.
-Stop any existing dev server on those two ports first. The launcher waits for all four
+Stop any existing dev server on those two ports first. The launcher waits for all five
 health checks and returns with the containers running.
 
 - Open [Experiments](http://127.0.0.1:5180/#experiments) for [dataset review and extraction](INTAKE.md). No sources are scanned by startup.
@@ -24,6 +24,9 @@ health checks and returns with the containers running.
 - One worker polls once per second with a maximum of one active task, one CPU, one native
   thread per configured library, 768 MiB and 128 processes/threads. Its health check requires
   a recent successful exchange. The locked intake group adds CPU extraction. Training and camera runtimes stay outside this image.
+- The separate [training worker](TRAIN.md) consumes one fit at a time on one CPU with
+  3 GiB and 128 processes/threads. It uses the existing results volume, without the
+  intake mount or MediaPipe. The first build also downloads the locked TensorFlow wheel.
 - The launcher keeps database credentials and a catalog token in a local user profile outside
   Git. Each launch rotates the synthetic service token. No dotenv file, host
   mounts, credentials in client code or private artifacts are required. Avoid publishing

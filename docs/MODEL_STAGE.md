@@ -2,8 +2,8 @@
 
 Model is the fourth step of [the guided experiment](DESIGN.md). Start with the
 corrected, single-hand Dense + Attention reference. A save records a proposed graph,
-training settings and an exact input. Training, checkpoint registration, independent
-evaluation and browser release require separate actions in later stories.
+training settings and an exact input. [Train](TRAIN.md) uses the saved version and registers the selected
+checkpoint privately. Independent evaluation and browser release remain separate.
 
 ## Open the generated example
 
@@ -147,13 +147,13 @@ parent identities and membership before opening training. Never turn a missing
 session into a synthetic group. The reviewed PopSign signer-only exception stays
 provider-specific and outside this Studio route. The independent set stays sealed.
 
-After approval, #27 should resolve a specific saved configuration and its original
-Prepare receipt. Recheck current permission, compatibility, split, ordered examples,
+[Managed training](TRAIN.md) resolves a specific saved configuration and the
+current verified Prepare receipt for its exact input. Recheck current permission, compatibility, split, ordered examples,
 implementation and actual artifact bytes. Pass canonical order and split bytes
 to [validate_settings](../services/worker/src/signlab_worker/training/studio.py)
 and validate decoded tensors with the registry. Reject any change before enqueue
 and at worker intake. Start with Dense + Attention on A. Give each seed its own
 run ID, keep lease attempts distinct and use #21 for recovery. A rerun must need
 only verified processed inputs and metadata, with no MediaPipe invocation.
-Publish checkpoints and metrics only after verification. Keep #110 open through
+Persist completed epochs per attempt. Publish only verified checkpoints. Keep #110 open through
 the full registered evaluation and a comparable fork.

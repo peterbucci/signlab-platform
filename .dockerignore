@@ -35,6 +35,14 @@
 !services/api/tests/test_catalog.py
 !services/api/tests/test_monitor.py
 !services/api/tests/test_model_stage.py
+!services/api/tests/test_training.py
+!packages/contracts/src/signlab_contracts/training.py
+!services/worker/src/signlab_worker/training/managed.py
+!services/worker/src/signlab_worker/training/fit.py
+!services/worker/src/signlab_worker/training/encoders.py
+!services/worker/src/signlab_worker/training/selective.py
+!services/worker/src/signlab_worker/training/example.py
+!services/worker/src/signlab_worker/training/eligibility.py
 !packages/storage/src/signlab_storage/*.py
 !packages/storage/migrations/*.sql
 !packages/contracts/desktop/desktop-pos-vel-30-v1.json

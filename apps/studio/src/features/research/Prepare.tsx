@@ -255,7 +255,9 @@ function Panel({
                       ? result
                         ? "Review"
                         : "Blocked"
-                      : "Unconnected"}
+                      : i === 4
+                        ? "Needs model"
+                        : "Unconnected"}
             </small>
           </li>
         ))}
