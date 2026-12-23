@@ -13,6 +13,7 @@ from zipfile import ZIP_STORED, BadZipFile, ZipFile
 from fastapi import APIRouter, Depends, Header, HTTPException, Response
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
+from signlab_contracts.evaluation import ScoreClaim
 from signlab_contracts.jobs import Completion, Digest, Identifier, Ticket, Wire
 from signlab_contracts.model_stage import Configuration, Seed
 from signlab_contracts.training import (
@@ -128,9 +129,11 @@ def submit(rev: UUID, body: Selection, idempotency_key: Annotated[UUID, Header()
     )
 
 
-@worker.post("/claim-fit", response_model=FitClaim, responses={204: {}})
-def claim() -> FitClaim | Response:
+@worker.post("/claim-fit", response_model=FitClaim | ScoreClaim, responses={204: {}})
+def claim() -> FitClaim | ScoreClaim | Response:
     row = query(jobs.call, "fit_claim")
+    if row and row["request"]["handler"] == "score":
+        return ScoreClaim.model_validate(row)
     return FitClaim.model_validate(row) if row else Response(status_code=204)
 
 

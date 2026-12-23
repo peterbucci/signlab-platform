@@ -112,13 +112,9 @@ A Keras ZIP carries file metadata. Verify every archive against its own SHA-256.
 Do not compare wall time or require identical ZIP hashes across distinct runs.
 These tolerances make no cross-platform guarantee.
 
-## Handoff for #111
+## Independent evaluation
 
-After review, select the immutable private model, successful attempt, manifest and
-checkpoint by ID. Recheck authorization, bytes, graph, label order and the complete
-feature contract before loading. Freeze an independently authorized evaluation
-version, group exclusion audit and protocol digest before scoring. Persist a separate
-evaluation entity and report, with no tuning or retraining on that evidence.
-Keep validation, independent and live camera results separate. Do not expose weights
-or authorize release. Keep #110 open through evaluation, registration, recovery and
-a comparable fork. No independent dataset is needed to review this change.
+After training, [Evaluate and Register](STUDIO_EVALUATION.md) use a frozen checkpoint
+and separate generated groups. Training-time validation remains attached to its seed
+run. A registered independent report has its own identity and does not authorize
+camera use or distribution. The second landmark-layout reuse case belongs to #133.

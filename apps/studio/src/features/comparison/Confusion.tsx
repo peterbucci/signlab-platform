@@ -1,3 +1,4 @@
+import { Counts } from "./Counts";
 import counts from "../../../resources/confusion.json";
 import { Key } from "./Metrics";
 import {
@@ -22,56 +23,7 @@ function matrixFor(model: Model, seed?: number) {
 function Matrix({ model, mode, seed }: { model: Model; mode: Mode; seed?: number }) {
   const matrix = matrixFor(model, seed);
   if (!matrix) return <p role="status">No confusion counts available for this run.</p>;
-  const rows = matrix.map(sum);
-  const columns = signs.map((_, i) => sum(matrix.map((row) => row[i] ?? 0)));
-  return (
-    <table className="matrix">
-      <caption>
-        <Key model={model} />
-      </caption>
-      <thead>
-        <tr>
-          <th scope="col">True ↓</th>
-          {signs.map((sign) => (
-            <th scope="col" key={sign}>
-              {sign}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {matrix.map((row, i) => (
-          <tr key={i}>
-            <th scope="row">{signs[i]}</th>
-            {row.map((n, j) => {
-              const total = mode === "columns" ? columns[j] : rows[i];
-              const fraction = total ? n / total : 0;
-              const label = mode === "counts" ? n : total ? (100 * fraction).toFixed(1) + "%" : "—";
-              const description =
-                signs[i] + " predicted as " + signs[j] + " · " + n + " of " + total;
-              return (
-                <td
-                  key={j}
-                  title={description}
-                  className={i === j ? "correct-cell" : undefined}
-                  style={
-                    i !== j && n
-                      ? {
-                          backgroundColor:
-                            "rgba(227, 126, 51, " + Math.min(0.52, 0.1 + fraction * 5) + ")",
-                        }
-                      : undefined
-                  }
-                >
-                  {label}
-                </td>
-              );
-            })}
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  );
+  return <Counts matrix={matrix} mode={mode} signs={signs} caption={<Key model={model} />} />;
 }
 
 export default function Confusion({ selected }: { selected: Selection }) {

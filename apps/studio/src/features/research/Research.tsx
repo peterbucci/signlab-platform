@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { Pairing, Selected } from "../jobs/Monitor";
 import { request, Unpaired, terminal, state, type Summary } from "../../api/monitor";
+import { Evaluate } from "./Evaluate";
 import { Train } from "./Train";
 import { Model } from "./Model";
 import { Prepare } from "./Prepare";
@@ -67,12 +68,20 @@ function Listing({ items, act, busy }: { items: Study[]; act: Act; busy: boolean
             </small>
           </div>
           <span>
-            {item.preparing
-              ? "Prepare · " + item.preparing
-              : item.reuse_job
-                ? "Reused"
-                : (item.job?.status ??
-                  (item.version_id ? "Configure extraction" : "Select dataset"))}{" "}
+            {item.evaluated
+              ? "Report registered"
+              : item.scoring
+                ? "Evaluate · " + item.scoring
+                : item.trained
+                  ? "Checkpoint registered"
+                  : item.configured
+                    ? "Model saved"
+                    : item.preparing
+                      ? "Prepare · " + item.preparing
+                      : item.reuse_job
+                        ? "Reused"
+                        : (item.job?.status ??
+                          (item.version_id ? "Configure extraction" : "Select dataset"))}{" "}
             →
           </span>
         </a>
@@ -166,8 +175,16 @@ function Guide({
             ? state(live)
             : (item.job?.status ?? (item.version_id ? "Configure" : "Blocked")),
     !result || dirty ? "Blocked" : (item.preparing ?? (source?.train ? "Ready" : "Restricted")),
-    !dirty && item.preparing === "registered" ? "Review" : "Blocked",
-    !dirty && item.preparing === "registered" ? "Check model" : "Blocked",
+    dirty
+      ? "Blocked"
+      : item.configured
+        ? "Saved"
+        : item.preparing === "registered"
+          ? "Review"
+          : "Blocked",
+    dirty ? "Blocked" : item.trained ? "Trained" : item.configured ? "Review" : "Blocked",
+    dirty ? "Blocked" : (item.scoring ?? (item.trained ? "Review" : "Blocked")),
+    dirty ? "Blocked" : item.evaluated ? "Private" : "After report",
   ];
   return (
     <>
@@ -201,12 +218,20 @@ function Guide({
             className={
               (i === 0 && item.version_id) ||
               (i === 1 && result && !dirty) ||
-              (i === 2 && result && !dirty && item.preparing === "registered")
+              (i === 2 && result && !dirty && item.preparing === "registered") ||
+              (!dirty &&
+                ((i === 3 && item.configured) ||
+                  (i === 4 && item.trained) ||
+                  (i >= 5 && item.evaluated)))
                 ? "done"
                 : i ===
                     (result && !dirty
                       ? item.preparing === "registered"
-                        ? 3
+                        ? item.trained
+                          ? 5
+                          : item.configured
+                            ? 4
+                            : 3
                         : 2
                       : item.version_id
                         ? 1
@@ -217,7 +242,7 @@ function Guide({
           >
             <span>0{i + 1}</span>
             <strong>{step}</strong>
-            <small>{status[i] ?? "Unconnected"}</small>
+            <small>{status[i]}</small>
           </li>
         ))}
       </ol>
@@ -318,6 +343,8 @@ function Guide({
                     <a href={"#experiments/" + item.experiment_id + "/model"}>Open Model →</a>
                     {" · "}
                     <a href={"#experiments/" + item.experiment_id + "/train"}>Open Train →</a>
+                    {" · "}
+                    <a href={"#experiments/" + item.experiment_id + "/evaluate"}>Open Evaluate →</a>
                   </p>
                 )}
                 <a href={"#experiments/" + item.experiment_id + "/prepare"}>
@@ -382,7 +409,7 @@ function Guide({
           {watch && <Selected key={watch} id={watch} update={update} denied={denied} />}
           {result && !dirty && <Output batch={result} kinds={streams} />}
           <section>
-            <h2>Later stages</h2>
+            <h2>Stage requirements</h2>
             {steps.slice(3).map((s, i) => (
               <div className="remaining" key={s}>
                 <b>{s}</b>
@@ -443,7 +470,7 @@ export default function Research({ hash }: { hash: string }) {
   useEffect(() => {
     const timer = window.setTimeout(() => void load(), 0);
     return () => window.clearTimeout(timer);
-  }, [load]);
+  }, [load, hash]);
   // A refresh can race an API restart before the stage monitor mounts.
   // Retry only the initial GETs, never an action or a pairing exchange.
   useEffect(() => {
@@ -503,6 +530,8 @@ export default function Research({ hash }: { hash: string }) {
         />
       ) : !id ? (
         <Listing items={data.experiments} busy={busy} act={act} />
+      ) : item && hash.split("/")[2] === "evaluate" ? (
+        <Evaluate key={hash} item={item} selected={hash.split("/")[3]} denied={deny} />
       ) : item && hash.endsWith("/train") ? (
         <Train key={item.id} item={item} denied={deny} />
       ) : item && hash.endsWith("/model") ? (

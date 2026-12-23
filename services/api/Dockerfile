@@ -5,7 +5,7 @@ COPY --from=uv /uv /bin/uv
 COPY services/api/pyproject.toml services/api/uv.lock ./
 RUN uv sync --locked --no-dev --no-cache
 ENV PATH="/api/.venv/bin:$PATH" PYTHONPATH=/api/src:/contracts:/repo/packages/storage/src
-COPY packages/contracts/src/signlab_contracts/training.py packages/contracts/src/signlab_contracts/architectures.py packages/contracts/src/signlab_contracts/model_stage.py /contracts/signlab_contracts/
+COPY packages/contracts/src/signlab_contracts/evaluation.py packages/contracts/src/signlab_contracts/training.py packages/contracts/src/signlab_contracts/architectures.py packages/contracts/src/signlab_contracts/model_stage.py /contracts/signlab_contracts/
 COPY packages/contracts/src/signlab_contracts/synthetic.py /contracts/signlab_contracts/
 COPY packages/contracts/src/signlab_contracts/features.py packages/contracts/src/signlab_contracts/presets.py packages/contracts/src/signlab_contracts/prepare.py /contracts/signlab_contracts/
 COPY packages/contracts/src/signlab_contracts/intake.py packages/contracts/src/signlab_contracts/jobs.py /contracts/signlab_contracts/

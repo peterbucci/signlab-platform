@@ -1,0 +1,239 @@
+// Only invoked inside the isolated Compose test project. Real inference, separate generated groups.
+import { chromium } from "playwright";
+import { createInterface } from "node:readline";
+
+import { join } from "node:path";
+import { randomUUID } from "node:crypto";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const [root, chrome] = process.argv.slice(2);
+const browser = await chromium.launch({ executablePath: chrome || undefined });
+const page = await browser.newPage({ viewport: { width: 1320, height: 960 } });
+const lines = createInterface({ input: process.stdin })[Symbol.asyncIterator]();
+const next = async () => (await lines.next()).value;
+const signal = async (name) => {
+  console.log(name);
+  assert.equal(await next(), "OK");
+};
+const errors = [];
+page.on("pageerror", (e) => errors.push(e.name));
+page.setDefaultTimeout(50000);
+page.on("response", (r) => {
+  if (r.status() >= 400)
+    console.log("Studio HTTP", r.status(), new URL(r.url()).pathname.split("/").at(-1));
+});
+const btn = (name) => page.getByRole("button", { name, exact: true });
+const title = (name) => page.getByRole("heading", { name, exact: true });
+const shot = async (name) => {
+  if (process.env.SIGNLAB_SCREENSHOTS)
+    await page.screenshot({
+      path: join(process.env.SIGNLAB_SCREENSHOTS, name + ".png"),
+      fullPage: true,
+    });
+};
+const api = async (path, body, code = 200, key = randomUUID()) => {
+  const res = await page.request.fetch(root + "/monitor/" + path, {
+    method: body ? "POST" : "GET",
+    headers: { "Sec-Fetch-Site": "same-origin", Origin: root, "Idempotency-Key": key },
+    data: body,
+  });
+  assert.equal(res.status(), code, path + " returned " + res.status());
+  return res.json();
+};
+const link = (name) => page.getByRole("link", { name, exact: true }).click();
+const start = async () => {
+  await page.getByRole("checkbox", { name: "Approve this generated independent protocol" }).check();
+  const res = page.waitForResponse(
+    (r) => r.url().endsWith("/evaluate") && r.request().method() === "POST",
+  );
+  await btn("Freeze and evaluate").click();
+  const response = await res;
+  assert.equal(response.status(), 202, "freeze rejected " + (await response.text()));
+  return {
+    job: await response.json(),
+    body: response.request().postDataJSON(),
+    key: response.request().headers()["idempotency-key"],
+  };
+};
+const progress = () => page.getByRole("progressbar", { name: "Scored recordings" }).waitFor();
+const report = () => title("Independent report").waitFor({ timeout: 90000 });
+try {
+  await page.goto(root + "/#experiments");
+  await page.getByLabel("Pairing code").fill(await next());
+  await btn("Connect Studio").click();
+  await title("Experiments").waitFor();
+  const original = (await api("experiments")).find((r) => r.name === "Desktop motion study");
+  const url = root + "/#experiments/" + original.experiment_id;
+  const path = "experiments/" + original.id;
+  const first = (await api(path + "/train")).runs[0];
+  const endpoint = path + "/evaluate";
+  const outsider = await browser.newContext();
+  assert.equal(
+    (
+      await outsider.request.get(root + "/monitor/" + endpoint, {
+        headers: { "Sec-Fetch-Site": "same-origin" },
+      })
+    ).status(),
+    401,
+  );
+  await outsider.close();
+  await page.goto(url + "/train");
+  await link("Open Evaluate →");
+  await page.getByText("Review frozen inputs").click();
+  await shot("39-evaluation-freeze");
+  await signal("STOP");
+  const a = await start();
+  assert.equal((await api(endpoint, a.body, 202, a.key)).job_id, a.job.job_id);
+  for (const body of [
+    { purpose: "validation" },
+    { cohort: "train" },
+    { protocol: "0".repeat(64) },
+    { plan: "0".repeat(64) },
+    { labels: a.body.labels.toReversed() },
+  ])
+    await api(endpoint, { ...a.body, ...body }, 422);
+  await api(endpoint, { ...a.body, checkpoint: "0".repeat(64) }, 409);
+  await signal("CRASH");
+  await progress();
+  await shot("40-evaluation-running");
+  await page.reload();
+  await progress();
+  await signal("START");
+  await report();
+  const originalEntry = (await api(endpoint)).entries[0];
+  assert.equal(originalEntry.job.attempts, 2);
+  assert.equal(originalEntry.selection.run, first.job.run_id);
+  assert.equal(originalEntry.selection.checkpoint, first.result.checkpoint);
+  assert.ok(originalEntry.evaluation_id);
+  await shot("41-evaluation-report");
+  await signal("STOP");
+  await start();
+  await signal("CANCEL");
+  await progress();
+  await btn("Cancel job").click();
+  await btn("Confirm cancellation").click();
+  await page.getByText(/No report published/).waitFor();
+  await shot("42-evaluation-cancel");
+  await start();
+  await signal("SCORE_ERROR");
+  await page.getByRole("button", { name: /^Failed ·/ }).waitFor();
+  const after = (await api(endpoint)).entries;
+  assert.deepEqual(
+    after.map((e) => e.job.status),
+    ["failed", "cancelled", "succeeded"],
+  );
+  assert.deepEqual(after[2], originalEntry);
+  assert.ok(after.slice(0, 2).every((e) => !e.report && !e.evaluation_id));
+  await signal("START");
+  await link("Experiment overview");
+  await page.getByLabel("Experiment name").fill("Independent duplicate");
+  await btn("Duplicate").click();
+  await title("Independent duplicate").waitFor();
+  const fork = (await api("experiments")).find((r) => r.name === "Independent duplicate");
+  const copied = "experiments/" + fork.id;
+  assert.equal(fork.copied_from, original.id);
+  await api(copied + "/evaluate", a.body, 409);
+  await link("Open Model →");
+  await page.getByLabel("Seeds", { exact: true }).fill("73");
+  await btn("Save configuration").click();
+  await page.getByText("Saved version 2", { exact: true }).waitFor();
+  await link("Open Train →");
+  await page.getByRole("combobox", { name: "Saved configuration" }).selectOption("2");
+  await btn("Start training").click();
+  await title("Checkpoint registered").waitFor({ timeout: 90000 });
+  await shot("43-evaluation-duplicate");
+  const second = (await api(copied + "/train")).runs[0];
+  assert.equal(second.seed, 73);
+  assert.notEqual(first.job.run_id, second.job.run_id);
+  assert.notEqual(first.result.checkpoint, second.result.checkpoint);
+  for (const key of ["stream_ids", "build", "split", "processed_id", "plan", "architecture"])
+    assert.deepEqual(first[key], second[key]);
+  await link("Open Evaluate →");
+  const b = await start();
+  assert.equal(b.body.protocol, a.body.protocol);
+  await report();
+  await signal("RESTART");
+  let writes = 0;
+  page.on("request", (r) => {
+    if (r.method() === "POST") writes++;
+  });
+  await page.reload();
+  await report();
+  const all = (await api(copied + "/evaluate")).entries;
+  const entry = all.find((e) => e.job.job_id === b.job.job_id);
+  assert.equal(all.length, 2);
+  assert.deepEqual(
+    all.find((e) => e.job.job_id === a.job.job_id),
+    originalEntry,
+  );
+  assert.equal(entry.report.tensor, originalEntry.report.tensor);
+  assert.notEqual(entry.evaluation_id, originalEntry.evaluation_id);
+  await page
+    .getByRole("combobox", { name: /Matching protocol/ })
+    .selectOption(originalEntry.evaluation_id);
+  await page.getByText("Saved results · No new inference").waitFor();
+  await shot("44-evaluation-comparison");
+  await page.getByText("Report and checkpoint lineage").click();
+  await shot("45-evaluation-lineage");
+  await page.getByText("Report and checkpoint lineage").click();
+  const download = page.waitForEvent("download");
+  await btn("Export generated aggregates").click();
+  const exported = JSON.parse(await readFile(await (await download).path(), "utf8"));
+  assert.deepEqual(exported.metrics, entry.report.metrics);
+  assert.deepEqual(Object.keys(exported).sort(), [
+    "architecture",
+    "cohort",
+    "format",
+    "labels",
+    "metrics",
+    "plan",
+    "protocol",
+    "purpose",
+    "seed",
+    "timing",
+  ]);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await shot("46-evaluation-mobile");
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= 390));
+  assert.equal(writes, 0);
+  assert.equal((await api(copied + "/evaluate")).entries.length, 2);
+  assert.deepEqual(errors, []);
+  for (const e of [originalEntry, entry]) {
+    const m = e.report.metrics;
+    assert.equal(
+      m.confusion.flat().reduce((a, b) => a + b, 0),
+      20,
+    );
+    assert.equal(m.accuracy, m.confusion.reduce((acc, row, i) => acc + row[i], 0) / 20);
+    console.log("Evaluation evidence", JSON.stringify(e));
+  }
+  console.log(
+    "Verified original and duplicate",
+    JSON.stringify({
+      stream: first.stream_ids,
+      processed: first.processed_id,
+      build: first.build,
+      source: first.source,
+      training: [first, second].map((r) => ({
+        id: r.job.run_id,
+        seed: r.seed,
+        epochs: r.attempts[0].epochs,
+      })),
+    }),
+  );
+} catch (e) {
+  console.log(
+    "Last screen",
+    (
+      await page
+        .locator("main.research")
+        .innerText({ timeout: 2500 })
+        .catch(() => "")
+    ).slice(0, 1250),
+  );
+  throw e;
+} finally {
+  await browser.close();
+  process.stdin.destroy();
+}

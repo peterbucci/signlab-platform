@@ -44,6 +44,10 @@ export interface Study {
   id: string;
   name: string;
   revision: number;
+  configured: boolean;
+  trained: boolean;
+  evaluated: boolean;
+  scoring: Summary["status"] | null;
   preparing: Summary["status"] | "previewed" | "registered" | null;
   version_id: string | null;
   streams: Kind[];
@@ -65,6 +69,6 @@ export const stages = [
   "Requires approved development streams and a grouped split",
   "Review a verified processed dataset and configure a graph",
   "Train from a saved configuration and verified split",
-  "Requires a trained model and #111",
-  "Requires a reviewed evaluation",
+  "Choose a private checkpoint and independent protocol",
+  "Automatic private registration after successful evaluation",
 ];
