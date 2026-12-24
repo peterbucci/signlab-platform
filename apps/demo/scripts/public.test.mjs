@@ -7,8 +7,21 @@ import { fileURLToPath } from "node:url";
 import { build, normalizePath } from "vite";
 
 import { staticFiles } from "./checkRelease.mjs";
+import { inspect, verify } from "./sitePackage.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
+
+test("handoff rejects extra files, incomplete snapshots and changed policy", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "signlab-inspect-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const extra = join(dir, ".env");
+  await writeFile(extra, "synthetic");
+  await assert.rejects(inspect(dir), /Unexpected release entry/);
+  await rm(extra);
+  await writeFile(join(dir, "_headers"), "/*\n  Permissions-Policy: camera=*\n");
+  await assert.rejects(inspect(dir), /Invalid release entry/);
+  assert.throws(() => verify(new Map()), /differs from reviewed inventory/);
+});
 
 test("private modules and inline assets cannot enter the visitor build", async () => {
   for (const [file, injection, reason] of [

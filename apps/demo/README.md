@@ -9,6 +9,12 @@ npm ci
 
 ## Visitor site
 
+For a release rehearsal, use the [static release guide](../../docs/STATIC_RELEASE.md). With
+Playwright Chromium installed and OpenSSL on PATH, run
+`npm run release:check -- --output=../../../review-90` from this directory in a disposable checkout.
+Choose a fresh output folder outside the repository. Run
+`npm run release:verify -- ../../../review-90/site` before handoff. Neither command publishes.
+
 Run `npm run dev` and open the printed URL. Use **Menu** on a narrow screen.
 
 1. **Overview** introduces the platform. Toggle the lines to inspect the 21 landmarks. **Studio**
