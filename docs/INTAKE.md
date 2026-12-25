@@ -144,7 +144,6 @@ the private store.
 revision and registered extraction IDs. Existing extraction-only reviews remain
 restricted. An explicitly reviewed development version is required for feature jobs.
 
-Keep #110 open through corrected v2 preparation, versioned model configuration, grouped
-splits, seed-specific training, evaluation and registration. Require a verified complete
-Dense + Attention path with no manual transfers, plus a compatible configuration fork,
-before accepting the lifecycle. The sealed independent dataset stays closed.
+The [accepted generated workflow](STUDIO_EVALUATION.md) covers #110 through
+registration, recovery and a comparable fork. The [PopSign pilot](STUDIO_PILOT.md)
+requires a separate intake review. Keep the sealed research set closed.

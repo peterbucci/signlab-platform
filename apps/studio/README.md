@@ -1,13 +1,16 @@
 # SignLab Studio
 
-For Studio with FastAPI, PostgreSQL and the intake worker, run `python tools/studio.py` from the
+For Studio with FastAPI, PostgreSQL and both workers, run `python tools/studio.py` from the
 repository root. See [stack verification](../../docs/STACK.md). The Local recognition link uses the
 separate [camera launcher](../demo/README.md) at its default port 4176.
 
 Follow the [complete generated experiment walkthrough](../../docs/STUDIO_EVALUATION.md) for a
 private run, independent report and comparable duplicate.
 
-Studio runs on your computer. Open `apps/studio` with Node 24.20.0 and npm 11.19.0.
+## Standalone editor and reviewed studies
+
+Use this option only for frontend work. It shares port 5180 with the full stack and cannot run
+pipeline jobs alone. Open `apps/studio` with Node 24.20.0 and npm 11.19.0.
 
 ```sh
 npm ci
@@ -27,7 +30,8 @@ The [workspace rehearsal](../../docs/INTAKE.md) uses generated fixtures. Run
 verified features from a reviewed grouped split. [Open Model](../../docs/MODEL_STAGE.md) on a
 corrected v2 build to configure one of seven graphs and save a version.
 [Open Train](../../docs/TRAIN.md) to queue seeds, inspect epoch history and trace a verified private
-checkpoint. Evaluate and release approval remain disconnected.
+checkpoint. Open [Evaluate](../../docs/STUDIO_EVALUATION.md) from the run for generated independent
+reports. Release approval remains separate.
 
 ## Jobs & lineage
 

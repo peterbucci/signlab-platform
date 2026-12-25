@@ -155,5 +155,6 @@ and validate decoded tensors with the registry. Reject any change before enqueue
 and at worker intake. Start with Dense + Attention on A. Give each seed its own
 run ID, keep lease attempts distinct and use #21 for recovery. A rerun must need
 only verified processed inputs and metadata, with no MediaPipe invocation.
-Persist completed epochs per attempt. Publish only verified checkpoints. Keep #110 open through
-the full registered evaluation and a comparable fork.
+Persist completed epochs per attempt. Publish only verified checkpoints. See the
+[accepted generated workflow](STUDIO_EVALUATION.md) for registered evaluation
+and a comparable fork. [PopSign](STUDIO_PILOT.md) still requires a separate binding.

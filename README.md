@@ -2,10 +2,22 @@
 
 A research workspace for five-gesture recognition, with a browser demo that processes video on the user's device. The conversion separates research jobs from the live camera loop so a slow training run cannot queue webcam requests.
 
-**Available now** · [A camera-free example and local recognition tools](apps/demo/README.md),
-the [local Studio feature editor and results dashboard](apps/studio/README.md) and a searchable offline archive of
-464 historical runs. A [private development stack](docs/STACK.md) runs one synthetic
-preprocessing job at a time. Durable research jobs remain planned.
+## Run the private Studio
+
+With Python 3.10+ and Docker Desktop running Linux containers, start the complete
+[development stack](docs/STACK.md) from the repository root.
+
+```powershell
+python .\tools\studio.py
+```
+
+Follow the [Windows checks and guided experiment](docs/STUDIO_EVALUATION.md) for
+pairing and generated inputs. Studio connects to FastAPI, PostgreSQL and separate
+workers for managed preprocessing, training and evaluation. The accepted example
+uses generated single-hand data. The [PopSign pilot](docs/STUDIO_PILOT.md) awaits
+a separate integration and approval. The [static visitor site and camera tools](apps/demo/README.md),
+[feature editor and reviewed studies](apps/studio/README.md) and 464-run archive
+remain available independently.
 
 ## Try an example without a camera
 
@@ -23,7 +35,7 @@ Follow the [setup and verification guide](apps/demo/README.md) to run either mod
 
 ## Compare classifiers and landmark inputs
 
-From `apps/studio`, run `npm ci` and `npm run dev` with the Node and npm versions above.
+Use the running Studio stack. For just the editor and studies, run `npm ci` and `npm run dev` from `apps/studio` with the Node and npm versions above. Both servers use port 5180.
 Open [Results](http://127.0.0.1:5180/#results) to explore the 21 fresh runs in the
 [single-hand study](docs/ARCHITECTURE_RESULTS.md). Start with **Please** under **By sign**,
 then open **Confusion** to see how often each model predicted **Thank you** instead.

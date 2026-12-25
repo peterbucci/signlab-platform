@@ -5,46 +5,93 @@ independent inference. All five labels are fixtures. The scores test execution,
 reproducibility and accounting only. There is no evidence here about recognition of
 human signs, a sealed research test or live camera accuracy.
 
-## Walk through a run
+## Start Studio on Windows
 
-Use Python 3.10+ and Docker Compose v2 with Linux containers. From the repository root
-on the review branch, run the following commands in the Docker user's terminal.
+In your usual PowerShell terminal, open the repository root on `main` at or after
+[the accepted merge](https://github.com/peterbucci/signlab-platform/commit/ffaa24527f6d0ba7096d8406725ff1672c561986).
+Start Docker Desktop with Linux containers. Use Python 3.10+ and Compose v2.
+The first build downloads images and locked dependencies, including TensorFlow.
+The development stack resumes queued work. Use only the development project with
+no pending private work. Leave existing credentials and volumes in place.
 
 ```powershell
-docker info
-python tools/studio.py
-python tools/studio.py prepare-fixtures
-python tools/studio.py pair
+python --version
+docker compose version
+docker info --format '{{.OSType}} {{.ServerVersion}}'
 ```
 
-If the Windows engine pipe denies access, use a working Docker Desktop user session
-or Linux host. Leave the named volumes and existing credentials intact. See the
-[stack guide](STACK.md). The static Vite server alone cannot run the private pipeline.
+Continue when Docker reports `linux` and a server version. See
+[Windows checks](STACK.md#windows-checks) if it fails. Stop any editor-only
+Vite server using 5180. There is no separate npm or PostgreSQL step.
 
-1. Open [Datasets](http://127.0.0.1:5180/#datasets), pair and register **Five signs
-   development** once. In **Experiments**, name a new experiment, select that version
-   and **Hands**, save and choose **Register landmarks**. This route verifies 21
-   generated hand sequences. No footage or manual intermediate transfers are needed.
-2. Preview and build **A · Corrected desktop v2** in [Prepare](PREPARE.md). A short
-   sequence is excluded, leaving 15 training and five validation clips. In Model save
-   Dense + Attention 459 with a 12 epoch limit and seed 42. In [Train](TRAIN.md)
-   submit this saved version. Inspect actual validation curves and the registered
-   checkpoint. Registration never enables a camera session or weight export.
-3. Follow **Open Evaluate** from that run. Inspect the run, plan, vocabulary, split,
-   checkpoint and dataset digests. Choose **generated-a**. Approve this protocol
-   and select **Freeze and evaluate**. Refresh or open Jobs & lineage. Attempt
-   recovery retains the frozen selection. The worker loads the existing graph
-   without an optimizer and never fits or changes it.
-4. On success the **Register** milestone records the report automatically. Inspect
-   support, confusion counts, class metrics, timing and **Report and checkpoint
-   lineage**. **Export generated aggregates** downloads an explicit JSON allowlist.
-   It excludes file paths, model bytes, experiment names, sample metadata, example
-   outcomes, tokens and operator identifiers.
-5. Go to **Experiment overview**, enter another name and choose **Duplicate**.
-   Keep the input unchanged. Save seed 73 in Model, train that version and evaluate
-   the new checkpoint with **generated-a**. Select the first report in **Compare
-   saved reports**. The original run remains unchanged. Pick **generated-b** only
-   for a separate protocol. Reports across different protocols cannot be paired.
+```powershell
+if ($env:SIGNLAB_INBOX) { throw 'Use a clean terminal without a private inbox.' }
+python .\tools\studio.py
+```
+
+Wait for the Studio and API addresses. Verify both the database and worker connections.
+
+```powershell
+Invoke-RestMethod 'http://127.0.0.1:8000/health'
+docker ps --filter 'label=com.docker.compose.project=signlab-studio-dev' --format 'table {{.Names}}\t{{.Status}}'
+```
+
+Expect `api` and `postgres` to read `ok`. Look for five healthy containers
+(`studio`, `api`, `postgres`, `worker` and `trainer`). The migration container
+exits after setup. Worker health requires successful polling. Check both workers
+by completing the run below.
+
+## Walk through a run
+
+Open [Datasets](http://127.0.0.1:5180/#datasets). In the same interactive
+terminal, offer the generated raw landmarks and issue a private five-minute code.
+
+```powershell
+python .\tools\studio.py prepare-fixtures
+python .\tools\studio.py pair
+```
+
+Keep the code out of logs and screenshots. Paste into **Pairing code** and select
+**Connect Studio** if prompted. Repeat only `pair` if the code expires.
+The similarly named `fixtures` command creates extraction-only examples.
+
+1. **Dataset** — Find **Five signs development** under Dry run. Check for 21
+   synthetic examples and choose **Register raw version**. Reuse the registered
+   version if present. In **Experiments**, enter a name and choose **Create experiment**.
+2. **Extract** — Select that dataset and **Hands**, then **Save revision** and
+   **Register landmarks**. Wait for **Hands · 21 streams**. The worker checks
+   supplied coordinates. No cameras, videos or MediaPipe downloads are needed.
+3. **Prepare** — Choose **Open Prepare**, **A · Corrected desktop v2** and a complete
+   preview sample. Select **Save plan and preview**, then **Build features**.
+   Expect 15 training clips, five validation clips and one short example excluded.
+   A preview alone cannot unlock Model.
+4. **Model** — Choose **Open Model**. Verify Dense + Attention 459, 30 × 126,
+   epoch limit 12 and a single seed `42`. Choose **Save configuration**.
+5. **Train** — Choose **Open Train**, check the saved version and select **Start training**
+   once. Refresh or visit **Jobs & lineage**. Reopen the same experiment and check
+   its run ID, epoch history, validation curve and **Checkpoint registered**.
+   Early stopping can end a successful run before epoch 12.
+6. **Evaluate** — Follow **Open Evaluate** from this run. Verify the checkpoint and
+   choose **generated-a** with four unseen groups. Check **Approve this generated
+   independent protocol** and select **Freeze and evaluate**. Only the generated
+   groups are eligible. The worker never refits the graph here.
+7. **Register** — The report registers automatically. Its confusion matrix must
+   cover 20 examples, four per class. Inspect **Report and checkpoint lineage**.
+   Refresh to verify the same report. The top-level **Results** tab contains
+   reviewed studies. Your report stays with your experiment. Registration grants
+   no weight distribution or camera rights. **Export generated aggregates** is
+   optional and excludes private example details.
+
+**Optional reuse check.** Go to **Experiment overview**, enter a different name
+and choose **Duplicate**. In Model save only a seed change to `73`. In Train
+select the new configuration version and train once. Evaluate on **generated-a**.
+Use **Compare saved reports** to select the original. Check that both runs have
+distinct checkpoints, the same processed input and no extra extraction or build.
+Choosing **generated-b** would change the protocol and prevent this comparison.
+
+After jobs finish, `python .\tools\studio.py down` stops the stack and keeps
+both volumes. Restart with `python .\tools\studio.py`. Reconnect if prompted
+and reopen the experiment without resubmitting any job.
 
 ## What is frozen
 
@@ -98,6 +145,13 @@ or Linux host. Leave the named volumes and existing credentials intact. See the
 
 ## Acceptance map for #110
 
+The [post-merge run](https://github.com/peterbucci/signlab-platform/actions/runs/51376468518/job/158734662494)
+verified one raw-hand registration, nine Prepare jobs, nine training runs, seven
+checkpoints, four evaluation jobs across five attempts and two saved reports.
+These totals include fault injection, cache and retry cases. The basic walkthrough
+needs one fit and one evaluation. Both saved reports and unchanged training
+bundles were verified again after inference.
+
 Run `python tools/studio.py check` for the isolated PostgreSQL, worker and Chromium
 rehearsal. Set `SIGNLAB_SCREENSHOTS` to an empty review directory to retain the
 captures. Reviewed generated evidence belongs in the PR. No checkpoint is included.
@@ -110,7 +164,8 @@ captures. Reviewed generated evidence belongs in the PR. No checkpoint is includ
 | 4. Duplicate and compare | Model and Train change the architecture without recomputing features. Evaluate duplicates the original after successful scoring and changes only the seed. Compare persisted reports on the same unseen groups. |
 | 5. Complete and register | [SQL assertions](../tests/catalog_score.sql) check independent job, attempt, version, report and artifact counts. The duplicate adds one fit and one successful evaluation, zero extraction and zero Prepare jobs. No intermediate download or upload. |
 
-Keep #110 open for user acceptance of this generated slice. Real research intake for
+[PR #135](https://github.com/peterbucci/signlab-platform/pull/135) completed #110 and #111 for this generated slice.
+[The next development pilot](STUDIO_PILOT.md) stops at training validation. Real research intake for
 independent evaluation needs a separate permission and protocol review, parent recording
 identities for derived clips, privacy review for aggregate release and an explicit
 one-time final-test decision. Never tune on a final test. #133 owns the distinct

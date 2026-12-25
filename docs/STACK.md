@@ -110,6 +110,24 @@ The Studio build rejects bundled recognition runtimes and its browser test verif
 
 The [catalog](CATALOG.md) persists attempts and ordered [job events](JOBS.md). [Studio monitoring](MONITOR.md) adds cursor replay, SSE and polling.
 
-On the Windows verification host Docker Desktop startup timed out and the Linux engine pipe
-was unavailable. WSL enumeration returned access denied in the restricted shell. The local
-checks cover native Python and Compose configuration. Linux CI exercises the real containers.
+## Windows checks
+
+Run the [generated experiment](STUDIO_EVALUATION.md) from the Docker Desktop user's
+regular PowerShell window. The [post-merge Linux run](https://github.com/peterbucci/signlab-platform/actions/runs/51376468518/job/158734662494)
+verified the development launcher, all five health checks and the isolated browser
+pipeline. On Windows the restricted verification process had a low-integrity token.
+The Linux engine pipe was visible but `docker info` returned access denied before
+any application code ran. Compose configuration resolved successfully. That evidence
+alone cannot determine whether your regular session can reach the engine.
+
+| Symptom | Next check |
+| --- | --- |
+| `docker info --format '{{.OSType}} {{.ServerVersion}}'` prints Linux and a version | The engine is accessible in this terminal. Continue with the launcher. |
+| Access denied in regular PowerShell too | Check the signed-in Docker Desktop user, `docker context show` and the selected Linux engine. Resolve Docker access first. Do not change permissions or reset Docker as a diagnostic. |
+| Engine offline or pipe absent | Start Docker Desktop and wait for the Linux engine. Recheck the server before running Python. |
+| Port in use or the editor loads without jobs | Check for another server on 5180 or 8000. Stop only your conflicting dev server. Verify the Compose containers and API health separately. |
+| Existing catalog without its credentials | Stop. Restore the matching private profile at `%LOCALAPPDATA%\SignLab\studio-dev.json` from your authorized backup. Do not recreate the profile, remove volumes or post secrets. |
+
+Keep `signlab-studio-dev_catalog-data` and `signlab-studio-dev_job-results`
+together. The documented `down` command preserves both. The isolated `check`
+command is a separate verification suite and is unnecessary for ordinary use.
