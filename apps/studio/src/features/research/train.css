@@ -1,3 +1,9 @@
+/* Keep the charts in the wider column and leave the run picker alongside them. */
+@container (width > 740px) {
+  .study-grid.fit-grid {
+    grid-template-columns: minmax(0, 1fr) 33%;
+  }
+}
 .training-setup select {
   width: 100%;
 }

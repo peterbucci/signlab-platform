@@ -363,7 +363,24 @@ export async function reviewDatasetChanges(page, root, study) {
             architecture: "mamba-v1",
             origin: "synthetic",
             job: { job_id: "past", run_id: "test-run", status: "cancelled" },
-            attempts: [],
+            total: 12,
+            attempts: [
+              {
+                id: "attempt",
+                ordinal: 1,
+                outcome: "cancelled",
+                epochs: [
+                  {
+                    epoch: 1,
+                    best: 1,
+                    loss: 1.1,
+                    val_loss: 1.2,
+                    accuracy: 0.4,
+                    val_accuracy: 0.33,
+                  },
+                ],
+              },
+            ],
             stream_ids: [],
           },
         ],
@@ -395,12 +412,18 @@ export async function reviewDatasetChanges(page, root, study) {
   await lineage.getByText(binding.processed_id).waitFor();
   await lineage.getByText("Grouped split").waitFor();
   await closeLineage();
-  for (const width of [1440, 1280, 1024, 390, 320]) {
+  const curves = page.locator(".fit-curves");
+  await curves.waitFor();
+  for (const width of [1920, 1440, 1280, 1024, 390, 320]) {
     await page.setViewportSize({ width, height: 900 });
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     if (width >= 1024) {
       const left = await setup.boundingBox();
       const right = await card.boundingBox();
+      assert.ok(
+        (await curves.boundingBox()).width > width * 0.45,
+        "Learning curve area at " + width,
+      );
       assert.equal(left.y, right.y);
       assert.ok(left.x + left.width < right.x);
     }
