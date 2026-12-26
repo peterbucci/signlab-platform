@@ -247,6 +247,26 @@ async function openStudio() {
               }
             },
           },
+          {
+            label: "Developer tools",
+            submenu: [
+              {
+                label: "Create sample experiment",
+                click: async () => {
+                  if (!ready || busy) {
+                    dialog.showErrorBox("Studio", "Wait for Studio to connect and finish setup.");
+                    return;
+                  }
+                  if (
+                    await confirm(
+                      "Create a generated experiment to test the workflow? Save any unfinished edits first. Studio will open the sample; no training starts automatically. Generated scores do not measure sign recognition.",
+                      "Create sample",
+                    )
+                  ) win.webContents.send("create-sample-experiment");
+                },
+              },
+            ],
+          },
           { role: "close" },
         ],
       },

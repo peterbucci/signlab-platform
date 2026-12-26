@@ -1,7 +1,7 @@
 import { Skeleton } from "../../app/Skeleton";
 import { Identifier } from "../../app/Controls";
 import { comparable } from "./comparable";
-import { Workflow, StageHeading, Lineage } from "./Workflow";
+import { Workflow, StageHeading } from "./Workflow";
 import { useState, useCallback, useEffect, useRef } from "react";
 import { request, Unpaired, terminal, state, type Summary } from "../../api/monitor";
 import { Selected } from "../jobs/Monitor";
@@ -373,7 +373,11 @@ export function Evaluate({
   };
   return (
     <>
-      <StageHeading item={item} index={5}></StageHeading>
+      <StageHeading
+        item={{ ...item, evaluated: data ? own.some((e) => !!e.report) : item.evaluated }}
+        index={5}
+        next={!!current?.report}
+      />
       {offline && <p role="alert">Connection lost. Reconnecting to saved reports…</p>}
       {error && (
         <p role="alert">
@@ -404,12 +408,7 @@ export function Evaluate({
           </p>
           {current?.report && (
             <>
-              <div className="between">
-                <h2>Saved results</h2>
-                <a className="btn primary" href={base + "/register"}>
-                  View registration →
-                </a>
-              </div>
+              <h2>Saved results</h2>
               <Results key={current.evaluation_id} entry={current} entries={data.catalog.entries} />
             </>
           )}
@@ -563,7 +562,6 @@ export function Evaluate({
               )}
             </div>
           </div>
-          <Lineage item={{ ...item, evaluated: own.some((e) => !!e.report) }} />
         </>
       )}
     </>

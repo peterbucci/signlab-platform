@@ -9,28 +9,31 @@ export type Family = Architecture["id"];
 export const families = {
   "dense-459-v1": [
     "Dense + Attention",
-    "Two 128-unit GELU projections with layer normalization. Learned attention pools the frames without mixing time steps. No dropout.",
+    "Reads each frame independently, then gives more weight to frames with distinctive hand shapes or movements.",
   ],
   "tcn-439-v1": [
     "TCN",
-    "Four causal 128-channel convolutions with kernel 3 and dilations 1, 2, 4 and 8. ReLU, layer normalization and three residual connections. Temporal mean.",
+    "Looks back over progressively longer stretches of the clip to recognize how short movements combine into a sign.",
   ],
   "lstm-417-v1": [
     "LSTM",
-    "Two forward 128-unit recurrent layers return sequences. Internal and external dropout of 0.2 with learned attention pooling.",
+    "Carries a memory of earlier movements from frame to frame. Attention then highlights the moments that best identify the sign.",
   ],
-  "gru-v1": ["GRU", "Forward gated recurrence. The last state summarizes the sequence."],
+  "gru-v1": [
+    "GRU",
+    "Decides what to keep or replace in a running summary of the movement. It uses the final summary to identify the sign.",
+  ],
   "transformer-v1": [
     "Transformer",
-    "Frame projection with sinusoidal positions. Full self-attention sees past and future frames. Temporal mean.",
+    "Compares each frame with every other frame, so it can connect movements at the start and end of a sign.",
   ],
   "cnn-transformer-v1": [
     "1D CNN + Transformer",
-    "A centered three-frame convolution with GELU precedes sinusoidal positions and full self-attention. Temporal mean.",
+    "First detects short movements across neighboring frames. A Transformer then compares those patterns across the whole sign.",
   ],
   "mamba-v1": [
-    "Genuine Mamba",
-    "Causal depthwise convolution and a selective state-space scan with input-dependent time steps, reads and writes. SiLU gating and temporal mean.",
+    "Mamba",
+    "Tracks short bursts of movement and learns how long to remember each detail as the sign unfolds.",
   ],
 } satisfies Record<Family, [string, string]>;
 export const ids = Object.keys(families) as Family[];
@@ -85,6 +88,18 @@ export type Version = {
   inherited: boolean;
   options: Options;
 };
+// An ordinal is immutable within one experiment revision, including inherited versions.
+export function selectedOrdinal(revision: string) {
+  const value = Number(sessionStorage.getItem("signlab.configuration." + revision));
+  return Number.isSafeInteger(value) && value > 0 ? value : undefined;
+}
+export function rememberConfiguration(revision: string, ordinal: number) {
+  sessionStorage.setItem("signlab.configuration." + revision, String(ordinal));
+}
+
+export function matchesOptions(a: Options, b: Options) {
+  return same(a.architecture, b.architecture) && same(a.training, b.training);
+}
 export type Workspace = {
   job: string | null;
   binding: Binding | null;
@@ -121,6 +136,11 @@ export function compatible(b: Binding) {
     JSON.stringify([f.shape, f.streams, f.channels, b.label_order]) ===
       JSON.stringify([projected.shape, projected.streams, projected.channels, labels])
   );
+}
+export function verifiedInput(data: Workspace) {
+  if (data.problem || !data.job || !data.fingerprint || !data.binding || !compatible(data.binding))
+    return null;
+  return { job: data.job, binding: data.binding, fingerprint: data.fingerprint };
 }
 interface Bounds {
   minimum: number;
@@ -170,7 +190,7 @@ export function issue(architecture: unknown, t: typeof schedule) {
     return "Enter 1 to 8 different seeds from 0 to 4294967295, separated by commas.";
   return null;
 }
-export function same(a: Architecture, b: Architecture) {
+export function same<T extends Architecture | typeof schedule>(a: T, b: T) {
   return JSON.stringify(a, Object.keys(a).sort()) === JSON.stringify(b, Object.keys(b).sort());
 }
 // Trainable scalars for the frozen 126-channel, five-label head in training/graphs.py.

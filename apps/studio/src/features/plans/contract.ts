@@ -99,7 +99,7 @@ export function problem(plan: FeaturePlan): string | undefined {
   }
 }
 
-function channels(g: Group, index: number) {
+export function channels(g: Group, index: number) {
   const prefix = "g" + index + ".d" + g.derivative;
   if (g.kind === "distance") return [prefix + ".distance"];
   if (g.kind === "orientation") return [prefix + ".cos", prefix + ".sin"];

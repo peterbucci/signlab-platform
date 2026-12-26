@@ -24,14 +24,20 @@ python tools/studio.py pair
    signs development** once. Create a named experiment, select this version and
    **Hands**, save the revision and **Register landmarks**. The generated route
    registers 21 raw streams without video.
-2. In [Prepare](PREPARE.md), preview **A · Corrected desktop v2** and build features.
+2. In [Prepare](PREPARE.md), choose **A · Corrected desktop v2** and click **Build features**.
    Confirm 15 train, 5 validation and 1 excluded. The split, eligibility and ordering
    are frozen. The processed tensor is 20 × 30 × 126 float32 values.
 3. [Open Model](MODEL_STAGE.md), choose Dense + Attention 459, set the limit to 12
    epochs, enter `42, 43, 44` and save. This is the original attention architecture.
    Genuine Mamba remains a different family. Existing presets and parameter counts
    are unchanged. A saved version contains a configuration and no learned weights.
-4. **Open Train**, select that version and **Start training** once. Pick a run to
+4. **Continue to Train**. In **Training setup**, check the saved configuration,
+   epoch limit, seeds and run count. Expand **Training settings** for optimizer
+   and early stopping details. Check **Training data** for the dataset, example
+   counts and signs. **Experiment actions → Data lineage → Input lineage** shows
+   the processed dataset and grouped split identifiers. Choose **Start training**
+   in the header once. Inspecting a past run leaves the next training setup unchanged.
+   Pick a run to
    inspect completed epochs, loss and accuracy curves, the numerical history,
    attempts and Jobs & lineage. Refresh or reconnect to recover persisted evidence.
    On a terminal run expand **Checkpoint and run lineage** for IDs and hashes.
@@ -69,7 +75,7 @@ python tools/studio.py pair
   before using multi-clip recordings. No fitted statistics apply to A.
 - Only corrected plan A matches the seven current Studio contracts. Changing to
   historical v1 produces a distinct Prepare artifact on the same extraction. It is
-  blocked even at 30 × 126. Returning to A through explicit preview and build can
+  blocked even at 30 × 126. Building A again can
   reuse the exact verified batch. A genuinely different hand/pose input requires
   [#133](https://github.com/peterbucci/signlab-platform/issues/133) before it can
   train. Do not treat shape equality as compatibility.

@@ -9,7 +9,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { request, Unpaired } from "../api/monitor";
+import { request } from "../api/monitor";
 import type { Study } from "../features/research/records";
 import { Workspace } from "../features/plans/Workspace";
 import { LoadBoundary } from "./LoadBoundary";
@@ -58,10 +58,8 @@ export function App() {
   const results = !!study;
   const jobs = route === "#jobs" || route?.startsWith("#jobs/") === true;
   const [items, setItems] = useState<Study[]>();
-  const [status, setStatus] = useState<string>();
-  const updateIndex = useCallback((list?: Study[], problem?: string) => {
+  const updateIndex = useCallback((list?: Study[]) => {
     setItems(list);
-    setStatus(problem);
   }, []);
   const [session, refresh] = useState(0);
   // Research supplies its own verified list. The other views can open directly,
@@ -74,15 +72,13 @@ export function App() {
       .then((list) => {
         if (!controller.signal.aborted) updateIndex(list);
       })
-      .catch((e: unknown) => {
-        if (!controller.signal.aborted)
-          updateIndex(undefined, e instanceof Unpaired ? "Connect" : "Offline");
+      .catch(() => {
+        if (!controller.signal.aborted) updateIndex(undefined);
       });
     return () => controller.abort();
   }, [research, session, updateIndex]);
   const section = results ? "#results" : jobs ? "#jobs" : (route.split("/")[0] ?? "");
   const loading = <RouteSkeleton path={route} />;
-  const selected = section === "#experiments" ? route.split("/")[1] : undefined;
   useEffect(() => {
     document.title =
       (research
@@ -98,7 +94,7 @@ export function App() {
 
   return (
     <div className="shell">
-      <Chrome route={section} items={items} current={selected} status={status} />
+      <Chrome route={section} />
       {camera && <Camera />}
       {/* Keep drafts, preview files and in-progress edits intact across navigation. */}
       <Workspace experiments={items} hidden={!plans} />
@@ -115,7 +111,7 @@ export function App() {
             <Monitor
               hash={hash}
               paired={() => refresh((v) => v + 1)}
-              denied={() => updateIndex(undefined, "Connect")}
+              denied={() => updateIndex(undefined)}
             />
           </Suspense>
         </LoadBoundary>

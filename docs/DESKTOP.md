@@ -11,6 +11,25 @@ Double-click **SignLab Studio.cmd** in the root of the trusted checkout. Use the
 - Closing gives a choice. **Keep services running** allows background work. **Stop services and exit** checks for queued and active jobs and refuses if busy or unable to verify idleness. Do this only when no other clients are submitting work. The check and Compose stop are separate operations. Cancel through Jobs & lineage or wait for completion. A later launch starts services again. Never remove volumes or regenerate credentials for recovery.
 - The Compose project remains `signlab-studio-dev`. Preserve both named volumes (`catalog-data` and `job-results`), the matching owner profile under LocalAppData/SignLab and the Electron profile under AppData/SignLab Studio. An incomplete service set, private intake mount, unexpected port, partial volume set or unreadable profile requires owner attention. The launcher does not scan research folders, recover backups or reset storage.
 
+## Updating an existing source checkout
+
+This revision requires catalog migrations 012 (editable drafts) and 013 (builds
+without a preview). The launcher reuses installed services and an existing frontend
+bundle. Restarting alone can leave both on an earlier version.
+
+For a developer upgrade, finish active work, close Studio and preserve the existing
+owner profile and both named volumes. Verify a restorable backup before upgrading
+a catalog you need to keep. From the repository root on the intended revision,
+run `npm --prefix apps/studio ci`, `npm --prefix apps/studio run build` and
+`python tools/studio.py up`. The last command rebuilds the service images and
+applies the append-only catalog history. Reopen **SignLab Studio.cmd** and check
+saved experiments, revision history and previous reports. If startup fails, keep
+the volumes and profile intact and inspect the service health and migration logs.
+An older API will reject the newer catalog.
+
+Use `python tools/studio.py check` for a separate generated-data rehearsal including
+an upgrade from 011, restart and database restore. This does not upgrade the owner's project.
+
 ## Camera Lab in the source build
 
 Reopen Studio after a desktop update. Open **Camera lab** and choose **Start camera tools** if the local service is off. This starts only the loopback server. Choose a tool to open it in the default browser. Camera access stays under browser control. Stop capture in the browser before closing Studio. Studio stops only the helper it launched.
@@ -22,8 +41,8 @@ Reopen Studio after a desktop update. Open **Camera lab** and choose **Start cam
 
 ## Try a sample without a terminal
 
-1. From Experiments select **Create sample experiment**. The local worker offers the deterministic **Five signs development** raw fixture. Studio registers it if needed and opens a separate generated experiment. A pending creation ID survives a lost response. Each deliberate new sample gets a new experiment. No training starts on creation.
-2. Click **Register landmarks**. Wait for 21 hand streams. Open Prepare, keep **A · Corrected desktop v2**, select clip 1 and click **Save plan and preview**. Expect 15 training, 5 validation and one excluded short example. Click **Build features**.
+1. From the native **Studio → Developer tools → Create sample experiment** menu, confirm the generated sample. The local worker offers the deterministic **Five signs development** raw fixture. Studio registers it if needed and opens a separate generated experiment. A pending creation ID survives a lost response. Each deliberate new sample gets a new experiment. No training starts on creation. Reopen the desktop app after native menu changes; reloading only updates the frontend.
+2. Click **Register landmarks**. Wait for 21 hand streams. Open Prepare, keep **A · Corrected desktop v2** and click **Build features**. Expect 15 training, 5 validation and one excluded short example. To inspect a clip first, expand **Preview transformations**, select a clip and click **Run preview**.
 3. Open Model. Keep Dense + Attention, seed 42 and the 30 epoch limit. Save the configuration. Open Train, select **Start training** once and watch the persisted run. Reconnect and confirm the job ID stays the same. Early stopping can end training before epoch 30.
 4. Open Evaluate. Verify **generated-a**, four unseen groups and the registered checkpoint. Approve this generated protocol and click **Freeze and evaluate**. The existing evaluation worker derives independent inputs from the frozen generated protocol. No research test set is needed.
 5. Open registration. Record the experiment, model, checkpoint and report IDs. Stop when idle, reopen Studio and verify the same IDs and metrics without running another job. All scores here measure infrastructure behavior on generated inputs only.
@@ -34,9 +53,9 @@ Open the source launcher from the PR checkout. The separate browser stack can st
 
 - Open a name in Experiments for Dataset, or Resume for the first unfinished stage. View results reopens Registration. The solid stage is the current view. Checks mark completed stages. A blocked next step can open for an explanation. Editing a plan or model does not overwrite stored versions.
 - Dataset shows the version and approved use. Save changes and open Extract to register or reuse streams. Inspect the frame coverage and expand a clip for its identifiers. The catalog supplies counts rather than coordinate geometry. Prepare provides the verified transformation preview. Feature plans stores reusable local versions.
-- Check the selected run and epoch curves in Train. Evaluate separates a saved report from the setup for another generated protocol. Register summarizes the automatic private registration. Expand Registered identities and Data lineage to verify records after a restart.
+- Check the selected run and epoch curves in Train. Evaluate separates a saved report from the setup for another generated protocol. Register summarizes the automatic private registration. Expand **Registered identities** and open **Experiment actions → Data lineage** to verify records after a restart.
 - Filter Datasets and Model registry to inspect one record at a time. Compare uses compatible stored reports. Historical validation studies remain available through direct links (`#results`, `#landmarks`, `#grid`). In Jobs & lineage, select a job, switch between key events and all events, and expand attempt and lineage identifiers. Copy only to trusted private destinations.
-- In the isolated stack check, the populated browser test traverses the seven stages and eight sidebar destinations at all four sizes after a generated evaluation. This complements Windows testing. Neither CI nor generated scores imply owner acceptance or measured sign recognition accuracy.
+- In the isolated stack check, the populated browser test traverses the seven stages, seven sidebar destinations and a historical study link at all four sizes after a generated evaluation. This complements Windows testing. Neither CI nor generated scores imply owner acceptance or measured sign recognition accuracy.
 
 ## Trust and verification
 

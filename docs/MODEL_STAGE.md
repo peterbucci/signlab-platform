@@ -26,25 +26,52 @@ preview by itself cannot provide a paired API or save a version.
    Create an experiment, choose that dataset and **Hands**, then **Save revision**
    and **Register landmarks**. Wait for 21 verified streams. This route runs the
    real raw-landmark handler without a camera, detector or participant recording.
-2. In [Prepare](PREPARE.md), choose **A · Corrected desktop v2**, preview Clip 1
+2. In [Prepare](PREPARE.md), choose **A · Corrected desktop v2**, optionally preview Clip 1
    and **Build features**. The seven-frame example remains recorded as excluded.
    The development split has 15 eligible training clips and five validation clips.
    **Repeat build** verifies the cache and keeps the processed UUID and byte digest.
-3. **Open Model**. Check the input lineage, ordered channel names, class labels and
-   parameter count. Keep Dense + Attention, choose 12 epochs and enter `42, 43, 44`.
-   **Save configuration** and reload. Version 1 now has its own ID and SHA-256.
-   Local edits disappear on reload until saved. Opening an older version makes a
-   draft. Historical graph shortcuts copy the topology only.
+3. **Continue to Model**. Check the dataset name, prepared example counts and signs
+   under **Training data**. Expand **Technical details** for preprocessing, input
+   shape, normalization, the processed dataset ID and feature order. Open
+   **Experiment actions → Data lineage → Input lineage** for the preparation job,
+   split and artifact identifiers. Keep Dense + Attention. Under **Training settings**, choose
+   12 epochs and enter `42, 43, 44`. Open **Additional training settings** to
+   inspect the fixed values. Choose **Save configuration** beside **Continue to
+   Train** to save the architecture and training settings with the prepared
+   dataset. Reload and check that version 1 has its own ID and SHA-256.
+   Open **Experiment actions → Data lineage → Model configuration** for its
+   identifiers. The description below **Model architecture** explains how the
+   selected model recognizes a sign. See [Supported graphs and schedules](#supported-graphs-and-schedules)
+   for layer details.
 4. Return to **Experiment overview**, edit the name and **Duplicate** with the
    same dataset and streams. The copy inherits a snapshot of compatible versions.
-   Save seed 7. Switch to Transformer and try three heads with width 64. Correct
-   the invalid combination before saving. Try genuine Mamba with state size 12.
+   Save seed 7. Switch to Transformer, open **Edit architecture** and try three
+   attention heads with width 64. Check the inline error and use **Reset to
+   defaults** before saving. Try Mamba with state size 12 under **Memory**.
    Compare the processed ID and split with the original. No jobs are needed.
-5. On the original, preview and build historical live v1. Opening Model now
+5. On the original, build historical live v1. Opening Model now
    explains why even a 30 × 126 array can be incompatible. Original settings
-   remain readable. Rebuild A to return to that input. A new dataset requires
-   an explicit fresh draft. A pending preview, failure or missing file never
+   remain readable. Open **Experiment actions → Data lineage → Compare datasets**
+   to compare the recorded builds.
+   Rebuild A to return to that input. A pending preview, failure or missing file never
    silently selects an older build.
+
+Under **Model configurations**, choose **New configuration** to start from
+defaults or **Select** to load a version’s settings. If those settings already
+exist for the current prepared dataset, Studio automatically selects that saved
+version and enables **Continue to Train**. Studio remembers the saved selection
+for this experiment revision in the current tab.
+
+Otherwise, selecting a version from another dataset opens an editable **Draft
+from version** with its architecture, epoch limit and seeds. Choose **Save
+configuration** before training. Studio rechecks the current build before saving
+a new version. Selecting a version never copies weights, starts a run or writes
+a configuration. Reloading discards unsaved edits. Earlier versions and results
+remain unchanged. Incompatible inputs stay read-only until corrected in Prepare.
+
+**Experiment actions → Data lineage → Compare datasets** compares the originally
+selected version’s build with the current build using recent Prepare history. If
+either record is unavailable, Studio links to the jobs and skips the comparison.
 
 Use `python tools/studio.py down` to stop the project and retain the saved work.
 

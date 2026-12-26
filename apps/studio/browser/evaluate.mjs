@@ -63,7 +63,7 @@ try {
   await page.getByLabel("Pairing code").fill(await next());
   await btn("Connect Studio").click();
   await title("Experiments").waitFor();
-  await page.locator("#pick").waitFor();
+  await page.getByRole("link", { name: "Desktop motion study", exact: true }).waitFor();
   const original = (await api("experiments")).find((r) => r.name === "Desktop motion study");
   const url = root + "/#experiments/" + original.experiment_id;
   const path = "experiments/" + original.id;
@@ -80,7 +80,7 @@ try {
   );
   await outsider.close();
   await page.goto(url + "/train");
-  await link("Open Evaluate →");
+  await link("Continue to Evaluate →");
   await page.getByText("Review frozen inputs").click();
   await shot("39-evaluation-freeze");
   await signal("STOP");
@@ -128,9 +128,14 @@ try {
   assert.ok(after.slice(0, 2).every((e) => !e.report && !e.evaluation_id));
   await signal("START");
   await link("Experiment overview");
+  await page.getByRole("button", { name: "Experiment actions", exact: true }).click();
+  await page.getByRole("button", { name: "Duplicate", exact: true }).click();
   await page.getByLabel("Experiment name").fill("Independent duplicate");
-  await btn("Duplicate").click();
-  await title("Independent duplicate").waitFor();
+  await btn("Create copy").click();
+  await page
+    .getByRole("link", { name: "Experiment overview" })
+    .filter({ hasText: "Independent duplicate" })
+    .waitFor();
   const fork = (await api("experiments")).find((r) => r.name === "Independent duplicate");
   const copied = "experiments/" + fork.id;
   assert.equal(fork.copied_from, original.id);
@@ -139,7 +144,7 @@ try {
   await page.getByLabel("Seeds", { exact: true }).fill("73");
   await btn("Save configuration").click();
   await page.getByText("Saved version 2", { exact: true }).waitFor();
-  await link("Open Train →");
+  await link("Continue to Train →");
   await page.getByRole("combobox", { name: "Saved configuration" }).selectOption("2");
   await btn("Start training").click();
   await title("Checkpoint registered").waitFor({ timeout: 90000 });
@@ -150,7 +155,7 @@ try {
   assert.notEqual(first.result.checkpoint, second.result.checkpoint);
   for (const key of ["stream_ids", "build", "split", "processed_id", "plan", "architecture"])
     assert.deepEqual(first[key], second[key]);
-  await link("Open Evaluate →");
+  await link("Continue to Evaluate →");
   const b = await start();
   assert.equal(b.body.protocol, a.body.protocol);
   await report();
@@ -213,7 +218,7 @@ try {
   await page.setViewportSize({ width: 1440, height: 940 });
   await shot("48-studio-dashboard");
   // Follow the authenticated transitions, including intermediate React commits.
-  const picker = await page.locator("#pick").elementHandle();
+  const sidebar = await page.locator("#side").elementHandle();
   const navigation = await page.evaluateHandle(() => {
     const headings = [];
     const observer = new MutationObserver((records) => {
@@ -229,7 +234,6 @@ try {
   });
   await link("Jobs & lineage");
   await title("Recent jobs").waitFor();
-  await page.locator("#pick:enabled").waitFor();
   await link("Datasets");
   await page.locator(".registryCount").waitFor();
   await link("Model registry");
@@ -254,7 +258,8 @@ try {
   }
   await title("Independent reports").waitFor();
   assert.equal(await page.locator(".compareRows tbody tr").first().locator("td").count(), 2);
-  assert.ok(await picker.evaluate((el) => el.isConnected && !el.disabled));
+  assert.ok(await sidebar.evaluate((el) => el.isConnected));
+  assert.equal(await page.locator(".shell > header, .topbar").count(), 0);
   const headings = await navigation.evaluate(({ observer, headings }) => {
     observer.disconnect();
     return headings;
@@ -263,7 +268,7 @@ try {
   assert.ok(headings.includes("Compare experiments"));
   await shot("50-studio-comparison");
   await page.goto(root + "/#experiments/" + fork.experiment_id + "/evaluate");
-  await link("View registration →");
+  await link("Continue to Register →");
   // The expanded independent report repeats its identity in its own provenance.
   // Verify the visible registration summary, including the pinned checkpoint.
   const registration = async () => {
@@ -297,9 +302,9 @@ try {
     ["#camera", ".menuTabs"],
     ["#plans", ".plans .toolbar"],
     ["#results", ".comparison"],
-    [studyUrl, ".intake select"],
+    [studyUrl, 'select[aria-label="Dataset version"]'],
     [studyUrl + "/extract", ".units"],
-    [studyUrl + "/prepare", ".preview-summary"],
+    [studyUrl + "/prepare", ".prepare-action"],
     [studyUrl + "/model", ".architecture"],
     [studyUrl + "/train", ".fit-curves"],
     [studyUrl + "/evaluate", ".score-pair"],

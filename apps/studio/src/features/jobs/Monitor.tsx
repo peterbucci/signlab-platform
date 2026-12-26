@@ -53,10 +53,12 @@ export function Selected({
   id,
   denied,
   update,
+  compactPreview,
 }: {
   id: string;
   denied: (missing: boolean) => void;
   update: (item: Summary) => void;
+  compactPreview?: boolean;
 }) {
   const [feed, setFeed] = useState<{ batch?: Batch; mode: Transport }>({ mode: "Connecting" });
   const [problem, setProblem] = useState(false);
@@ -88,9 +90,16 @@ export function Selected({
         </p>
       )}
       {feed.batch ? (
-        <Details batch={feed.batch} transport={feed.mode} cancel={() => void cancel()} />
+        <Details
+          batch={feed.batch}
+          transport={feed.mode}
+          cancel={() => void cancel()}
+          compactPreview={compactPreview}
+        />
       ) : feed.mode === "Disconnected" ? (
         <section role="status">Connection lost. Retrying…</section>
+      ) : compactPreview ? (
+        <section role="status">Preparing preview…</section>
       ) : (
         <Skeleton label="Loading recorded events…" />
       )}

@@ -61,17 +61,22 @@ try {
   await click("New experiment");
   await page.getByLabel("Experiment name").fill("Desktop motion study");
   await click("Create experiment");
-  await title("Desktop motion study").waitFor();
+  await page
+    .getByRole("link", { name: "Experiment overview" })
+    .filter({ hasText: "Desktop motion study" })
+    .waitFor();
   const original = page.url();
   await page.getByRole("combobox", { name: "Dataset version" }).selectOption(source.id);
-  await page.getByLabel("Hands", { exact: true }).check();
-  await click("Save revision");
-  await nav("Open Extract →");
+  await click("Save and continue");
   await btn("Register landmarks").waitFor();
   await shot("10-development-set");
   const run = async (name, mode) => {
     await click(name);
-    await page.locator(".job-state.queued").waitFor();
+    await page
+      .locator(
+        name === "Run preview" ? '.preview-progress[data-status="queued"]' : ".job-state.queued",
+      )
+      .waitFor();
     console.log(mode);
   };
   await run("Register landmarks", "ONE");
@@ -81,22 +86,28 @@ try {
   const history = () => api(path);
   const stage = async () => (await api("experiments")).find((r) => r.id === revision.id).preparing;
   await shot("11-extracted");
-  await nav("Open Prepare →");
-  await btn("Save plan and preview").waitFor();
-  const plan = page.getByRole("combobox", { name: "Ordered plan" });
-  const sample = page.getByRole("combobox", { name: "Preview sample" });
+  await nav("Continue to Prepare →");
+  await btn("Build features").waitFor();
+  await page.getByRole("button", { name: /Preview transformations/ }).click();
+  const plan = page.getByRole("combobox", { name: "Feature plan" });
+  const sample = page.getByRole("combobox", { name: "Sign example" });
+  assert.equal(await sample.locator("option:checked").innerText(), "Hello · Clip 1 · 20 frames");
   const choose = async (pattern) =>
     plan.selectOption(await plan.getByRole("option", { name: pattern }).getAttribute("value"));
   await sample.selectOption("20");
-  await title("Check inputs").waitFor();
+  assert.ok(await btn("Run preview").isDisabled());
+  assert.ok(await btn("Build features").isEnabled());
   await sample.selectOption("0");
   await choose(/^B$/);
   await title("Check inputs").waitFor();
   await choose(/Corrected desktop/);
-  await run("Save plan and preview", "ONE");
-  await btn("Build features").waitFor();
+  await run("Run preview", "ONE");
+  await btn("Preview again").waitFor();
   assert.equal(await page.locator(".preview-summary tbody tr").count(), 7);
-  await page.getByText("15 training · 5 validation · 1 excluded").waitFor();
+  await page
+    .locator(".build-summary")
+    .getByText("15 training · 5 validation · 1 excluded")
+    .waitFor();
   await shot("12-preview");
   const preview = (await history())[0];
   assert.equal((await api("experiments/" + revision.id + "/model")).binding, null);
@@ -130,9 +141,9 @@ try {
   await progress.waitFor();
   await shot("13-building");
   console.log("RESTART");
-  await title("New feature version").waitFor();
+  await title("Dataset prepared").waitFor();
   await page.reload();
-  await title("New feature version").waitFor();
+  await title("Dataset prepared").waitFor();
   const originalBatch = (await history())[0];
   assert.equal(await stage(), "registered");
   assert.ok(
@@ -140,10 +151,14 @@ try {
       originalBatch.processed_id &&
       !originalBatch.summary.output.cache_hit,
   );
-  await page.getByText("Feature lineage", { exact: true }).click();
+  await click("Experiment actions");
+  await click("Data lineage");
+  const lineage = page.getByRole("dialog", { name: "Data lineage" });
+  await lineage.getByRole("heading", { name: "Feature lineage" }).waitFor();
   await shot("14-registered");
+  await lineage.getByRole("button", { name: "Close" }).click();
   await run("Repeat build", "ONE");
-  await title("Verified cache hit").waitFor();
+  await title("Dataset prepared").waitFor();
   const hit = (await history())[0];
   assert.equal(hit.processed_id, originalBatch.processed_id);
   assert.equal(hit.summary.output.sha256, originalBatch.summary.output.sha256);
@@ -162,8 +177,6 @@ try {
     hit,
   });
   await choose(/Historical live/);
-  await run("Save plan and preview", "ONE");
-  await btn("Build features").waitFor();
   await run("Build features", "CANCEL");
   await progress.waitFor();
   await click("Cancel job");
@@ -185,8 +198,10 @@ try {
   assert.ok(afterFailure.find((r) => r.processed_id).available);
   await shot("17-failed-build");
   await run("Retry build", "RESUME");
-  await title("New feature version").waitFor();
+  await title("Dataset prepared").waitFor();
   const changed = (await history())[0];
+  assert.equal(changed.parent, null);
+  assert.equal(changed.sample, null);
   assert.notEqual(originalBatch.processed_id, changed.processed_id);
   assert.notEqual(originalBatch.digest, changed.digest);
   assert.notEqual(originalBatch.summary.output.sha256, changed.summary.output.sha256);
@@ -195,15 +210,20 @@ try {
   await shot("18-historical-plan");
   await rejectHistorical();
   await page.goto(original);
-  await nav("Open Extract →");
+  await nav("Continue to Extract →");
   await title("Hands · 21 streams").waitFor();
+  await page.getByRole("button", { name: "Experiment actions", exact: true }).click();
   await click("Duplicate");
-  await title("Desktop motion study copy").waitFor();
-  await nav("Open Extract →");
-  await nav("Open Prepare →");
-  await title("Reused from original").waitFor();
+  await click("Create copy");
+  await page
+    .getByRole("link", { name: "Experiment overview" })
+    .filter({ hasText: "Desktop motion study copy" })
+    .waitFor();
+  await nav("Continue to Extract →");
+  await nav("Continue to Prepare →");
+  await title("Dataset prepared").waitFor();
   await page.reload();
-  await title("Reused from original").waitFor();
+  await title("Dataset prepared").waitFor();
   await shot("19-inherited");
   await page.addScriptTag({ path: createRequire(import.meta.url).resolve("axe-core/axe.min.js") });
   assert.deepEqual(
@@ -216,7 +236,7 @@ try {
     if (width === 390) await shot("20-mobile-prepare");
   }
   assert.equal(posts, 1);
-  assert.equal(submitted, 7);
+  assert.equal(submitted, 6);
   assert.deepEqual(errors, []);
   console.log(
     "Verified generated evidence",

@@ -1,6 +1,6 @@
 import { BrowserList, Identifier } from "../../app/Controls";
 import type { Batch, Kind, Source } from "./records";
-import { format } from "./records";
+import { approvedUse, format, hasDevelopmentSplit } from "./records";
 
 export function Output({ batch, kinds }: { batch: Batch; kinds: Kind[] }) {
   const units = batch.units.filter((u) => kinds.includes(u.stream));
@@ -15,7 +15,7 @@ export function Output({ batch, kinds }: { batch: Batch; kinds: Kind[] }) {
             {format(kinds)} · {units.length} streams
           </h2>
         </div>
-        <a href={"#jobs/" + batch.job}>Jobs &amp; lineage →</a>
+        <a href={"#jobs/" + batch.job}>View extraction job →</a>
       </div>
       <p>
         {units.filter((u) => u.cached).length} cache hits ·{" "}
@@ -83,7 +83,10 @@ export function Coverage({ source: s }: { source: Source }) {
         <span className="tag">{s.route === "video" ? "Video · Hands / Pose" : "Raw · Hands"}</span>
       </div>
       <p>
-        {s.origin} · Approved for {s.use} · {s.grouped}/{s.eligible} with signer and session
+        {s.origin} · Signer/session coverage: {s.grouped}/{s.eligible}
+      </p>
+      <p>
+        <strong>Approved use:</strong> {approvedUse(s)}
       </p>
       <div className="counts">
         {[
@@ -112,35 +115,37 @@ export function Coverage({ source: s }: { source: Source }) {
         ))}
       </div>
       <p>
-        {s.origin === "synthetic"
-          ? "Generated fixtures. Labels exercise the workflow only."
-          : "For authorized development only."}{" "}
-        Independent evaluation excluded.
-        {s.train ? " Development use approved with a reviewed split." : " Extraction only."}
+        {s.origin === "synthetic" && "Generated fixtures for workflow testing only. "}
+        Not approved for independent evaluation.
       </p>
-      <details>
-        <summary>Provenance &amp; permissions</summary>
-        <dl>
-          {Object.entries({
-            "Dataset ID": s.dataset_id,
-            "Version ID": s.id,
-            "Manifest SHA-256": s.digest,
-            "Approval digest": s.permission,
-            "Permitted use": s.use,
-          }).map(
-            ([k, v]) =>
-              v && (
-                <div key={k}>
-                  <dt>{k}</dt>
-                  <dd>
-                    <Identifier>{v}</Identifier>
-                  </dd>
-                </div>
-              ),
-          )}
-        </dl>
-      </details>
+      <DatasetProvenance source={s} />
     </>
+  );
+}
+
+function DatasetProvenance({ source: s }: { source: Source }) {
+  return (
+    <details>
+      <summary>Provenance &amp; permissions</summary>
+      <dl>
+        {Object.entries({
+          "Dataset ID": s.dataset_id,
+          "Version ID": s.id,
+          "Manifest SHA-256": s.digest,
+          "Approval digest": s.permission,
+        }).map(
+          ([k, v]) =>
+            v && (
+              <div key={k}>
+                <dt>{k}</dt>
+                <dd>
+                  <Identifier>{v}</Identifier>
+                </dd>
+              </div>
+            ),
+        )}
+      </dl>
+    </details>
   );
 }
 
@@ -164,7 +169,7 @@ export function Catalog({
         <span>Source review · {waiting.length} ready</span>
       </div>
       <p>
-        Review the permitted use before registering a source. New inbox imports require the separate
+        Review the approved use before registering a source. New inbox imports require the separate
         intake tools.
       </p>
       <BrowserList
@@ -177,7 +182,7 @@ export function Catalog({
             " · " +
             s.eligible +
             " eligible · " +
-            (s.train ? "Development" : "Extraction only"),
+            (hasDevelopmentSplit(s) ? "Development" : "Extraction only"),
           meta: (s.id ? "Registered" : "Awaiting review") + " · " + (s.id ?? s.digest).slice(0, 8),
           detail: () => (
             <>

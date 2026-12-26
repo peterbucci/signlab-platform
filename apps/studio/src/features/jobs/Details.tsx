@@ -19,10 +19,12 @@ export function Details({
   batch,
   transport,
   cancel,
+  compactPreview,
 }: {
   batch: Batch;
   transport: Transport;
   cancel?: () => void;
+  compactPreview?: boolean;
 }) {
   const [showAll, setAll] = useState(false);
   const [confirm, setConfirm] = useState(false);
@@ -50,6 +52,69 @@ export function Details({
   const done = terminal(job);
   const disconnected = transport === "Disconnected";
   const expired = job.status === "running" && job.lease_expired;
+  const compact = compactPreview && job.handler === "preview";
+  const controls = !done && cancel && (
+    <div className="job-controls">
+      {confirm ? (
+        <>
+          <button
+            className="danger"
+            disabled={disconnected}
+            onClick={() => {
+              setConfirm(false);
+              cancel();
+            }}
+          >
+            Confirm cancellation
+          </button>
+          <button onClick={() => setConfirm(false)}>Keep running</button>
+        </>
+      ) : (
+        <button className="danger" disabled={disconnected} onClick={() => setConfirm(true)}>
+          {compact ? "Cancel" : "Cancel job"}
+        </button>
+      )}
+    </div>
+  );
+  if (compact) {
+    const count = !waiting && !expired ? latest : undefined;
+    const message = disconnected
+      ? "Reconnecting to preview…"
+      : job.status === "failed"
+        ? "Preview failed."
+        : job.status === "cancelled"
+          ? "Preview cancelled."
+          : done || (count && count.completed === count.total)
+            ? "Verifying preview…"
+            : waiting || expired
+              ? job.attempts
+                ? "Retrying preview…"
+                : "Waiting to preview…"
+              : "Preparing preview…";
+    return (
+      <div className="preview-progress" data-status={job.status}>
+        <div>
+          <div role="status">
+            <strong>{message}</strong>
+            {count && !done && (
+              <span>
+                {count.completed} of {count.total} examples checked
+              </span>
+            )}
+          </div>
+          {!done && (
+            <progress
+              aria-label="Preview progress"
+              value={count?.completed ?? undefined}
+              max={count?.total ?? 1}
+            />
+          )}
+        </div>
+        <a href={"#jobs/" + job.job_id}>View job</a>
+        {controls}
+      </div>
+    );
+  }
   const title = job.stage[0]?.toUpperCase() + job.stage.slice(1);
   return (
     <div className="job-detail" data-cursor={job.event_seq}>
@@ -133,28 +198,7 @@ export function Details({
         )}
         {job.status === "failed" && <p>Review the last attempt below. No result was published.</p>}
         {job.status === "cancelled" && <p>The lease is closed. No result was published.</p>}
-        {!done && cancel && (
-          <div className="job-controls">
-            {confirm ? (
-              <>
-                <button
-                  className="danger"
-                  onClick={() => {
-                    setConfirm(false);
-                    cancel();
-                  }}
-                >
-                  Confirm cancellation
-                </button>
-                <button onClick={() => setConfirm(false)}>Keep running</button>
-              </>
-            ) : (
-              <button className="danger" disabled={disconnected} onClick={() => setConfirm(true)}>
-                Cancel job
-              </button>
-            )}
-          </div>
-        )}
+        {controls}
       </section>
       <div className="job-panels">
         <section>

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Identifier } from "../../app/Controls";
+import { ExperimentActions } from "./ExperimentActions";
 import { Icon } from "../../app/Icon";
 import { steps, stages, type Study } from "./records";
 import { progress, routeFor } from "./progress";
@@ -31,6 +31,7 @@ export function Workflow({
             "Failed",
             "Unsaved",
             "Blocked",
+            "Review",
             "Draft",
           ].includes(label);
         const complete = i < done && !pending;
@@ -65,42 +66,6 @@ export function Workflow({
   );
 }
 
-export function Lineage({ item }: { item: Study }) {
-  const job = item.reuse_job ?? item.job?.id;
-  return (
-    <details className="lineage">
-      <summary>Data lineage · Revision {item.revision}</summary>
-      <dl>
-        {Object.entries({
-          Experiment: item.experiment_id,
-          Revision: item.id,
-          "Copied from": item.copied_from,
-          "Dataset version": item.version_id,
-          "Extraction job": job,
-        }).map(
-          ([key, value]) =>
-            value && (
-              <div key={key}>
-                <dt>{key}</dt>
-                <dd>
-                  <Identifier>{value}</Identifier>
-                </dd>
-              </div>
-            ),
-        )}
-      </dl>
-      <div className="vrow">
-        {job && <a href={"#jobs/" + job}>Extraction history</a>}
-        {steps.slice(2, progress(item).done).map((name, i) => (
-          <a key={name} href={routeFor(item, i + 2)}>
-            {name}
-          </a>
-        ))}
-      </div>
-    </details>
-  );
-}
-
 const headings = [
   "Dataset",
   "Extraction",
@@ -114,11 +79,24 @@ export function StageHeading({
   item,
   index,
   children,
+  title,
+  next,
+  dirty,
+  lineage,
+  nextLabel,
+  beforeNext,
 }: {
   item: Study;
   index: number;
+  title?: string;
   children?: ReactNode;
+  next?: boolean | string;
+  dirty?: boolean;
+  lineage?: ReactNode;
+  nextLabel?: string;
+  beforeNext?: ReactNode;
 }) {
+  const label = nextLabel ?? "Continue to " + steps[index + 1] + " →";
   return (
     <div className="heading between">
       <div className="crumbs">
@@ -130,9 +108,26 @@ export function StageHeading({
           {item.name}
         </a>
         <span>/</span>
-        <h1>{headings[index]}</h1>
+        <h1>{title ?? headings[index]}</h1>
       </div>
-      <div className="vrow">{children}</div>
+      <div className="vrow stage-tools">
+        <ExperimentActions item={item} dirty={dirty} lineage={lineage} />
+        {beforeNext}
+        {children ??
+          (next !== undefined &&
+            (next ? (
+              <a
+                className="btn primary"
+                href={typeof next === "string" ? next : routeFor(item, index + 1)}
+              >
+                {label}
+              </a>
+            ) : (
+              <button className="primary" disabled title={stages[index + 1]}>
+                {label}
+              </button>
+            )))}
+      </div>
     </div>
   );
 }

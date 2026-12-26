@@ -1,21 +1,46 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Icon } from "../../app/Icon";
-import { Status } from "../../app/Controls";
-import { type Study, type Source } from "./records";
+import { type Study, type Source, steps } from "./records";
 import { progress } from "./progress";
+import "./dashboard.css";
+
+const stageNames = [
+  "Dataset",
+  "Extraction",
+  "Preprocessing",
+  "Model",
+  "Training",
+  "Evaluation",
+  "Registration",
+];
+const readyLabels = [
+  "Ready to select a dataset",
+  "Ready for extraction",
+  "Ready for preprocessing",
+  "Ready to configure a model",
+  "Ready for training",
+  "Ready for evaluation",
+  "Ready for registration",
+];
+
+function workflowLabel(step: ReturnType<typeof progress>) {
+  if (step.done === steps.length) return "Completed";
+  if (step.status === "Ready") return readyLabels[step.step] ?? step.action;
+  if (step.status === "Configure") return "Configure extraction";
+  return `${stageNames[step.step] ?? step.action} ${step.status.toLowerCase()}`;
+}
+
 export function Dashboard({
   items,
   current,
   sources,
   create,
-  sample,
   busy,
   children,
 }: {
   items: Study[];
   current?: Study;
   sources: Source[];
-  sample?: () => void;
   busy?: boolean;
   create?: () => void;
   children?: ReactNode;
@@ -35,11 +60,6 @@ export function Dashboard({
       <div className="heading between">
         <h1>Experiments</h1>
         <div className="vrow">
-          {sample && (
-            <button disabled={busy} onClick={sample}>
-              {busy ? "Preparing sample…" : "Create sample experiment"}
-            </button>
-          )}
           <button className="primary" disabled={!create || busy} onClick={create}>
             <Icon name="plus" />
             New experiment
@@ -58,40 +78,52 @@ export function Dashboard({
               onChange={(e) => filter(e.target.value)}
             />
           </div>
-          {rows.map(({ item, step, source }) => (
-            <div className={"item" + (current === item ? " selected" : "")} key={item.id}>
-              <div>
-                <a href={"#experiments/" + item.experiment_id}>{item.name}</a>
-                <small>
-                  {source?.dataset ?? "Choose a dataset"} · Revision {item.revision}
-                  {source?.origin === "synthetic" ? " · Generated" : ""}
-                </small>
+          {rows.map(({ item, step, source }) => {
+            const action =
+              step.done === steps.length
+                ? "View results"
+                : step.status === "Blocked"
+                  ? "Review"
+                  : "Resume";
+            const completed = `${step.done} of ${steps.length} stages complete`;
+            return (
+              <div className={"item" + (current === item ? " selected" : "")} key={item.id}>
+                <div className="experiment-identity">
+                  <a href={"#experiments/" + item.experiment_id}>{item.name}</a>
+                  <small>
+                    {source?.dataset ?? "Choose a dataset"}
+                    {item.draft ? " · Draft" : ""}
+                  </small>
+                  {source?.origin === "synthetic" && (
+                    <span className="tag experiment-origin">Synthetic data</span>
+                  )}
+                </div>
+                <div className="experiment-workflow" data-status={step.status}>
+                  <strong>{workflowLabel(step)}</strong>
+                  <progress
+                    className="experiment-progress"
+                    value={step.done}
+                    max={steps.length}
+                    aria-label={`Workflow progress for ${item.name}`}
+                    aria-valuetext={completed}
+                  />
+                  <small>{completed}</small>
+                  {step.status === "Blocked" && (
+                    <small className="experiment-blocked">{item.preparationBlock}</small>
+                  )}
+                </div>
+                <a
+                  className="btn"
+                  href={step.href}
+                  aria-label={
+                    (action === "View results" ? "View results for " : action + " ") + item.name
+                  }
+                >
+                  {action} <Icon name="arrow" />
+                </a>
               </div>
-              <div>
-                <strong>{step.action}</strong>
-                <small>
-                  {step.status === "Blocked"
-                    ? item.preparationBlock
-                    : step.done + " of 7 completed"}
-                </small>
-              </div>
-              <Status>{step.status}</Status>
-              <a
-                className="btn"
-                href={step.href}
-                aria-label={
-                  (step.done === 7
-                    ? "View results for "
-                    : step.status === "Blocked"
-                      ? "Review "
-                      : "Resume ") + item.name
-                }
-              >
-                {step.done === 7 ? "View results" : step.status === "Blocked" ? "Review" : "Resume"}{" "}
-                <Icon name="arrow" />
-              </a>
-            </div>
-          ))}
+            );
+          })}
           {!rows.length && (
             <p role="status">
               {items.length
@@ -100,12 +132,6 @@ export function Dashboard({
             </p>
           )}
         </div>
-      )}
-      {sample && (
-        <p className="space">
-          Samples use generated inputs to verify the workflow. Scores do not measure sign
-          recognition.
-        </p>
       )}
     </>
   );

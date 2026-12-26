@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef, Fragment } from "react";
 import { Icon, type Glyph } from "./Icon";
-import type { Study } from "../features/research/records";
+import { StudioMark } from "./StudioMark";
 
 const groups: [string, [string, string, Glyph][]][] = [
   [
@@ -22,17 +22,7 @@ const groups: [string, [string, string, Glyph][]][] = [
   ],
 ];
 
-export function Chrome({
-  route,
-  items,
-  current,
-  status,
-}: {
-  route: string;
-  items?: Study[];
-  current?: string;
-  status?: string;
-}) {
+export function Chrome({ route }: { route: string }) {
   const [open, toggle] = useState(false);
   const menu = useRef<HTMLButtonElement>(null);
   const hide = useRef<HTMLButtonElement>(null);
@@ -82,15 +72,7 @@ export function Chrome({
       >
         <div className="between">
           <a href="#experiments" className="brand" onClick={() => toggle(false)}>
-            <svg width="38" height="38" viewBox="0 0 36 36" aria-hidden="true">
-              <rect width="36" height="36" rx="11" fill="currentColor" />
-              <path
-                d="M8 18v4m5-10v14m5-19v16m5-12v13m5-9v4"
-                stroke="white"
-                strokeWidth="3"
-                strokeLinecap="round"
-              />
-            </svg>
+            <StudioMark />
             SignLab<span>Studio</span>
           </a>
           <button className="solo" id="hide" ref={hide} aria-label="Close menu" onClick={close}>
@@ -116,48 +98,17 @@ export function Chrome({
           ))}
         </nav>
       </aside>
-      <header className="topbar between">
-        <div className="vrow">
-          <button
-            className="solo"
-            id="mobile"
-            ref={menu}
-            aria-label="Open menu"
-            aria-controls="side"
-            aria-expanded={open}
-            onClick={() => toggle(true)}
-          >
-            <Icon name="menu" />
-          </button>
-          <span className="desktop muted">Experiment</span>
-          <select
-            id="pick"
-            aria-label="Current experiment"
-            disabled={!items?.length}
-            value={items?.some((i) => i.experiment_id === current) ? current : ""}
-            onChange={(e) => (location.hash = "#experiments/" + e.target.value)}
-          >
-            <option disabled value="">
-              {items?.length === 0 ? "No experiments yet" : "Choose experiment"}
-            </option>
-            {items?.map((i) => (
-              <option key={i.experiment_id} value={i.experiment_id}>
-                {i.name}
-              </option>
-            ))}
-          </select>
-          <a className="solo" aria-label="Create a new experiment" href="#experiments/new">
-            <Icon name="plus" />
-          </a>
-        </div>
-        <div className="vrow">
-          <span className={"pill " + (status ? "warn" : "good")}>{status ?? "Private"}</span>
-          <a className="btn desktop" href="#jobs">
-            <Icon name="time" />
-            View jobs
-          </a>
-        </div>
-      </header>
+      <button
+        className="solo"
+        id="mobile"
+        ref={menu}
+        aria-label="Open menu"
+        aria-controls="side"
+        aria-expanded={open}
+        onClick={() => toggle(true)}
+      >
+        <Icon name="menu" />
+      </button>
       <div id="workspace" tabIndex={-1} />
     </>
   );

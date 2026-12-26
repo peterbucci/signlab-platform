@@ -1,29 +1,29 @@
 import { Skeleton } from "../../app/Skeleton";
-import { Identifier } from "../../app/Controls";
-import { Workflow, StageHeading, Lineage } from "./Workflow";
-import { useEffect, useState } from "react";
+import { ArchitectureEditor, ArchitectureOverview } from "./ArchitectureEditor";
+import { DatasetChanges } from "./DatasetChanges";
+import { ConfigurationLineage, ModelConfigurations } from "./ModelConfigurations";
+import { TrainingData, InputLineage, TrainingDetails } from "./TrainingPanels";
+import { Workflow, StageHeading } from "./Workflow";
+import { useEffect, useRef, useState } from "react";
 import { request, Unpaired } from "../../api/monitor";
 import { type Study } from "./records";
 import {
-  bounds,
-  compatible,
-  families,
-  ids,
   issue,
-  parameters,
+  matchesOptions,
   parseSeeds,
   preset,
-  same,
+  rememberConfiguration,
   schedule,
-  type Family,
+  selectedOrdinal,
+  verifiedInput,
+  type Options,
   type Version,
   type Workspace,
-  type Architecture,
 } from "./models";
 
-type Props = { item: Study; denied: (missing: boolean) => void };
+type Props = { item: Study; dataset?: string; denied: (missing: boolean) => void };
 
-export function Model({ item, denied }: Props) {
+export function Model({ item, dataset, denied }: Props) {
   const url = "experiments/" + item.id + "/model";
   const [workspace, set] = useState<Workspace>();
   const [failed, fail] = useState(false);
@@ -44,19 +44,22 @@ export function Model({ item, denied }: Props) {
   }, [url, denied]);
   return (
     <>
-      <StageHeading item={item} index={3} />
+      {!workspace && <StageHeading item={item} index={3} next={false} />}
       {workspace ? (
         <Editor
           item={item}
+          dataset={dataset}
           key={workspace.history[0]?.ordinal ?? 0}
           data={workspace}
           save={async (body) => {
-            await request(url, {
+            const result = await request<{ ordinal: number }>(url, {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify(body),
             });
-            set(await request<Workspace>(url));
+            const updated = await request<Workspace>(url);
+            rememberConfiguration(item.id, result.ordinal);
+            set(updated);
           }}
           denied={denied}
         />
@@ -72,227 +75,94 @@ export function Model({ item, denied }: Props) {
   );
 }
 
-function Input({ data }: { data: Workspace }) {
-  const b = data.binding;
-  if (!b || !compatible(b))
-    return (
-      <section>
-        <span className="job-eyebrow">From Prepare</span>
-        <h2>Incompatible input</h2>
-        <p role="alert">
-          {data.problem ?? "Check the feature order, mask and vocabulary in Prepare."}
-        </p>
-        <small>Saved versions remain available for inspection.</small>
-      </section>
-    );
-  return (
-    <section>
-      <span className="job-eyebrow">From Prepare · Verified</span>
-      <h2>Corrected v2 · Plan A</h2>
-      <div className="counts">
-        <div>
-          <strong>{b.features.shape.join(" × ")}</strong>
-          <small>Input shape</small>
-        </div>
-        <div>
-          <strong>{data.train}</strong>
-          <small>Training</small>
-        </div>
-        <div>
-          <strong>{data.validation}</strong>
-          <small>Validation</small>
-        </div>
-      </div>
-      <p>
-        Single hand · 63 position channels followed by 63 velocities. All frames required. No mask
-        or fitted statistics.
-      </p>
-      <strong>Output order</strong>
-      <p>{b.label_order.join(" · ")}</p>
-      <small>
-        Processed dataset · <code>{b.processed_id.slice(0, 8)}</code>
-      </small>
-      <details>
-        <summary>Input lineage</summary>
-        <p>
-          Grouped split checked against the authorized development clips. Primary hand by{" "}
-          {b.features.primary} track. Gap limit {b.features.max_gap_us / 1000} ms · age limit{" "}
-          {b.features.max_age_us / 1000} ms.
-        </p>
-        <dl>
-          {Object.entries({
-            "Processed ID": b.processed_id,
-            "Managed version": b.dataset_version,
-            "Output SHA-256": b.output_sha256,
-            Plan: b.features.plan_sha256,
-            "Source streams": b.sources,
-            Split: b.split,
-            "Sample order": b.order,
-            "Eligible set": b.eligible_sha256,
-            Implementation: b.code,
-            Adapter: b.adapter,
-          }).map(([label, value]) => (
-            <div key={label}>
-              <dt>{label}</dt>
-              <dd>
-                <Identifier>{value}</Identifier>
-              </dd>
-            </div>
-          ))}
-        </dl>
-      </details>
-      <details>
-        <summary>Feature order · {b.features.channels.length} channels</summary>
-        <ol className="model-order">
-          {b.features.channels.map((c) => (
-            <li key={c}>
-              <code>{c}</code>
-            </li>
-          ))}
-        </ol>
-      </details>
-    </section>
-  );
-}
-
-const fields: Record<string, string> = {
-  width: "Width",
-  depth: "Depth",
-  heads: "Attention heads",
-  ff_width: "Feed-forward width",
-  dropout: "Dropout",
-  state_size: "State size",
-  expansion: "Expansion",
-  kernel_size: "Kernel size",
-  dt_rank: "Time-step rank",
-};
-function Graph({ arch, change }: { arch: Architecture; change: (a: Architecture) => void }) {
-  const options = Object.entries(arch).filter(([k]) => k !== "id");
-  const fixed = !options.length;
-  const original = preset(arch.id);
-  return (
-    <>
-      <label>
-        Architecture
-        <select value={arch.id} onChange={(e) => change(preset(e.target.value as Family))}>
-          {ids.map((id) => (
-            <option key={id} value={id}>
-              {families[id][0]}
-            </option>
-          ))}
-        </select>
-      </label>
-      <div className="row">
-        <span className="tag">{same(arch, original) ? "Verified preset" : "Custom settings"}</span>
-      </div>
-      <div className="architecture" role="group" aria-label="Model input and output">
-        <span>30 × 126</span>
-        <span>{families[arch.id][0]}</span>
-        <span>5 classes</span>
-      </div>
-      <p>{families[arch.id][1]}</p>
-      {fixed ? (
-        <small>The reference layers are fixed. Edit the run settings below.</small>
-      ) : (
-        <>
-          <div className="model-fields">
-            {options.map(([key, value]) => {
-              const range = bounds(arch.id, key);
-              return (
-                <label key={key}>
-                  {fields[key]}
-                  <input
-                    type="number"
-                    aria-label={fields[key]}
-                    min={range?.minimum}
-                    max={range?.maximum}
-                    step={key === "dropout" ? "any" : 1}
-                    value={Number.isFinite(value) ? Number(value) : ""}
-                    onChange={(e) => change({ ...arch, [key]: e.target.valueAsNumber })}
-                  />
-                  {range && (
-                    <small>
-                      {range.minimum}{" "}
-                      {range.exclusiveMaximum
-                        ? "to below " + range.exclusiveMaximum
-                        : "to " + range.maximum}
-                    </small>
-                  )}
-                </label>
-              );
-            })}
-          </div>
-          <button type="button" disabled={same(arch, original)} onClick={() => change(original)}>
-            Reset architecture
-          </button>
-        </>
-      )}
-      <details>
-        <summary>Historical configurations</summary>
-        <p>
-          Run 459 used the archive key <code>mamba</code> for Dense + Attention. Genuine Mamba uses{" "}
-          <code>mamba-v1</code>. Opening a reference copies only the graph into this draft.
-          Checkpoints and historical schedules stay in the archive.
-        </p>
-        <div className="actions">
-          {(["dense-459-v1", "tcn-439-v1", "lstm-417-v1"] as const).map((id) => (
-            <button key={id} type="button" onClick={() => change(preset(id))}>
-              Open {id.split("-")[1]} as draft
-            </button>
-          ))}
-        </div>
-      </details>
-    </>
-  );
-}
-
 function Editor({
   item,
+  dataset,
   data,
   save,
   denied,
-}: {
-  item: Study;
+}: Props & {
   data: Workspace;
   save: (body: unknown) => Promise<void>;
-  denied: Props["denied"];
 }) {
   const latest = data.history[0];
-  const [selected, select] = useState<Version | undefined>(latest);
-  const [arch, change] = useState(latest?.options.architecture ?? preset("dense-459-v1"));
-  const [epochs, limit] = useState(latest?.options.training.epochs ?? schedule.epochs);
-  const [seeds, enter] = useState((latest?.options.training.seeds ?? schedule.seeds).join(", "));
+  const overview = useRef<HTMLElement>(null);
+  const [source, select] = useState<Version | undefined>(() => {
+    const ordinal = selectedOrdinal(item.id);
+    return (
+      data.history.find(
+        (v) => v.ordinal === ordinal && v.processed_id === data.binding?.processed_id,
+      ) ?? latest
+    );
+  });
+  const current = verifiedInput(data);
+  const matchingVersion = (options: Options) =>
+    data.history.find(
+      (v) => v.processed_id === current?.binding.processed_id && matchesOptions(options, v.options),
+    );
+  // Compare the original input in lineage, but edit the equivalent local version when available.
+  const selected =
+    source && current && source.processed_id !== current.binding.processed_id
+      ? (matchingVersion(source.options) ?? source)
+      : source;
+  const [editing, setEditing] = useState(false);
+  const [arch, change] = useState(selected?.options.architecture ?? preset("dense-459-v1"));
+  const [epochs, limit] = useState(selected?.options.training.epochs ?? schedule.epochs);
+  const [seeds, enter] = useState((selected?.options.training.seeds ?? schedule.seeds).join(", "));
   const [busy, lock] = useState(false);
   const [error, fail] = useState(false);
   const training = { ...schedule, epochs, seeds: parseSeeds(seeds) };
+  const architectureProblem = issue(arch, schedule);
   const problem = issue(arch, training);
-  const ready = data.binding && compatible(data.binding);
-  const stale = selected && selected.processed_id !== data.binding?.processed_id;
+  const sourceProblem = selected && issue(selected.options.architecture, selected.options.training);
+  const inspecting = !current || !!sourceProblem;
+  const options = { architecture: arch, training };
+  const edited = !matchesOptions(
+    options,
+    selected?.options ?? {
+      architecture: preset("dense-459-v1"),
+      training: schedule,
+    },
+  );
+  // Only a version saved for the current input can be passed to Train.
   const saved =
-    latest &&
-    selected === latest &&
-    !stale &&
-    same(arch, latest.options.architecture) &&
-    epochs === latest.options.training.epochs &&
-    training.seeds.join() === latest.options.training.seeds.join();
-  const disabled = busy || !!problem || !ready || !!stale || !!saved;
+    inspecting || problem
+      ? undefined
+      : selected && !edited && selected.processed_id === current.binding.processed_id
+        ? selected
+        : matchingVersion(options);
+  const base = saved ?? selected;
+  const compare =
+    source &&
+    (current ? source.processed_id !== current.binding.processed_id : data.job !== source.job);
+  useEffect(() => {
+    if (saved) rememberConfiguration(item.id, saved.ordinal);
+  }, [item.id, saved]);
+  const disabled = busy || !!problem || inspecting || !!saved;
   const open = (v?: Version) => {
+    fail(false);
+    setEditing(false);
     select(v);
     change(v?.options.architecture ?? preset("dense-459-v1"));
     limit(v?.options.training.epochs ?? schedule.epochs);
     enter((v?.options.training.seeds ?? schedule.seeds).join(", "));
+    const panel = overview.current;
+    panel?.focus({ preventScroll: true });
+    // On stacked layouts the picker can be a full screen below the editor.
+    if (panel && panel.getBoundingClientRect().bottom <= 0)
+      panel.scrollIntoView({ block: "start" });
   };
   const submit = async () => {
-    if (disabled) return;
+    if (disabled || !current) return;
     lock(true);
     fail(false);
     try {
       await save({
         architecture: arch,
         training,
-        job: data.job,
-        processed_id: data.binding?.processed_id,
-        fingerprint: data.fingerprint,
+        job: current.job,
+        processed_id: current.binding.processed_id,
+        fingerprint: current.fingerprint,
         previous: latest?.ordinal ?? 0,
       });
     } catch (e) {
@@ -302,143 +172,150 @@ function Editor({
       lock(false);
     }
   };
-  const state = !ready ? "Blocked" : saved ? "Saved" : "Draft";
+  const editor = { arch, change, editing, busy, inspecting };
+  const state = inspecting ? "Blocked" : saved ? "Saved" : "Draft";
   return (
     <>
+      <StageHeading
+        item={{ ...item, configured: !!latest }}
+        index={3}
+        next={!!saved && !busy}
+        dirty={!inspecting && !saved}
+        lineage={
+          <>
+            {current && <InputLineage binding={current.binding} job={current.job} />}
+            {base && <ConfigurationLineage version={base} draft={!saved && !inspecting} />}
+            {compare && data.job && (
+              <DatasetChanges
+                key={source.ordinal}
+                revision={item.id}
+                version={source}
+                currentJob={data.job}
+                currentId={current?.binding.processed_id}
+                denied={denied}
+              />
+            )}
+          </>
+        }
+        beforeNext={
+          <button
+            className={disabled ? "save-model" : "save-model primary"}
+            disabled={disabled}
+            title="Save the architecture and training settings with this prepared dataset"
+            onClick={() => void submit()}
+          >
+            {busy ? "Saving…" : "Save configuration"}
+          </button>
+        }
+      />
+      {error && (
+        <p role="alert" className="notice">
+          Could not confirm this save. Reload to check for changed inputs or newer versions.
+        </p>
+      )}
       <Workflow
         item={{ ...item, configured: !!latest }}
         current={3}
         labels={{ 3: state }}
-        limit={!ready || !saved ? 3 : undefined}
+        limit={!saved ? 3 : undefined}
       />
-      <div className="study-grid">
+      <div className="study-grid model-grid">
         <div>
-          <section className="configure">
-            <div className="row">
-              <h2>Architecture</h2>
-              <span className="tag" role="status">
-                {saved
-                  ? "Saved version " + latest.ordinal
-                  : selected
-                    ? "Draft from version " + selected.ordinal
-                    : "Unsaved draft"}
-              </span>
-            </div>
-            <fieldset className="model-edit" disabled={busy}>
-              <Graph arch={arch} change={change} />
-              <div className="counts">
-                <div>
-                  <strong>
-                    {issue(arch, schedule) ? "—" : parameters(arch).toLocaleString("en-US")}
-                  </strong>
-                  <small>Estimated parameters</small>
-                </div>
+          <section className="configure" ref={overview} tabIndex={-1} aria-label="Model settings">
+            <ArchitectureOverview
+              {...editor}
+              problem={architectureProblem}
+              toggle={() => setEditing(!editing)}
+              input={current && !inspecting ? current.binding : null}
+              status={
+                inspecting && selected
+                  ? "Viewing version " + selected.ordinal
+                  : saved
+                    ? "Saved version " + saved.ordinal
+                    : selected
+                      ? "Draft from version " + selected.ordinal
+                      : "New draft"
+              }
+            />
+            {sourceProblem && (
+              <p role="alert">Cannot load these settings for training. {sourceProblem}</p>
+            )}
+          </section>
+          <ArchitectureEditor {...editor} />
+          <section>
+            <fieldset
+              className="model-edit"
+              disabled={busy || inspecting}
+              aria-labelledby="training-heading"
+            >
+              <div className="row">
+                <h2 id="training-heading">Training settings</h2>
+                {inspecting && <small>Read-only</small>}
               </div>
-              <h2>Run settings</h2>
               <div className="model-fields">
-                <label>
-                  Epoch limit
+                <div className="model-field">
+                  <div className="row">
+                    <label htmlFor="model-epochs">Epoch limit</label>
+                    <small>1–30</small>
+                  </div>
                   <input
+                    id="model-epochs"
+                    aria-describedby="epoch-help"
                     type="number"
                     min="1"
                     max="30"
                     value={Number.isFinite(epochs) ? epochs : ""}
                     onChange={(e) => limit(e.target.valueAsNumber)}
                   />
-                </label>
-                <label>
-                  Seeds
-                  <input value={seeds} onChange={(e) => enter(e.target.value)} maxLength={100} />
-                </label>
+                  <small id="epoch-help">Maximum passes through the training data per run.</small>
+                </div>
+                <div className="model-field">
+                  <div className="row">
+                    <label htmlFor="model-seeds">Seeds</label>
+                    <small>Up to 8</small>
+                  </div>
+                  <input
+                    id="model-seeds"
+                    aria-describedby="seed-help"
+                    value={seeds}
+                    onChange={(e) => enter(e.target.value)}
+                    maxLength={100}
+                  />
+                  <small id="seed-help">
+                    One run per seed, each with a different starting point. Separate seeds with
+                    commas.
+                  </small>
+                </div>
               </div>
-              <small>
-                Each seed defines a separate run. Enter up to eight, separated by commas.
-              </small>
-              <p>
-                Adam · Learning rate 0.0003 · Batch size 32 · One CPU thread. Early stopping after 8
-                epochs without higher validation accuracy. These settings are fixed by the worker.
-              </p>
             </fieldset>
-            {problem && (
+            {problem && !architectureProblem && (
               <p role="alert" className="notice">
                 {problem}
               </p>
             )}
-            {stale && (
-              <p role="alert">
-                This version belongs to a different input. You can inspect it here.{" "}
-                {ready && (
-                  <button disabled={busy} onClick={() => open()}>
-                    Start fresh with current input
-                  </button>
-                )}
-              </p>
-            )}
-            {error && (
-              <p role="alert">
-                Could not confirm this save. Reload to check for changed inputs or newer versions.
-              </p>
-            )}
-            <div className="actions">
-              {saved && ready && (
-                <a className="btn primary" href={"#experiments/" + item.experiment_id + "/train"}>
-                  Open Train →
-                </a>
-              )}
-              <button
-                className={saved ? "" : "primary"}
-                disabled={disabled}
-                onClick={() => void submit()}
-              >
-                {busy ? "Checking input…" : "Save configuration"}
-              </button>
-            </div>
+            <TrainingDetails training={schedule}>
+              Additional training settings <small>Read-only</small>
+            </TrainingDetails>
           </section>
         </div>
         <div>
-          <Input data={data} />
-          <section>
-            <h2>Saved configurations · {data.history.length}</h2>
-            {!latest ? (
-              <p>Your first save pins this input, graph and run settings together.</p>
-            ) : (
-              data.history.map((v) => (
-                <div className="model-entry" key={v.ordinal}>
-                  <div>
-                    <strong>{families[v.options.architecture.id][0]}</strong>
-                    <small>
-                      {v.inherited ? "Inherited · " : ""}Seeds {v.options.training.seeds.join(", ")}{" "}
-                      · {v.options.training.epochs} epochs
-                    </small>
-                  </div>
-                  <button disabled={busy} onClick={() => open(v)}>
-                    Open version {v.ordinal}
-                  </button>
-                </div>
-              ))
-            )}
-            {selected && (
-              <details>
-                <summary>Version {selected.ordinal} identity</summary>
-                <p>
-                  Configuration <Identifier>{selected.id}</Identifier>
-                </p>
-                <p>
-                  SHA-256 <Identifier>{selected.sha256}</Identifier>
-                </p>
-                <p>
-                  Prepare job <Identifier>{selected.job}</Identifier>
-                </p>
-                <p>
-                  Processed version <Identifier>{selected.processed_id}</Identifier>
-                </p>
-              </details>
-            )}
-          </section>
-          <p>
-            Train uses saved configurations only. Browser inference is unverified for new models.
-          </p>
-          <Lineage item={{ ...item, configured: !!latest }} />
+          <TrainingData
+            data={data}
+            item={item}
+            dataset={dataset}
+            showProcessedId
+            selected={selected}
+            current={current}
+          />
+          <ModelConfigurations
+            versions={data.history}
+            active={inspecting || !edited ? base : saved}
+            ready={!!current}
+            edited={edited && !inspecting && !saved}
+            fresh={!selected && !edited}
+            busy={busy}
+            open={open}
+          />
         </div>
       </div>
     </>

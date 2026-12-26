@@ -47,5 +47,7 @@ export default defineConfig({
       allow: [".", fileURLToPath(new URL("../../packages/contracts/features", import.meta.url))],
     },
   },
+  // Isolated UI rehearsal without replacing the owner's installed Electron bundle.
+  build: { outDir: process.env.SIGNLAB_STUDIO_TEST_BUILD ?? "dist" },
   test: { environment: "jsdom" },
 });

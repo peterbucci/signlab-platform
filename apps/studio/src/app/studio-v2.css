@@ -277,7 +277,6 @@ body {
 #nav a svg {
   color: #53726a;
 }
-.item:hover,
 #nav a:hover {
   background: var(--paper);
   text-decoration: none;
@@ -298,29 +297,6 @@ body {
 }
 .shell {
   margin-left: 214px;
-}
-.topbar,
-.topbar .vrow {
-  flex-wrap: nowrap;
-}
-.topbar .vrow:last-child,
-.topbar .desktop,
-.topbar .solo {
-  flex-shrink: 0;
-  white-space: nowrap;
-}
-.topbar {
-  padding: 8px var(--gutter);
-  border-bottom: 1px solid var(--line);
-  background: white;
-}
-.topbar #pick {
-  width: 280px;
-  min-width: 0;
-  margin: 0;
-  text-overflow: ellipsis;
-  font-size: 14px;
-  font-weight: 620;
 }
 #mobile,
 #hide {
@@ -345,6 +321,7 @@ dialog::backdrop,
 @media (max-width: 840px) {
   .shell {
     margin: 0;
+    position: relative;
   }
   #side {
     display: none;
@@ -357,8 +334,10 @@ dialog::backdrop,
   #hide {
     display: inline-flex;
   }
-  .desktop {
-    display: none;
+  #mobile {
+    position: absolute;
+    inset: 12px auto auto var(--gutter);
+    z-index: 1;
   }
 }
 
@@ -368,6 +347,20 @@ main {
   padding: 18px var(--gutter) 40px;
   container-type: inline-size;
   overflow-wrap: anywhere;
+}
+@media (max-width: 840px) {
+  /* The menu shares the first heading row, rather than taking up a separate bar. */
+  .shell main > :is(.heading, h1):first-child {
+    padding-inline-start: 54px;
+    min-height: 42px;
+  }
+  /* Loading and error states without a page heading still need room for the menu. */
+  .shell main:not(:has(> :is(.heading, h1):first-child)) {
+    padding-top: 64px;
+  }
+  .shell > p[role="alert"] {
+    padding: 64px var(--gutter) 18px;
+  }
 }
 h1 {
   font-size: 25px;
@@ -425,8 +418,7 @@ a {
 }
 section,
 .box,
-.browser-list,
-.lineage {
+.browser-list {
   background: white;
   padding: var(--panel);
   border: 1px solid var(--line);
@@ -455,7 +447,6 @@ section > :not(:first-child),
 details[open] > :not(summary),
 .box:not(.stack) > :not(:first-child),
 fieldset > :not(:first-child),
-.lineage,
 .heading + p,
 .heading + .box,
 .study-grid + section,
@@ -470,8 +461,7 @@ section + section,
 .toolbar + .columns {
   margin-top: 12px;
 }
-:is(.stack, .job-detail, .study-grid > div, .resource) > section + section,
-.study-grid > div > .lineage {
+:is(.stack, .job-detail, .study-grid > div, .resource) > section + section {
   margin-top: 0;
 }
 label,
@@ -718,40 +708,11 @@ p[role="status"],
   color: var(--green);
   background: white;
 }
-.item {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1.2fr) minmax(92px, 0.6fr) 140px;
-  align-items: center;
-  justify-items: start;
-  gap: 10px;
-  border-top: 1px solid var(--line);
-  padding: 13px;
-}
-.item .btn {
-  justify-self: end;
-}
-.item.selected {
-  background: #f0f8f5;
-}
-.item small,
 .list-row small,
 .resource strong,
 .fit-row small,
 .job-recent small {
   display: block;
-}
-.item a:not(.btn) {
-  font-size: 16px;
-  text-decoration: none;
-}
-.item a:hover {
-  text-decoration: underline;
-}
-.experiments input {
-  width: min(100%, 285px);
-}
-.experiments.box > .item + .item {
-  margin-top: 0;
 }
 .browser-list {
   display: grid;
@@ -867,19 +828,6 @@ meter::-webkit-meter-optimum-value {
     width: 17px;
     height: 17px;
   }
-  .item {
-    grid-template-columns: 1fr auto;
-  }
-  .item > div:first-child {
-    grid-column: 1/-1;
-  }
-  .item > .btn {
-    grid-column: 2;
-    grid-row: 2;
-  }
-  .item > .pill {
-    grid-row: 3;
-  }
 }
 @container (max-width:680px) {
   .flow {
@@ -909,23 +857,6 @@ meter::-webkit-meter-optimum-value {
 @container (max-width:360px) {
   .flow {
     grid-template-columns: repeat(3, 1fr);
-  }
-}
-@media (max-width: 600px) {
-  .topbar,
-  .topbar .vrow {
-    gap: 5px;
-  }
-  .topbar .pill {
-    font-size: 11px;
-    padding: 4px 6px;
-  }
-  .topbar .solo {
-    min-width: 30px;
-  }
-  .topbar #pick {
-    font-size: 13px;
-    padding-inline: 4px;
   }
 }
 @media (max-width: 560px) {

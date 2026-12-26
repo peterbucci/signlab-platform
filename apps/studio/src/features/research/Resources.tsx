@@ -1,21 +1,26 @@
 import { Skeleton } from "../../app/Skeleton";
 import { BrowserList, Identifier } from "../../app/Controls";
-import { StageHeading } from "./Workflow";
+import { StageHeading, Workflow } from "./Workflow";
 import { useEffect, useState } from "react";
 import { request, Unpaired } from "../../api/monitor";
 import { families } from "./models";
 import { type Evaluation, type Entry, Results } from "./Evaluate";
 import type { Study } from "./records";
 import type { History } from "./Train";
-import { Workflow, Lineage } from "./Workflow";
 import { comparable } from "./comparable";
 import { routeFor } from "./progress";
 
 type ModelRecord = { study: Study; run: History["runs"][number]; dataset?: string };
 type Collection = { models: ModelRecord[]; reports: Entry[] };
-type Props = { route: string; items: Study[]; item?: Study; denied: (missing: boolean) => void };
+type Props = {
+  route: string;
+  items: Study[];
+  current: Study[];
+  item?: Study;
+  denied: (missing: boolean) => void;
+};
 
-export function Resources({ route, item, items, denied }: Props) {
+export function Resources({ route, item, items, current, denied }: Props) {
   const library = route === "#library";
   const [data, set] = useState<Collection>();
   const [error, fail] = useState(false);
@@ -98,7 +103,7 @@ export function Resources({ route, item, items, denied }: Props) {
           label="Checking registered outputs…"
         />
       ) : library ? (
-        <Registry models={data.models} />
+        <Registry models={data.models} current={current} />
       ) : item ? (
         <Registration item={item} reports={data.reports} />
       ) : (
@@ -108,7 +113,7 @@ export function Resources({ route, item, items, denied }: Props) {
   );
 }
 
-function Registry({ models }: { models: ModelRecord[] }) {
+function Registry({ models, current }: { models: ModelRecord[]; current: Study[] }) {
   if (!models.length)
     return (
       <div className="box stack">
@@ -155,18 +160,30 @@ function Registry({ models }: { models: ModelRecord[] }) {
               Model <Identifier>{run.model_id}</Identifier>
               Checkpoint <Identifier>{run.checkpoint_id}</Identifier>
               Checkpoint SHA-256 <Identifier>{run.result?.checkpoint}</Identifier>
+              Revision {study.revision} <Identifier>{study.id}</Identifier>
               Configuration <Identifier>{run.configuration_id}</Identifier>
               Processed version <Identifier>{run.processed_id}</Identifier>
               Feature plan <Identifier>{run.plan}</Identifier>
             </details>
             <div className="vrow push">
-              <a className="btn primary" href={routeFor(study, 5) + "/" + run.model_id}>
-                Review evaluation
-              </a>
+              {current.some((item) => item.id === study.id) ? (
+                <a className="btn primary" href={routeFor(study, 5) + "/" + run.model_id}>
+                  Review evaluation
+                </a>
+              ) : (
+                <a
+                  className="btn primary"
+                  href={"#experiments/" + study.experiment_id + "/history"}
+                >
+                  Revision history
+                </a>
+              )}
               <a className="btn" href={"#jobs/" + run.job.job_id}>
                 View lineage
               </a>
-              <a href={routeFor(study, 3)}>Configuration</a>
+              {current.some((item) => item.id === study.id) && (
+                <a href={routeFor(study, 3)}>Configuration</a>
+              )}
             </div>
           </>
         ),
@@ -236,7 +253,6 @@ function Registration({ item, reports }: { item: Study; reports: Entry[] }) {
           </div>
         ))}
       </div>
-      <Lineage item={item} />
     </div>
   );
 }
