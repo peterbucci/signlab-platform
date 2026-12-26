@@ -1,3 +1,4 @@
+import { RouteSkeleton } from "../../app/Skeleton";
 import { WorkspaceHeading } from "../../app/WorkspaceHeading";
 import { Dashboard, Create } from "./Dashboard";
 import { Resources } from "./Resources";
@@ -430,25 +431,16 @@ export default function Research({
         })
     : undefined;
   const standalone = home || route === "#compare" || route === "#library" || stage === "register";
+  if (!pair && !data && !error) return <RouteSkeleton path={hash} />;
   const pending = pair ? (
     <Pairing ready={() => void load()} />
   ) : (
     <div className="stack">
-      {error && <h2>Connection interrupted</h2>}
-      <p role="status">
-        {error
-          ? "Reconnecting to the private stack. Saved jobs continue on the worker."
-          : route === "#datasets"
-            ? "Loading datasets…"
-            : route === "#library" || route === "#compare"
-              ? "Checking registered outputs…"
-              : "Loading experiment details…"}
-      </p>
-      {error && (
-        <button className="btn" onClick={() => void load()}>
-          Refresh workspace
-        </button>
-      )}
+      <h2>Connection interrupted</h2>
+      <p role="status">Reconnecting to the private stack. Saved jobs continue on the worker.</p>
+      <button className="btn" onClick={() => void load()}>
+        Refresh workspace
+      </button>
     </div>
   );
   return (

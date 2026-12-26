@@ -1,3 +1,4 @@
+import { Skeleton } from "../../app/Skeleton";
 import { Identifier } from "../../app/Controls";
 import { comparable } from "./comparable";
 import { Workflow, StageHeading, Lineage } from "./Workflow";
@@ -380,6 +381,7 @@ export function Evaluate({
           before retrying.
         </p>
       )}
+      {!data && !offline && !error && <Skeleton stage="evaluate" label="Loading evaluation…" />}
       {data && (
         <>
           <Workflow

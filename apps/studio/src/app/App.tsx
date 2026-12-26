@@ -1,4 +1,4 @@
-import { WorkspaceHeading } from "./WorkspaceHeading";
+import { RouteSkeleton, Skeleton } from "./Skeleton";
 import { Chrome, Camera } from "./Chrome";
 import {
   lazy,
@@ -81,12 +81,7 @@ export function App() {
     return () => controller.abort();
   }, [research, session, updateIndex]);
   const section = results ? "#results" : jobs ? "#jobs" : (route.split("/")[0] ?? "");
-  const loading = (
-    <main className={jobs ? "jobs" : section === "#datasets" ? "jobs research" : ""}>
-      <WorkspaceHeading route={section} />
-      <p role="status">Loading…</p>
-    </main>
-  );
+  const loading = <RouteSkeleton path={route} />;
   const selected = section === "#experiments" ? route.split("/")[1] : undefined;
   useEffect(() => {
     document.title =
@@ -143,7 +138,7 @@ export function App() {
             ))}
           </nav>
           <LoadBoundary key={route}>
-            <Suspense fallback={<p role="status">Loading results…</p>}>
+            <Suspense fallback={<Skeleton label="Loading results…" />}>
               <study.View hash={hash} />
             </Suspense>
           </LoadBoundary>

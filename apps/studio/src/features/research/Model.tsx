@@ -1,3 +1,4 @@
+import { Skeleton } from "../../app/Skeleton";
 import { Identifier } from "../../app/Controls";
 import { Workflow, StageHeading, Lineage } from "./Workflow";
 import { useEffect, useState } from "react";
@@ -65,7 +66,7 @@ export function Model({ item, denied }: Props) {
           <button onClick={() => location.reload()}>Reload</button>
         </p>
       ) : (
-        <p role="status">Checking processed data and split…</p>
+        <Skeleton stage="model" label="Checking processed data and split…" />
       )}
     </>
   );

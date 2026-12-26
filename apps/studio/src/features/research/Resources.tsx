@@ -1,3 +1,4 @@
+import { Skeleton } from "../../app/Skeleton";
 import { BrowserList, Identifier } from "../../app/Controls";
 import { StageHeading } from "./Workflow";
 import { useEffect, useState } from "react";
@@ -92,7 +93,10 @@ export function Resources({ route, item, items, denied }: Props) {
           </button>
         </div>
       ) : !data ? (
-        <p role="status">Checking registered outputs…</p>
+        <Skeleton
+          layout={library ? "catalog" : item ? "panel" : "list"}
+          label="Checking registered outputs…"
+        />
       ) : library ? (
         <Registry models={data.models} />
       ) : item ? (

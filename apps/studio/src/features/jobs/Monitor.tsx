@@ -1,3 +1,4 @@
+import { Skeleton } from "../../app/Skeleton";
 import { WorkspaceHeading } from "../../app/WorkspaceHeading";
 import { useEffect, useState, useRef, type FormEvent } from "react";
 import {
@@ -88,10 +89,10 @@ export function Selected({
       )}
       {feed.batch ? (
         <Details batch={feed.batch} transport={feed.mode} cancel={() => void cancel()} />
+      ) : feed.mode === "Disconnected" ? (
+        <section role="status">Connection lost. Retrying…</section>
       ) : (
-        <section role="status">
-          {feed.mode === "Disconnected" ? "Connection lost. Retrying…" : "Loading recorded events…"}
-        </section>
+        <Skeleton label="Loading recorded events…" />
       )}
     </>
   );
@@ -239,7 +240,7 @@ export default function Monitor({
           </p>
         </section>
       )}
-      {access === "checking" && <p role="status">Connecting to Studio…</p>}
+      {access === "checking" && <Skeleton layout="jobs" label="Connecting to Studio…" />}
       {access === "pair" && (
         <Pairing
           ready={() => {

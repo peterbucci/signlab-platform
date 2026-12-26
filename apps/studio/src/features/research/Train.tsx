@@ -1,3 +1,4 @@
+import { Skeleton } from "../../app/Skeleton";
 import { Identifier } from "../../app/Controls";
 import { Workflow, StageHeading, Lineage } from "./Workflow";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -406,7 +407,7 @@ export function Train({ item, denied }: Props) {
         </p>
       )}
       {!history || !data ? (
-        <p role="status">Checking saved model and input…</p>
+        !offline && !error && <Skeleton stage="train" label="Checking saved model and input…" />
       ) : (
         <>
           <Workflow

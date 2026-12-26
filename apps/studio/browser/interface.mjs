@@ -10,6 +10,44 @@ const browser = await chromium.launch();
 try {
   const page = await browser.newPage();
   const approved = await browser.newPage();
+  // Hold catalog reads across rapid navigation. No previous data or fake controls.
+  const slow = await browser.newPage({ reducedMotion: "reduce" });
+  slow.setDefaultTimeout(6000);
+  const pending = Promise.withResolvers();
+  await slow.route("**/monitor/**", async (route) => {
+    await pending.promise;
+    await route.fulfill({ json: [] });
+  });
+  try {
+    for (const [path, layout] of [
+      ["#experiments", "experiments"],
+      ["#experiments/test/model", "columns"],
+      ["#experiments/test/prepare", "equal"],
+      ["#jobs", "jobs"],
+    ]) {
+      await slow.goto(app.resolvedUrls.local[0] + path);
+      const placeholder = slow.locator(".loading-skeleton");
+      await placeholder.locator(".sk-layout-" + layout).waitFor();
+      if (path.includes("/test/")) {
+        assert.equal(
+          (await placeholder.locator(".sk-current").innerText()).trim().toLowerCase(),
+          path.split("/")[2],
+        );
+      }
+      assert.equal(await placeholder.locator("a, button, input, [tabindex]").count(), 0);
+      assert.equal(
+        await placeholder
+          .locator(".sk-bar")
+          .first()
+          .evaluate((el) => getComputedStyle(el).animationName),
+        "none",
+      );
+    }
+  } finally {
+    pending.resolve();
+    await slow.unrouteAll({ behavior: "wait" });
+    await slow.close();
+  }
   const writes = [];
   page.on("request", (r) => {
     if (r.method() !== "GET") writes.push(r.method());
@@ -99,6 +137,9 @@ try {
           .getByRole("status")
           .filter({ hasText: /Loading datasets|Checking registered outputs/ })
           .waitFor();
+        const layout = name === "Compare" ? "list" : "catalog";
+        await page.locator(".loading-skeleton [aria-hidden=true] .sk-layout-" + layout).waitFor();
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
         assert.equal(
           await page.getByRole("heading", { name: "Experiments", exact: true }).count(),
           0,
@@ -120,6 +161,7 @@ try {
         await page.unrouteAll({ behavior: "wait" });
       }
       await page.getByRole("heading", { name: "Connection interrupted" }).waitFor();
+      assert.equal(await page.locator(".loading-skeleton").count(), 0);
       assert.equal(await page.locator("main h1:visible").innerText(), title);
       assert.deepEqual(await header.boundingBox(), initial);
     }
@@ -129,6 +171,7 @@ try {
   );
   await page.getByRole("link", { name: "Compare", exact: true }).click();
   await page.getByRole("heading", { name: "Choose experiments" }).waitFor();
+  assert.equal(await page.locator(".loading-skeleton").count(), 0);
   assert.equal(await page.locator("main a[href='#grid'], main a[href='#compare']").count(), 0);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("button", { name: "Open menu" }).click();

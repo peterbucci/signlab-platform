@@ -1,3 +1,4 @@
+import { Skeleton } from "../../app/Skeleton";
 import { Identifier } from "../../app/Controls";
 import { Workflow, StageHeading, Lineage } from "./Workflow";
 import { useState, useCallback, useEffect, useRef } from "react";
@@ -98,7 +99,7 @@ export function Prepare({
       ) : history ? (
         <Panel {...{ item, source, batch, history, load, denied, path }} />
       ) : (
-        <p role="status">Checking saved plans…</p>
+        !error && <Skeleton stage="prepare" label="Checking saved plans…" />
       )}
     </>
   );
