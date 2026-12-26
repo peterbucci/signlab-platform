@@ -11,6 +11,15 @@ Double-click **SignLab Studio.cmd** in the root of the trusted checkout. Use the
 - Closing gives a choice. **Keep services running** allows background work. **Stop services and exit** checks for queued and active jobs and refuses if busy or unable to verify idleness. Do this only when no other clients are submitting work. The check and Compose stop are separate operations. Cancel through Jobs & lineage or wait for completion. A later launch starts services again. Never remove volumes or regenerate credentials for recovery.
 - The Compose project remains `signlab-studio-dev`. Preserve both named volumes (`catalog-data` and `job-results`), the matching owner profile under LocalAppData/SignLab and the Electron profile under AppData/SignLab Studio. An incomplete service set, private intake mount, unexpected port, partial volume set or unreadable profile requires owner attention. The launcher does not scan research folders, recover backups or reset storage.
 
+## Camera Lab in the source build
+
+Reopen Studio after a desktop update. Open **Camera lab** and choose **Start camera tools** if the local service is off. This starts only the loopback server. Choose a tool to open it in the default browser. Camera access stays under browser control. Stop capture in the browser before closing Studio. Studio stops only the helper it launched.
+
+- On a fresh checkout, install the separate camera dependencies once with `npm --prefix apps/demo ci` from the repository root. Studio uses its bundled runtime to start the helper. It never downloads model files or starts recording.
+- **Preview only** supports the camera preview and Record & annotate. Predictions, Accuracy test and Saved attempts require a verified local browser model and hand detector. See the [local recognition setup](../apps/demo/README.md). Restart the helper after adding assets. Studio checkpoints are still separate.
+- **Check again** refreshes availability. If another service or an older launcher occupies port 4176, close it first. The desktop recognizes the current launcher's status header and refuses unknown responses and redirects. This check detects incompatible services, not the identity of an untrusted local process.
+- Full integration and saved session management belong to #87. The browser version of Studio still needs a separately started recognition app.
+
 ## Try a sample without a terminal
 
 1. From Experiments select **Create sample experiment**. The local worker offers the deterministic **Five signs development** raw fixture. Studio registers it if needed and opens a separate generated experiment. A pending creation ID survives a lost response. Each deliberate new sample gets a new experiment. No training starts on creation.
@@ -31,7 +40,7 @@ Open the source launcher from the PR checkout. The separate browser stack can st
 
 ## Trust and verification
 
-The sandboxed renderer uses the same Vite bundle, with schema validators compiled at build time. Its isolated origin can read only the application assets and the existing monitor routes. A narrow preload exposes setup, start and generated sample actions. No generic IPC, filesystem or process access is exposed. Camera permissions stay denied in the shell. Existing recognition links open only the known loopback pages in the default browser. Camera integration is deferred.
+The sandboxed renderer uses the same Vite bundle, with schema validators compiled at build time. Its isolated origin can read only the application assets and the existing monitor routes. A narrow preload exposes setup, start, generated sample and camera tool actions. No generic IPC, filesystem or process access is exposed. Camera permissions stay denied in the shell. The main process checks availability before opening one of five fixed loopback destinations. Run `node --test desktop/camera.test.cjs` to verify the launcher.
 
 The local owner profile and Docker Desktop account must be trusted. A user with Docker control already controls these services. A short-lived proof derived from the existing owner credentials travels over private pipes to the checked API container. FastAPI issues its normal session. The main process retains it in memory and renews on use after eleven hours or once on an authorization rejection. The renderer receives neither secret. No credentials are sent to a host listener. Ambiguous requests are never automatically replayed by the bridge. Per-request Docker exec adds latency. The ordinary browser, service worker and operator paths remain separate.
 

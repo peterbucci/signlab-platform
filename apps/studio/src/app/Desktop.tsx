@@ -3,7 +3,9 @@ import { useEffect, useState, type ReactNode } from "react";
 type Result = { error?: string; assets?: boolean };
 declare global {
   interface Window {
-    signlabDesktop?: Record<"start" | "install" | "sample", () => Promise<Result>>;
+    signlabDesktop?: Record<"start" | "install" | "sample", () => Promise<Result>> & {
+      camera?: import("./Camera").CameraBridge;
+    };
   }
 }
 

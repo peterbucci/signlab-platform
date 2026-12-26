@@ -12,6 +12,7 @@ const {
 const { readFile } = require("node:fs/promises");
 const path = require("node:path");
 const { connect, control, monitor } = require("./transport.cjs");
+const { createCameraTools } = require("./camera.cjs");
 
 const origin = "signlab://studio/";
 const root = path.resolve(__dirname, "../apps/studio/dist");
@@ -186,17 +187,11 @@ async function openStudio() {
   });
   win.webContents.on("will-navigate", (e) => e.preventDefault());
   win.webContents.on("will-attach-webview", (e) => e.preventDefault());
-  win.webContents.setWindowOpenHandler(({ url }) => {
-    if (
-      /^http:\/\/127\.0\.0\.1:4176\/(#\/(accuracy|sessions|replay|guide))?$/.test(
-        url,
-      )
-    )
-      void shell.openExternal(url);
-    return { action: "deny" };
-  });
-  for (const action of ["start", "install", "sample"]) {
-    ipcMain.handle(action, (event) => {
+  win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  const camera = createCameraTools((url) => shell.openExternal(url));
+  app.once("will-quit", camera.stop);
+  for (const action of ["start", "install", "sample", "camera"]) {
+    ipcMain.handle(action, (event, mode) => {
       if (
         event.sender !== win.webContents ||
         event.senderFrame !== win.webContents.mainFrame ||
@@ -204,6 +199,7 @@ async function openStudio() {
         (action === "sample" && !ready)
       )
         throw Error("Denied");
+      if (action === "camera") return camera.run(mode);
       return start(action);
     });
   }

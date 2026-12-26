@@ -39,6 +39,8 @@ test("the previous SignLab files alone can never enable recognition", async (t) 
   const app = await startLocal({ comparisonRoot: root, taskRoot: root, bundleRoot: root });
   t.after(() => app.close());
   assert.equal(app.recognition, false);
+  const status = await fetch(app.origin, { method: "HEAD" });
+  assert.equal(status.headers.get("x-signlab-camera"), "preview");
   assert.deepEqual(app.comparisons, []);
   assert.equal(
     app.paths.some((path) => path.startsWith("/models/") || path.startsWith("/comparison/")),
