@@ -283,8 +283,13 @@ try {
   );
   await dataset.selectOption("first");
   await page.getByRole("link", { name: /Continue to Extract/ }).waitFor();
-  for (const width of [1440, 1200, 946, 840, 390]) {
+  for (const width of [1440, 1200, 946, 840, 410, 390, 320]) {
     await page.setViewportSize({ width, height: 844 });
+    // Exercise wider system fonts even when the local default fits a compact row.
+    const font =
+      width === 410
+        ? await page.addStyleTag({ content: ".flow small { letter-spacing: 1.4px; }" })
+        : null;
     const before = await page.locator(".dataset-selection").boundingBox();
     await dataset.selectOption("second");
     await draftButton.waitFor();
@@ -299,6 +304,7 @@ try {
     assert.equal(await page.getByRole("link", { name: "Dataset Unsaved" }).count(), 1);
     await dataset.selectOption("first");
     await page.getByRole("link", { name: /Continue to Extract/ }).waitFor();
+    await font?.evaluate((el) => el.remove());
   }
   await page.setViewportSize({ width: 1200, height: 820 });
   await dataset.selectOption("second");

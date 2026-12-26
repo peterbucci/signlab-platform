@@ -854,6 +854,15 @@ meter::-webkit-meter-optimum-value {
     font-size: 13px;
   }
 }
+/* Give the status the full cell width so changing Completed to Unsaved
+   does not resize the stage rows on narrow screens with wider system fonts. */
+@container (max-width:420px) {
+  .flow a {
+    flex-direction: column;
+    gap: 2px;
+    text-align: center;
+  }
+}
 @container (max-width:360px) {
   .flow {
     grid-template-columns: repeat(3, 1fr);
