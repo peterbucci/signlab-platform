@@ -241,12 +241,6 @@ function Compare({ reports }: { reports: Entry[] }) {
   const reference = selection[0];
   return (
     <>
-      <div className="segment">
-        <a href="#compare" aria-current="page">
-          My experiments
-        </a>
-        <a href="#grid">Historical research</a>
-      </div>
       <div className="box space stack">
         <div className="between">
           <h2>Choose experiments</h2>

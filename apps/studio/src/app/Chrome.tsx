@@ -17,12 +17,6 @@ const groups: [string, [string, string, Glyph][]][] = [
       ["datasets", "Datasets", "db"],
       ["library", "Model registry", "cube"],
       ["camera", "Camera lab", "cam"],
-    ],
-  ],
-  [
-    "Reference",
-    [
-      ["results", "Research archive", "list"],
       ["plans", "Feature plans", "tune"],
     ],
   ],

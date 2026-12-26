@@ -124,6 +124,12 @@ try {
       assert.deepEqual(await header.boundingBox(), initial);
     }
   }
+  await page.route("**/monitor/{experiments,datasets,experiment-revisions}", (route) =>
+    route.fulfill({ json: [] }),
+  );
+  await page.getByRole("link", { name: "Compare", exact: true }).click();
+  await page.getByRole("heading", { name: "Choose experiments" }).waitFor();
+  assert.equal(await page.locator("main a[href='#grid'], main a[href='#compare']").count(), 0);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("button", { name: "Open menu" }).click();
   await page.getByRole("link", { name: "Camera lab", exact: true }).click();
