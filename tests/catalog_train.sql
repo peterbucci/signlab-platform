@@ -1,12 +1,11 @@
--- The previous Prepare rehearsal used 1 extraction and 7 Prepare jobs. Returning
--- from v1 to A adds one explicit preview and one cache lookup, no extraction.
+-- Six Prepare jobs followed by a direct cache lookup when returning from v1 to A.
 DO $$
 DECLARE v uuid; branch uuid;
 BEGIN
     SELECT version_id,id INTO STRICT v,branch FROM studio_revision WHERE name='Model branch';
     ASSERT (SELECT count(*) FROM execution_job j JOIN studio_revision s ON j.revision_id=s.id
         WHERE s.version_id=v AND j.stage='extraction')=1;
-    ASSERT (SELECT count(*) FROM prepare_task)=9;
+    ASSERT (SELECT count(*) FROM prepare_task)=7;
     ASSERT NOT EXISTS(SELECT FROM execution_job WHERE revision_id=branch AND stage<>'training');
     ASSERT (SELECT count(*) FROM preprocessing WHERE version_id=v)=2;
     ASSERT (SELECT count(*) FROM fit_result)=6;
@@ -28,6 +27,6 @@ BEGIN
         JOIN job_attempt ja ON a.id=ja.id WHERE ja.outcome<>'succeeded');
     ASSERT NOT has_table_privilege('signlab_dispatch','fit_epoch','UPDATE');
     ASSERT NOT has_table_privilege('signlab_dispatch','registered_model','INSERT');
-    RAISE NOTICE 'Training verified: 1 extraction, 9 Prepare submissions including 2 for plan return, 8 runs, 6 registered checkpoints. One cancelled and one failed. No extra jobs on the fork.';
+    RAISE NOTICE 'Training verified with 1 extraction, 7 Prepare submissions including 1 for plan return, 8 runs and 6 registered checkpoints. One cancelled and one failed. No extra jobs on the fork.';
 END
 $$;

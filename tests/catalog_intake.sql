@@ -27,4 +27,55 @@ BEGIN
     RAISE NOTICE 'One raw version before and after two feature references. Same eight extraction IDs, same permissions, no new jobs.';
 END
 $$;
+-- Exercise editable state, name CAS, immutable history, and freeze/retry identity.
+DO $$
+DECLARE e uuid:=gen_random_uuid(); a uuid; b uuid; c uuid; raw_v uuid; video_v uuid;
+        work uuid; previous_record jsonb; frozen jsonb; cnt bigint; key text:='draft-test-'||gen_random_uuid();
+BEGIN
+    SELECT version_id INTO STRICT raw_v FROM source_offer WHERE body->>'route'='raw';
+    SELECT version_id INTO STRICT video_v FROM source_offer WHERE body->>'route'='video';
+    SELECT count(*) INTO cnt FROM experiment_revision;
+    SELECT to_jsonb(s) INTO previous_record FROM studio_revision s LIMIT 1;
+    a:=(studio_save(e,NULL,'Draft test',NULL,ARRAY[]::text[],NULL,NULL)->>'revision_id')::uuid;
+    ASSERT (SELECT count(*) FROM experiment_revision)=cnt;
+    ASSERT (SELECT (x->>'draft')::boolean FROM jsonb_array_elements(studio_experiments()->'items') x WHERE x->>'id'=a::text);
+    b:=(studio_save(e,a,'Draft test',raw_v,ARRAY['hands'],NULL,NULL)->>'revision_id')::uuid;
+    ASSERT b<>a;
+    BEGIN
+        PERFORM studio_save(e,a,'Stale',video_v,ARRAY['hands'],NULL,NULL);
+        RAISE EXCEPTION 'stale save accepted';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    c:=(studio_save(e,b,'Draft test',video_v,ARRAY['hands','pose'],NULL,NULL)->>'revision_id')::uuid;
+    ASSERT c<>b AND (SELECT count(*) FROM experiment_revision)=cnt;
+    ASSERT (studio_save(e,c,'Draft test',video_v,ARRAY['hands','pose'],NULL,NULL)->>'revision_id')::uuid=c;
+    PERFORM studio_rename(e,'Renamed draft','Draft test');
+    ASSERT (SELECT display_name FROM experiment WHERE id=e)='Renamed draft';
+    ASSERT (SELECT count(*) FROM experiment_revision)=cnt;
+    work:=(studio_submit(c,key)->>'job_id')::uuid;
+    ASSERT (studio_submit(c,key)->>'job_id')::uuid=work;
+    ASSERT (SELECT revision FROM experiment_revision WHERE id=c)=1;
+    ASSERT NOT EXISTS(SELECT FROM studio_draft WHERE experiment_id=e);
+    SELECT to_jsonb(s) INTO frozen FROM studio_revision s WHERE id=c;
+    PERFORM studio_rename(e,'Renamed frozen','Renamed draft');
+    ASSERT (SELECT to_jsonb(s) FROM studio_revision s WHERE id=c)=frozen;
+    BEGIN
+        PERFORM studio_save(e,c,'Renamed frozen',raw_v,ARRAY['hands'],NULL,NULL);
+        RAISE EXCEPTION 'active revision editable';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    PERFORM job_cancel(work);
+    a:=(studio_save(e,c,'Renamed frozen',raw_v,ARRAY['hands'],NULL,NULL)->>'revision_id')::uuid;
+    ASSERT (SELECT count(*) FROM experiment_revision)=cnt+1;
+    ASSERT (SELECT to_jsonb(s) FROM studio_revision s WHERE id=c)=frozen;
+    ASSERT EXISTS(SELECT FROM jsonb_array_elements(studio_revisions()->'items') x WHERE x->>'id'=c::text);
+    BEGIN
+        PERFORM studio_submit(c,key||'-stale');
+        RAISE EXCEPTION 'obsolete revision submitted';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    PERFORM studio_submit(a,key||'-second');
+    ASSERT (SELECT revision FROM experiment_revision WHERE id=a)=2;
+    ASSERT (SELECT to_jsonb(s) FROM studio_revision s WHERE id=c)=frozen;
+    ASSERT (SELECT to_jsonb(s) FROM studio_revision s WHERE s.id=(previous_record->>'id')::uuid)=previous_record;
+    RAISE NOTICE 'Draft saves, metadata rename, revision freeze, stale/active guards and preservation passed.';
+END
+$$;
 ROLLBACK;

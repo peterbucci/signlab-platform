@@ -9,7 +9,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Header, HTTPException
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
-from signlab_contracts.intake import FailedClips, Name, Offer, Published, Stream, Unit
+from signlab_contracts.intake import FailedClips, Label, Name, Offer, Published, Stream, Unit
 from signlab_contracts.jobs import Completion, Digest
 from signlab_storage import LocalStore, StorageError, jobs
 from signlab_storage.files import source_path
@@ -36,6 +36,12 @@ class Save(BaseModel):
     streams: list[Stream] = Field(max_length=2)
     reuse_job: UUID | None = None
     copied_from: UUID | None = None
+
+
+class Rename(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: Name
+    previous_name: str = Field(max_length=56)
 
 
 class Registered(BaseModel):
@@ -75,6 +81,7 @@ class SourceView(Pin):
     train: int
     validation: int
     classes: dict[str, int]
+    clip_labels: list[Label]
     features: list[UUID]
     batches: list[Batch]
 
@@ -89,6 +96,7 @@ class Experiment(BaseModel):
     experiment_id: UUID
     id: UUID
     revision: int
+    draft: bool
     name: str
     version_id: UUID | None
     copied_from: UUID | None
@@ -151,6 +159,7 @@ def browse() -> list[SourceView]:
                 eligible=len(info.clips),
                 grouped=sum(1 for c in info.clips if c.signer and c.session),
                 classes=dict(Counter(c.label for c in info.clips)),
+                clip_labels=[c.label for c in info.clips] if row["batches"] else [],
             )
         )
     return results
@@ -160,6 +169,19 @@ def browse() -> list[SourceView]:
 def experiments() -> list[Experiment]:
     rows = query(jobs.call, "studio_experiments")
     return [Experiment.model_validate(item) for item in (rows or {})["items"]]
+
+
+@browser.get("/experiment-revisions")
+def revisions() -> list[Experiment]:
+    rows = query(jobs.call, "studio_revisions")
+    return [Experiment.model_validate(item) for item in (rows or {})["items"]]
+
+
+@browser.post("/experiments/{experiment_id}/rename")
+def rename(experiment_id: UUID, body: Rename) -> Registered:
+    return Registered.model_validate(
+        query(jobs.call, "studio_rename", experiment_id, body.name, body.previous_name)
+    )
 
 
 @browser.post("/experiments")
