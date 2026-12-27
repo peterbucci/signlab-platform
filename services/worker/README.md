@@ -5,7 +5,7 @@ one local CPU process. The worker uses the [shared desktop features](../../packa
 and versioned Keras graphs. No camera, original checkout, model download, database, web server or
 UI is required. The resulting weights stay private and never change the browser catalog.
 
-For the lightweight synthetic CLI and queue consumer, see the [independent stack guide](../../docs/STACK.md).
+For the lightweight synthetic CLI and queue consumer, see the [independent stack guide](../../docs/how-to/run-the-private-stack.md).
 The `synthetic` dependency group needs only the shared validation runtime. Use a separate
 environment for it to preserve the full research environment used by the guides below.
 

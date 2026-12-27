@@ -14,7 +14,7 @@ Values are mean validation accuracy (%) over three fresh training runs per combi
 | Mamba | **96.39** | **97.79** | **97.79** |
 | CNN + Transformer | 96.10 | 97.69 | 97.50 |
 
-[Explore the comparison in Studio](http://127.0.0.1:5180/#grid?pick=mamba-v1__A-image&ref=mamba-v1__A&set=matched) or follow the [local setup](../../apps/studio/README.md#compare-models-across-all-three-inputs).
+[Explore the comparison in Studio](http://127.0.0.1:5180/#grid?pick=mamba-v1__A-image&ref=mamba-v1__A&set=matched) or follow the [local setup](../how-to/explore-study-results.md#compare-models-and-inputs).
 
 - **The input choice made the larger difference.** The image path gained 1.15 to 1.59 percentage points over the same classifier with the hand alone. Changing classifiers on a fixed input moved the mean by at most 0.72 points.
 - **The nearest competitor was close.** Mamba and CNN + Transformer with the image path differed by two correct predictions out of 2,079. Removing one signer could reverse that order. Mamba used 24,197 parameters against 59,141 for CNN + Transformer.

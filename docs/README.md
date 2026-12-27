@@ -1,12 +1,12 @@
 # SignLab documentation
 
 Guides are sorted by what you need: a lesson, steps for a task, facts to look up or the reasoning
-behind a choice. The Studio stage guides are still directly under `docs/` while they are being
-updated.
+behind a choice.
 
 ## Tutorials
 
 - [Take a first look at SignLab](tutorials/first-look.md)
+- [Run your first Studio experiment](tutorials/first-studio-experiment.md)
 - [Train your first model on synthetic data](tutorials/train-a-synthetic-model.md)
 
 ## How-to guides
@@ -14,26 +14,23 @@ updated.
 **Set up and check**
 
 - [Set up a development checkout](how-to/set-up-development.md)
-- [Run the private Studio stack](STACK.md)
+- [Run the private Studio stack](how-to/run-the-private-stack.md)
 - [Run Studio as a Windows desktop app](how-to/run-the-desktop-app.md)
 - [Review the desktop interface](how-to/review-the-desktop-app.md)
 - [Run the checks](how-to/run-checks.md)
 
 **Work in Studio**
 
-- [Create an experiment and add a dataset](INTAKE.md)
-- [Prepare features](PREPARE.md)
-- [Configure a model](MODEL_STAGE.md)
-- [Train a saved configuration](TRAIN.md)
-- [Evaluate and register](STUDIO_EVALUATION.md)
+- [Change and compare experiments](how-to/change-an-experiment.md)
 - [Monitor and recover jobs](how-to/monitor-and-recover-jobs.md)
+- [Explore the study results](how-to/explore-study-results.md)
 
 **Work with data and models**
 
 - [Extract hands and pose from video](how-to/extract-landmarks.md)
 - [Build a feature batch](how-to/build-feature-batches.md)
 - [Train with the worker](how-to/train-with-the-worker.md)
-- [Index a reviewed artifact version](how-to/use-reviewed-sources.md)
+- [Use reviewed private sources](how-to/use-reviewed-sources.md)
 - [Back up and restore the catalog](how-to/back-up-the-catalog.md)
 - [Use the experiment archive](how-to/use-the-experiment-archive.md)
 
@@ -49,7 +46,9 @@ updated.
 ## Reference
 
 - [Local commands](reference/commands.md) and [application routes](reference/routes.md)
-- [Catalog](reference/catalog.md), [jobs and events](reference/jobs.md) and [Studio training](reference/studio-train.md)
+- [Catalog](reference/catalog.md) and [jobs and events](reference/jobs.md)
+- Studio stages: [Dataset and Extract](reference/studio-dataset.md), [Prepare](reference/studio-prepare.md),
+  [Model](reference/studio-model.md), [Train](reference/studio-train.md) and [Evaluate](reference/studio-evaluate.md)
 - [Feature plans](reference/feature-plans.md) and [landmark streams](reference/landmark-streams.md)
 - [Classifiers](reference/classifiers.md) and [training inputs](reference/training-inputs.md)
 - [Recognition behavior](reference/recognition.md) and [recognition reports](reference/recognition-reports.md)
@@ -76,6 +75,7 @@ development data and do not establish accuracy for new signers.
 | Does the best classifier change with the input? | [Protocol](research/classifiers-by-inputs-protocol.md) | [Results](research/classifiers-by-inputs-results.md) |
 
 - [PopSign dataset selection and credit](research/popsign-dataset.md)
+- [PopSign pilot plan for Studio](research/popsign-pilot.md), awaiting approval
 - [Dense + Attention v2 browser trial](research/browser-candidate.md)
 - [Fields approved for the public study export](research/public-study-export.md)
 
@@ -84,6 +84,7 @@ development data and do not establish accuracy for new signers.
 Dated evidence kept for recovery and audit. Apart from links, leave these as written.
 
 - [Migration and evidence preservation](records/migration.md)
+- [Studio workflow acceptance, 2026-12-23](records/2026-12-23-studio-acceptance.md)
 - [Stabilization and recovery, 2026-12-22](records/2026-12-22-stabilization.md)
 - [Workflow inventory, 2026-12-22](records/2026-12-22-workflow-inventory.md)
 - [Archive verification, 2026-12-22](records/2026-12-22-archive-check.md)

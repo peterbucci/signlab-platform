@@ -16,11 +16,11 @@ The public model-free site has no private API dependency, model, camera permissi
 without Studio, FastAPI, Python workers or PostgreSQL. Once local recognition assets load, training
 can stop or restart without interrupting the camera loop.
 
-**Private stack.** The [Compose launcher](../STACK.md) starts five services. PostgreSQL holds the
+**Private stack.** The [Compose launcher](../how-to/run-the-private-stack.md) starts five services. PostgreSQL holds the
 [catalog](../reference/catalog.md), which a one-shot owner process migrates and verifies. FastAPI
 reads metadata and calls restricted [job functions](../reference/jobs.md). One worker extracts
-[registered inputs](../INTAKE.md) and [builds features](../PREPARE.md). A separate trainer
-runs [fits](../TRAIN.md) and [evaluations](../STUDIO_EVALUATION.md). Studio follows every job
+[registered inputs](../reference/studio-dataset.md) and [builds features](../reference/studio-prepare.md). A separate trainer
+runs [fits](../reference/studio-train.md) and [evaluations](../reference/studio-evaluate.md). Studio follows every job
 through [persisted events](../how-to/monitor-and-recover-jobs.md). The complete lifecycle is
 verified on generated data only.
 

@@ -17,7 +17,7 @@ Check which frames reach the detector and which decisions reach the user.
 
 ## Where code belongs
 
-The table below describes target responsibilities. See the [development baseline](docs/how-to/set-up-development.md), [private stack](docs/STACK.md) and [catalog](docs/reference/catalog.md) for current commands. FastAPI serves persistent PostgreSQL metadata. The worker consumes [durable jobs](docs/reference/jobs.md). Studio [replays progress](docs/how-to/monitor-and-recover-jobs.md) for [intake](docs/INTAKE.md) and [managed training](docs/TRAIN.md). Independent evaluation remains planned. Keep storage and research CLIs independent.
+The table below describes target responsibilities. See the [development baseline](docs/how-to/set-up-development.md), [private stack](docs/how-to/run-the-private-stack.md) and [catalog](docs/reference/catalog.md) for current commands. FastAPI serves persistent PostgreSQL metadata. The worker consumes [durable jobs](docs/reference/jobs.md). Studio [replays progress](docs/how-to/monitor-and-recover-jobs.md) for [intake](docs/reference/studio-dataset.md) and [managed training](docs/reference/studio-train.md). [Independent evaluation](docs/reference/studio-evaluate.md) is limited to generated groups. Keep the proposed [PopSign pilot](docs/research/popsign-pilot.md) separate. Keep storage and research CLIs independent.
 
 Build the two target user-facing applications (public SignLab website and private SignLab Studio) and services independently in one repository. Until #87 and #114 are accepted, preserve the existing standalone local tools as a transitional entry point. Add paths incrementally as needed.
 
@@ -198,5 +198,21 @@ Add checks with the component that introduces them. Record actual commands in it
 
 Use a focused branch for implementation work. Link the issue in the pull request. Include the
 behavior change, commands and observed results, failure cases, and any checks still unverified.
-Update the owning docs when a boundary or contract changes. Close a story only when its acceptance
-criteria have evidence.
+Update the owning docs when a boundary or contract changes. Follow [Where docs
+belong](#where-docs-belong). Close a story only when its acceptance criteria have evidence.
+
+### Where docs belong
+
+Give each page one job and add it to the [documentation index](docs/README.md).
+
+| Folder | Holds |
+| --- | --- |
+| `docs/tutorials/` | Lessons that work from start to finish on generated data |
+| `docs/how-to/` | Steps for one task |
+| `docs/reference/` | Limits, formats, routes and commands to look up |
+| `docs/explanation/` | Reasons behind the design |
+| `docs/research/` | Study protocols, plans and results |
+| `docs/records/` | Dated evidence. Fix links, but leave the findings as written |
+
+Keep the root and app READMEs short. Link to a guide instead of repeating its steps.
+`tests/test_docs.py` checks local links and heading anchors.
