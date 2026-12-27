@@ -1,168 +1,115 @@
 # Recognition reports
 
-How the guided test, saved attempts and replays are scored, and what each downloaded file contains.
-All of these files are private development evidence. Keep them out of Git, issue attachments and
-public reports.
+How the guided test, saved attempts and replays are scored, and what each download contains. **Every
+file here is private.** Keep them out of Git, issue attachments and public reports.
 
 | File | Format | Made by |
 | --- | --- | --- |
-| Summary | JSON aggregates | **Download summary** in the guided test |
+| Summary | JSON totals | **Download summary** in the guided test |
 | Attempt or diagnostics | `signlab-guided-diagnostics/2` | **Download attempt** or **Download diagnostics** |
 | Analysis | `signlab-paired-analysis/1` | **Download analysis** after a blind review |
 | Boundary benchmark | `signlab-boundary-benchmark/1` | **Download benchmark** or `benchmark:boundaries` |
 
 ## Guided test scoring
 
-In **Models in this test**, **Last prediction** follows each new prediction. **Current sign** shows
-the first scored label for each model and whether it matched the requested sign. It clears for the
-next prompt. A missed prompt stays in the denominator. Additional predictions count as extras. A
-prediction during a no-sign check is a false activation. Each gesture belongs to the window
-containing the first frame kept by the detector, even if its prediction arrives later. Preparation
-movements are excluded. A one-second pause after the final check allows the last result to appear.
-The prompts assume the signer followed the instructions. Use
-[approved annotated replay](../how-to/replay-saved-gestures.md#replay-a-reviewed-session) to measure
-actual sign boundaries.
+- The first prediction for a prompt is its score. Later ones count as extras.
+- A prompt with no prediction is a miss and stays in the total.
+- A prediction during a no-sign check is a false activation.
+- A gesture belongs to the prompt in which its first kept frame falls, even if the reply is late.
+  Movement during preparation is excluded.
+- The test assumes the signer followed the prompts. Use a
+  [reviewed replay](../how-to/replay-saved-gestures.md#replay-a-reviewed-session) for real boundaries.
 
-**Download summary** saves aggregate counts, per-sign confusions, control durations, processed FPS,
-frame loss and estimated finalization-to-display delay as JSON. Timing includes all models running
-together. A missing camera frame counter makes the loss total unknown. The summary excludes frames,
-landmarks, device identifiers and individual attempts. Keep summaries private.
+**Download summary** saves counts, confusions per sign, control durations, processed FPS, frame loss
+and estimated display delay. Timing covers all models running together. It has no frames, landmarks,
+device identifiers or individual attempts.
 
 ## Attempt diagnostics
 
-Review keeps coordinates in tab memory starting at **Begin test**. At 30 FPS each completed prompt
-normally includes two seconds of preparation and up to one second of settling, extended when a
-scored clip finishes later. Capture is bounded to 60 prompts with at most 240 processed samples per
-action and 120 per preparation or final pause. The panel flags truncated windows. **Discard
-diagnostics** clears the review while leaving your scorecard available. Starting a **New test** or
-leaving the test page also clears diagnostics. No camera images are retained.
+With review on, hand coordinates stay in tab memory from **Begin test**. Capture is limited to 60
+prompts, with at most 240 samples per action and 120 per preparation or final pause. The panel flags
+anything cut short. **Discard diagnostics**, **New test** or leaving the page clears it. No camera
+images are kept, and the app never uploads any of this.
 
-**Download attempt** saves just the selected prompt and its surrounding context. After the test,
-**Download diagnostics** saves all recorded attempts. Both write private local JSON files in
-`signlab-guided-diagnostics/2` format. They include each model's SHA-256 hash, the cue, source times
-and gaps in microseconds, tracking interruptions, motion, thresholds, automatic boundaries, scores
-and first-guess outcomes. Each tracked frame contains 21 unmirrored XYZ triples in landmark order. A
-missing hand has `xyz: null`. Each clip's `inputSeq` identifies the retained source frames shared by
-the classifiers. `inputComplete` is false if some inputs are unavailable and null if the clip was
-never submitted. The app never uploads this information. Clearing the review leaves downloaded files
-on disk. Keep them out of Git, issue attachments and public reports.
+The file holds each model's SHA-256, the prompt, source times and gaps in microseconds, tracking
+interruptions, motion, thresholds, automatic boundaries and scores. Each tracked frame has 21
+unmirrored XYZ points. A missing hand has `xyz: null`. `inputSeq` lists the frames each clip used, and
+`inputComplete` is false when some are unavailable or null when the clip was never submitted.
 
 ## Reviewed start and end frames
 
-Choose visible hands at both ends, at least ten tracked frames, and at least one tracked frame
-inside the prompt. A tracking reset or a gap over 100 ms between frames or observations blocks
-scoring. Brief interior hand losses are skipped. Missing observations are never filled in. The
-comparison reuses the verified inference worker and the original desktop v1 preprocessing,
-resampling, labels, decision rules and installed weights (Dense #459, TCN #439 and LSTM #417). Only
-the interval changes. Finishing stops the camera and tracker immediately. A session with recorded
-attempts keeps its inference worker until discard, exit or a new test. No model is downloaded again,
-trained or updated during review.
+- Choose visible hands at both ends, at least ten tracked frames and at least one inside the prompt.
+- A tracking reset or a gap over 100 ms blocks scoring. Short losses inside the range are skipped, and
+  missing samples are never filled in.
+- Only the range changes. The models, v1 preprocessing and decision rules stay the same.
+- Finishing the test stops the camera and tracker.
 
 ## Paired analysis
 
 **Error Analysis** compares automatic and [reviewed
 recognition](../how-to/test-recognition-accuracy.md#compare-automatic-and-reviewed-recognition).
 
-- The original scorecard counts every completed prompt, including early prompts when recording
-  started late. Extra visible guesses are counted separately. Rest and ordinary movement each have
-  their own live false activation count and exposure time. Scoring a control manually cannot create
-  a false activation.
-- Both accuracy percentages divide correct predictions by the **same eligible sign prompts**. A live
-  miss counts as incorrect and can become a recovered miss. Improved and worsened count changes in
-  correctness. Unchanged includes two incorrect guesses. Zero pairs has no rate.
-- The app joins the completed prompt, its recorded window and its first blind score by prompt number
-  within the test. It checks the source window and observations, model order and hashes, labels,
-  decision rule, preprocessing and input range. Conflicting records, duplicate windows, invalid
-  intervals and truncated inputs are excluded. A different label or a score change over 0.00001 on
-  identical input also excludes the prompt. A problem for one model excludes the pair for all
-  models. Later exploratory edits never replace the first blind score.
-- Exclusions count prompts once. Invalid automatic clips count each affected clip, including extras.
-  Tracking flags can overlap. Loss means that a tracked hand disappeared and returned within the
-  prompt. The report also checks for missing frames, no tracked hand, resets and gaps over 100 ms.
-  It retains the original frame loss and display delay estimates.
-- The next experiment follows the most frequent pattern across distinct prompts. Check tracking
-  where errors coincide with tracking flags. Test alternate boundaries after clean recoveries or
-  changes in correctness. Check classifier inputs for the same wrong label on clean, changed
-  intervals. Ties or no signals suggest collecting more blind reviews. These observations cannot
-  establish causation or select a model for deployment.
+- Both percentages divide by the **same eligible prompts**. A live miss counts as incorrect and can
+  become a recovered miss. Unchanged includes two wrong guesses. No pairs means no rate.
+- Each prompt is matched to its recording and its first blind score. Later edits never replace that
+  score.
+- A prompt is excluded for conflicting records, invalid or cut-off input, a different label, or a score
+  change over 0.00001 on identical input. A problem with one model excludes the prompt for all of them.
+- Rest and ordinary movement have separate false activation counts and times. Scoring one by hand
+  cannot create a false activation.
+- Tracking flags can overlap: lost hand, missing frames, no tracked hand, reset or a gap over 100 ms.
+- The suggested next experiment follows the most common pattern. It does not prove a cause or choose a
+  model to release.
 
-**Download analysis** saves `signlab-analysis.json` (`signlab-paired-analysis/1`) for all signs,
-regardless of the current filter. It contains aggregate counts, timing, model and preprocessing
-versions, and the suggested experiment. No attempt IDs, hand samples, clip boundaries or individual
-predictions are included. Keep development results local and separate from the annotated recordings
-in #42 and qualification evidence in #17. Prior diagnostic files lack first blind reviews, so
-re-evaluating them cannot reconstruct a paired score.
+**Download analysis** covers all signs, whatever filter is on. It has totals, timing, versions and the
+suggested experiment, with no attempt IDs, hand samples or single predictions. Files from before blind
+review cannot produce a paired score.
 
 ## Saved-attempt replay
 
 These rules apply when you
 [re-evaluate a saved attempt](../how-to/replay-saved-gestures.md#re-evaluate-a-saved-attempt).
 
-- The app checks the diagnostic format, XYZ layout, detector settings, feature plan, timestamps,
-  frame IDs, prompt boundaries and original scores. Each clip must declare the same ordered IDs as
-  its retained observations. Dropped callbacks and missing hands can leave gaps. By default, the app
-  preserves the saved boundaries. It never fills missing samples. Older version 1 files are still
-  accepted, but the original model hashes cannot be verified from those recordings.
-- Every installed model uses its pinned label order and first-maximum decision rule. **Reproduced**
-  counts replayed predictions with the same top label and an absolute score difference at most
-  `0.00001`, the tolerance used for the synthetic desktop sweep. Missing original scores are omitted
-  from that check. A complete unpresented clip can be checked but never scores.
-- **Matched sign attempts** pairs models by the original prompt number within this file. The first
-  visible prediction counts. Later guesses are extras. A prompt without a visible label is a miss.
-  An incomplete first input excludes that sign from comparisons, even when a later clip is intact.
-  **Inspect model** shows per-sign confusion, first scores and clip checks. During idle and
-  unrelated motion, each visible activation counts separately.
-- Session downloads include counts by cue so opting in partway still preserves every completed
-  prompt in the totals. Unrecorded prompts stay separate from misses. For older downloads without
-  these counts and for individual attempts, totals cover only the prompts in the file.
-- Median offline inference measures each model's ONNX calls. It excludes setup, tracking,
-  preprocessing and display. Saved landmarks cannot test the tracker. These development diagnostics
-  stay separate from [sealed evaluation](../how-to/record-and-annotate-sessions.md). Share
-  only generated examples or reviewed aggregates.
+- The file's format, settings, timestamps, frame IDs, boundaries and original scores are checked first.
+  Version 1 files are accepted, but their model hashes cannot be verified.
+- Saved boundaries are kept by default, and missing samples are never filled in.
+- **Reproduced** counts predictions with the same top label and a score within 0.00001 of the original.
+- **Matched sign attempts** pairs models by prompt. The first visible prediction counts. A prompt whose
+  first input is incomplete is left out of comparisons.
+- Prompts that were never recorded are listed separately from misses. Older files and single attempts
+  cover only the prompts they contain.
+- Median offline inference times only the model. A replay cannot test the tracker.
 
 ## Boundary benchmark
 
 These rules apply when you
 [benchmark gesture boundaries](../how-to/replay-saved-gestures.md#benchmark-gesture-boundaries).
 
-- The benchmark merges overlapping context, preserves gaps and resets, and recomputes motion from
-  XYZ in source order. It checks original boundaries, retained inputs and every visible prediction,
-  including extras, to the same tolerance as saved-attempt comparison. A mismatch or no verifiable
-  prediction stops the sweep. A truncated window, insufficient history, unfinished movement or
-  unknown visibility can exclude a prompt. Inspect **Recording quality and exclusions** before
-  comparing results.
-- [Sweep v1](../../apps/demo/resources/boundary-sweep-v1.json) varies one rule at a time. It tests three earlier
-  frames, separate start and end thresholds, start and settling counts, cooldown and three extra
-  frames for a potential pause. All rules use only observations available at the time. The trigger
-  assigns each clip to a prompt after detection, even if earlier frames enter the model. Manual
-  full-window rescoring stays separate. Identical classifier inputs reuse scores within this file.
-- Compare the same eligible prompts for each pair. The export also reports original totals and
-  unknown outcomes. Splits and merges estimate changes from overlapping intervals. False activation
-  rates use observed rest and movement time separately. Missing exposure gives no rate. Callback
-  gaps estimate skipped processing. Actual camera loss and browser display latency are unknown. The
-  simulation assumes each new prediction reaches the screen and charges all waiting frames from the
-  last movement through finalization, including any discarded pause frames.
-- A nomination requires equal coverage, every sign, measurable controls, a net gain on at least one
-  model and no net loss on any model. Misses, extra guesses, false activations in either control and
-  the 95th percentile of simulated wait must not increase. The largest total net gain wins, with
-  ties resolved in sweep order. Otherwise keep the original detector. Verify any nomination in fresh
-  live sessions for #74. No result changes camera settings, scores or the live detector.
+- The original boundaries and every visible prediction must be reproduced first, within 0.00001.
+  Otherwise the benchmark stops. Check **Recording quality and exclusions** before comparing results.
+- [Sweep v1](../../apps/demo/resources/boundary-sweep-v1.json) changes one rule at a time: earlier start
+  frames, thresholds, start and settling counts, cooldown and a longer pause. Every rule uses only what
+  was known at that moment.
+- Compare the same eligible prompts for each pair. False activation rates use rest and movement time
+  separately. Skipped frames, splits and merges are estimates. Camera loss and display delay are unknown.
+- A rule is nominated only with equal coverage, every sign and measurable controls. At least one model
+  must gain and none may lose. Misses, extras, false activations and simulated p95 wait must not
+  increase. The largest gain wins, and ties follow sweep order. Otherwise keep the original.
+- Confirm a nomination in fresh live sessions for #74. The benchmark never changes the live detector.
 
 ## Timed event scoring
 
 `scoreReplay(session, trial, reference?)` in
-[replayScoring.ts](../../apps/demo/src/performance/replayScoring.ts) implements the [matching
-protocol](performance.md#verify-detection-under-load). Use one approved development session at a
-time. Annotation intervals are half-open, in absolute media microseconds. The scorer subtracts
-`sourceStartUs`. Pass original frame timestamps in `sourceTimesUs`, relative to the start of the
-file before simulated losses. Never reset the origin to the first frame received after startup. An
-increasing webcam clock alone cannot prove that playback has not looped.
+[replayScoring.ts](../../apps/demo/src/performance/replayScoring.ts) follows the
+[matching rules](performance.md#verify-detection-under-load). Use one approved development session at a
+time.
 
-The scorer rejects repeated, reversed and out-of-range timestamps. Check `coverage.complete` before
-using any result. Truncation and interior gaps leave all annotations in the denominator. Use the
-same clock for decision boundaries and optional presentation estimates. Missing times stay missing.
-Only accepted targets can match. The false activation rate uses unmatched, nonduplicate targets
-whose midpoint falls inside a known inactive or other interval. The rate is unavailable for
-incomplete playback or zero negative duration. The paired agreement fraction requires the same label
-and both boundaries within one frame of the unloaded prediction. Only publish reviewed aggregates.
-Keep session identities, recordings and traces private.
+- Annotations include their start and exclude their end, in absolute media microseconds. Pass original
+  frame times in `sourceTimesUs`, relative to the start of the file. Never reset the origin to the first
+  frame received.
+- Repeated, reversed or out-of-range times are rejected. A rising webcam clock does not prove that
+  playback never looped.
+- Check `coverage.complete` before using a result. Gaps leave every annotation in the total.
+- The false activation rate counts unmatched, nonduplicate signs whose midpoint falls in a known negative
+  interval. It is unavailable for incomplete playback or no negative time.
+- Paired agreement needs the same label and both boundaries within one frame of the unloaded run.

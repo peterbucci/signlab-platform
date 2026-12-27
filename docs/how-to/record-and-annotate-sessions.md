@@ -1,132 +1,101 @@
 # Record and annotate sessions
 
-The [performance protocol](../reference/performance.md) requires human-reviewed signing sessions. The
-[upstream replay](https://github.com/peterbucci/signlab/blob/c923c4ae82e87f558ca1196b4861b581de29fa13/docs/reports/candidate-event-detector-constructed-replay-v1.md)
-uses invented observations. The [historical clips and desktop attempts](https://github.com/peterbucci/signlab-research/blob/main/records/migration.md) lack
-evidence of permission for this evaluation and independent continuous-session labels.
-The initial inventory found **zero verified sessions**. The shortfall is 100 target events
-across all five prompts and 30 minutes of known negative input for the first comparison.
-The guided webcam exercise is a development check. Its prompts are not independently reviewed
-annotations, and its results do not count toward this coverage.
+Record continuous signing, mark where each sign starts and ends, and export a private session file
+that can score a model. The [performance protocol](../reference/performance.md#verify-detection-under-load)
+needs at least 100 signs across all five prompts and 30 minutes of footage without target signs. No
+verified sessions exist yet.
 
 ## Before reading private material
 
-Have the data steward verify current permission for the intended purpose, feature derivation,
-internal evaluation and retention using authoritative records. Check for withdrawal and expiry
-before each use. Follow the
+Have the data steward confirm permission for the purpose, derived features, internal evaluation and
+retention, using the authoritative records. Check for withdrawal and expiry before each use. Follow the
 [collection and approval requirements](https://github.com/peterbucci/signlab/blob/c923c4ae82e87f558ca1196b4861b581de29fa13/docs/governance/README.md)
-before considering any new recording. Keep original media, annotations, derived copies,
-identifiers, consent evidence and hashes in restricted storage outside the checkout and CI.
-Keep identity mappings separate. Only release aggregate results with permission and review.
+before any new recording.
 
-The checker validates the recorded assertions and file integrity. It cannot authenticate an
-approval, inspect a pose, adjudicate a label, detect a revoked grant elsewhere or authorize use.
-Quarantine uncertain inputs. Never set review flags to bypass a failed check.
+- Keep media, annotations, derived copies, identifiers, consent evidence and hashes in restricted
+  storage outside the checkout and CI. Keep identity mappings separate.
+- Release only aggregate results, with permission and review.
+- Use a separate restricted folder for each purpose. Include browser downloads and backups in the
+  retention plan.
+- Quarantine uncertain inputs. Never set a review flag to get past a failed check.
+
+The tools check the recorded statements and file integrity. They cannot confirm an approval, detect
+a withdrawn one, judge a label or delete files when retention ends.
 
 ## Record and review in the browser
 
-No recognition models are required. From `apps/demo`, run `npm run demo`, then open **Record &
-Annotate** in desktop Chrome or Edge.
+You need desktop Chrome or Edge, a camera that delivers 640 x 480 at 30 FPS and a writable private
+folder. No recognition models are required. From `apps/demo`, run `npm run demo`, then open **Record &
+Annotate**.
 
-1. Enter the signer and approval IDs, retention deadline and permitted use. Confirm current
-   permission. **Start camera** shows a silent, unmirrored preview.
-2. Try **Guided practice** for one minute (about 830 MB) or choose a longer plan. Select **Record
-   session**, choose a private folder and keep the tab visible. **Stop recording** finishes early.
-   Wait for the video and its timing file to be checked.
-3. Scrub or step to the first frame and choose **Set start**. On the last included frame, choose
-   **Set end**. Choose a label, any observed scenarios and the review status, then **Add interval**.
-   With the timeline focused, Space plays or pauses and I and O mark frames.
-4. **Download review** saves a new copy of the edits. Keep it beside the Y4M video. To resume,
-   choose **Open recording**, enter the same permission details and select the video and latest
-   review JSON together. **Export manifest** prepares reviewed intervals for offline checks.
+1. Enter the signer and approval IDs, the retention deadline and the permitted use. The deadline
+   means 00:00 UTC at the start of that day. Confirm current permission. **Start camera** shows a
+   silent, unmirrored preview.
+2. Choose a plan. **Guided practice** gives five-second cues for one minute. The five-minute pilot
+   repeats them. Use free recording for continuous signing or long stretches without signs. Allow
+   830 MB per minute.
+3. Select **Record session**, choose the folder and keep the tab visible. Hiding it interrupts the
+   take. **Stop recording** finishes early. Wait for the video and its timing file to be checked.
+4. Step to the first frame and choose **Set start**. On the last included frame, choose **Set end**.
+   Choose a label, any scenarios you saw and the review status, then **Add interval**. With the
+   timeline focused, Space plays or pauses and I and O mark frames.
+5. **Download review** after editing and before leaving. Keep the latest copy beside its unchanged
+   Y4M video.
+6. **Export manifest** saves a single-session `*.sessions.private.json`. Put it beside the video.
 
-The recorder never labels a sign from a prompt. Camera timing problems can restrict a take to draft
-review.
+To resume, choose **Open recording**, enter the same permission details and select the video and its
+`*.review.private.json` together.
 
-### Rules for recording and review
+### Rules for labeling
 
-Audit existing material first. Use a separate restricted folder for each purpose.
-Enter stable signer and approval tokens, the permitted use and the retention deadline. The date
-means 00:00 UTC at the start of that day. Choose a cutoff within the actual grant. Verify
-permission again when reopening a session. The app cannot verify a consent document or remove
-files when retention ends. Include browser downloads and backup copies in the retention plan.
+- Label what happened, not what the cue asked for. Include failed attempts.
+- Label signs and negative periods separately. Unmarked time stays unknown.
+- Keep uncertain or cut-off signs pending and resolve them before exporting.
+- Mark an interval reviewed only after checking both edges and its label. Review it again after any
+  change.
+- Keep pilot, tuning, fresh confirmation and tracker comparisons separate, with a private history of
+  use. Freeze settings before fresh confirmation. Never move a signer or source used for decisions
+  into sealed evaluation.
 
-- **Record video** requires desktop Chrome or Edge on loopback, a camera delivering 640 x 480 at
-  30 FPS and a writable folder. Preview comes first. Recording begins only after folder selection.
-  Guided practice gives five-second cues for one minute. The five-minute pilot repeats that sequence.
-  Use free recording for continuous signing or longer stretches of negative input. Allow about
-  830 MB per minute or 4.15 GB per full take. No microphone, recognition or upload is involved.
-- Keep the tab visible. Hiding it interrupts recording. After **Stop recording**, wait for the
-  integrity check and initial timing file. A cancelled or interrupted take may leave an empty
-  or partial file. Inspect the private folder before retrying. If saving timing fails, use
-  **Download review** immediately. A SignLab recording needs its measured frame times to reopen.
-- **Open recording** accepts one Y4M and its matching `*.review.private.json` together. For a
-  compatible external Y4M without a review, supply the original UTC recording time and frame
-  zero timestamp in microseconds. Only use zero when the source clock starts there. External
-  files use the declared constant frame rate. Verify native cadence independently. Keep
-  historical 20 FPS material for separate review.
-- Mark the first and last included frames. Inspect what happened, including failed attempts,
-  instead of copying the cues. Label signs and negative periods separately. Unmarked time stays
-  unknown. Keep uncertain or cut-off signs pending. Resolve them before exporting. Only mark an
-  interval reviewed after checking both edges and its label. A changed interval needs review again.
-- Download a review after edits and before leaving. Keep the latest copy with the unchanged
-  video. The review stores private permission details, purpose, timestamps, labels and video
-  SHA-256. Reopening checks the selected pair and requires fresh final confirmation. The digest
-  detects a different video but cannot authenticate the review or any permission.
-- **Export manifest** downloads a single-session `*.sessions.private.json` after review. Put
-  it beside the Y4M. The private version starts with the selected purpose. Only sealed
-  evaluation maps to the evaluation split. Keep pilot, tuning, fresh confirmation, tracker
-  comparisons and optional profile work distinct even though v1 groups them under development.
-  Keep a private use history across versions. Freeze settings before fresh confirmation.
-  Never reassign a decision source or signer to sealed evaluation.
+### Fix a problem with a recording
 
-The recorder stores one frame per delivered image and keeps the camera timestamps. It never
-inserts replacement frames. As a conservative screen for fixed-rate replay, a gap differing
-from one nominal period by more than half a period, peak drift over one frame or fewer than two
-camera frames keeps the take in draft review. Inspect the reported gap count and drift before
-labeling a long take. Passing this screen alone cannot prove native timing. The editor uses the
-measured timestamp of the first included frame and the next frame after the last included one.
-At the end of the file the exclusive edge equals the fixed-rate playback duration plus the
-original start. Check alignment by hand before confirming.
+| Problem | What to do |
+| --- | --- |
+| Recording was interrupted | Inspect the folder for an empty or partial file before retrying. |
+| The timing file was not saved | Use **Download review** immediately. The recording needs its measured times to reopen. |
+| The take stays in draft review | Camera timing was uneven: a gap over half a frame off, drift over one frame or fewer than two frames. Check the reported gaps and drift before labeling. |
+| The Y4M came from elsewhere | Supply its original UTC start time and the frame zero timestamp in microseconds. Use zero only when the source clock starts there. Check that it is native 30 FPS. |
 
-### Combine reviewed takes
+Missing frames are never filled in. Passing the timing screen does not prove native timing, so check
+alignment by hand before confirming.
 
-From the repository root, use a new private version and a new output path. Keep the input
-manifests, their videos and the output in one restricted directory outside the repository.
-Combine only takes approved for the same purpose. Substitute the real absolute paths.
+## Combine reviewed takes
+
+From the repository root, use a new version and a new output path. Combine only takes approved for the
+same purpose, and keep the inputs, videos and output in one restricted directory.
 
 ```sh
 python -B tools/combine_sessions.py pilot-v1 "<set.sessions.private.json>" "<a.sessions.private.json>" "<b.sessions.private.json>"
 ```
 
-The command preserves input order, runs the offline audit and never overwrites a manifest.
-Exit 0 saves a set meeting the coverage checks. Exit 1 also saves the set and reports missing
-coverage. Exit 2 rejects the set. For sealed material the authorized evaluator supplies
-`--evaluation-against "<development.sessions.private.json>"` before the version. Check against
-all relevant development history. This comparison can only detect overlap in the supplied data.
+This also runs the offline check and never overwrites a file. Exit 0 saves a complete set. Exit 1
+saves the set and reports missing coverage. Exit 2 rejects it. For sealed material, the authorized
+evaluator adds `--evaluation-against "<development.sessions.private.json>"` before the version, for
+all relevant development history.
 
 ## Run the offline check
 
-Only a [private session manifest](../reference/session-manifests.md) can be checked.
-
-Run from the repository root with Python 3.10+. Substitute restricted local manifest paths.
-The first command reads only development material. The second is for the authorized evaluator
-at qualification and checks both splits for leakage.
+Use Python 3.10+ from the repository root. The second command is only for the authorized evaluator
+and checks both splits for overlap.
 
 ```sh
 python -B tools/check_sessions.py "<development.sessions.private.json>"
 python -B tools/check_sessions.py "<development.sessions.private.json>" --evaluation "<evaluation.sessions.private.json>"
 ```
 
-The command reads every listed file to verify its digest. It writes a single
-`signlab-session-audit/1` JSON report to stdout or a fixed error code on failure.
-Review `sourceFrameRate`, counts per prompt and scenario, and remaining shortfalls for each split
-independently. The rate is `null` for an empty manifest. Only 30 FPS sessions can establish
-coverage for the current desktop-model demo.
-An omitted evaluation split appears as `null` and leaves cross-split separation unverified.
-
-Exit 0 means each supplied split meets the coverage checks, 1 means incomplete coverage and 2 means
-invalid input. See the [exit codes](../reference/session-manifests.md#audit-exit-codes).
+The report lists counts per prompt and scenario and what is still missing. See the
+[manifest fields and exit codes](../reference/session-manifests.md). Only 30 FPS sessions count
+toward the current models. Without `--evaluation`, overlap between splits stays unchecked.
 
 ## Next step
 

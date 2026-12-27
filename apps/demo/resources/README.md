@@ -32,11 +32,9 @@ process uses those URLs. The current demo verifies the hand task only.
 | `fixtures/candidate-runtime-goldens-v1.json`          | `tests/fixtures/public/parity/`                 |
 | `fixtures/live-post-landmark-v1.json`                 | `tests/fixtures/public/replay/`                 |
 
-The fixture paths embedded in the JSON identify the original source. Tests resolve each resource
-inside this app. [The test probe](../src/inference/runtimeProbe.ts) generates the deterministic ONNX
-graph from SignLab's `tests/test_candidate_runtime_goldens.py` in memory. Its SHA-256 must match the
-public golden before its outputs are compared. This exercises the WASM runtime and preprocessing.
-Measuring sign recognition accuracy requires separate annotated sessions.
+[The test probe](../src/inference/runtimeProbe.ts) builds the ONNX graph from SignLab's
+`tests/test_candidate_runtime_goldens.py` in memory and checks its SHA-256 before comparing outputs.
+These tests do not measure recognition accuracy.
 
 ## Desktop detection and inference
 
@@ -53,8 +51,6 @@ five frames of cooldown.
 preprocessing version, label order and decision policy for both live recognition and offline replay.
 The [Dense](../../../tools/export_desktop_dense.py), [TCN](../../../tools/export_desktop_tcn.py) and
 [LSTM](../../../tools/export_desktop_lstm.py) exporters pin the original Keras checkpoints. All
-three share the five labels in the same order. They return the first maximum on valid input. No idle
-or Other label was trained.
-
-The historical candidate feature plan, calibration and live policies remain for isolated reference
-and regression tests. They do not select models or modify desktop predictions.
+three share the five labels in the same order and return the first maximum. No idle or Other label
+was trained. The older candidate plan, calibration and live policies are used only by regression
+tests.

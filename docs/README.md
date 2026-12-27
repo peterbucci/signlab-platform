@@ -40,8 +40,7 @@ behind a choice.
 - [Test recognition accuracy](how-to/test-recognition-accuracy.md)
 - [Record and annotate sessions](how-to/record-and-annotate-sessions.md)
 - [Replay saved gestures and sessions](how-to/replay-saved-gestures.md)
-- [Benchmark the browser](how-to/benchmark-the-browser.md)
-- [Qualify a browser and device](how-to/qualify-a-device.md)
+- [Measure browser performance](how-to/benchmark-the-browser.md)
 
 ## Reference
 
