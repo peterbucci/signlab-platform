@@ -1,12 +1,12 @@
 # Dense + Attention v2 in the local browser
 
 **Keep Dense + Attention #459 as the default.** The retrained v2 model can run alongside it
-in [Live Recognition](../apps/demo/README.md#try-the-retrained-model-locally). In one guided
+in [Live Recognition](../../apps/demo/README.md#try-the-retrained-model-locally). In one guided
 session v2 gained six correct **Yes** responses and two **No** responses, but lost three
 **Hello** responses. All three became **Thank you**. Use the comparison to inspect those
 disagreements before considering a change to the default.
 
-The [#66 selection](CENTERING_RESULTS.md#independent-guided-replay) nominated only Dense v2,
+The [#66 selection](centering-results.md#independent-guided-replay) nominated only Dense v2,
 seed 42. TCN and LSTM did not meet the selection rule. This is a private development trial
 under [#67](https://github.com/peterbucci/signlab-platform/issues/67). The public site
 contains no classifier. The provider test split stays closed.
@@ -15,7 +15,7 @@ contains no classifier. The provider test split stays closed.
 
 One signer, one session, ten attempts per sign. The first automatic prediction counts.
 Both models saw identical raw clips. Each model's preprocessing ran separately in the same
-browser worker. This reuses the [#64 replay](CENTERING.md#replay-a-completed-validation-study)
+browser worker. This reuses the [#64 replay](centering-protocol.md#replay-a-completed-validation-study)
 from selection. It checks the port and adds no independent evidence about other signers.
 
 | Sign | Original correct | V2 correct | Missed by both | Extra guesses per model |
@@ -31,7 +31,7 @@ Eight first guesses improved and three regressed. The shared detector produced n
 one Please prompt, no activations in five idle prompts and nine false activations across
 all five ordinary movement prompts. Both classifiers choose a label for every accepted clip.
 The comparison cannot recover a missed event or fix those false triggers. The original and
-retrained runs also used different training data. Only the [matched v1 and v2 fits](CENTERING_RESULTS.md)
+retrained runs also used different training data. Only the [matched v1 and v2 fits](centering-results.md)
 isolate the effect of wrist centering.
 
 All 61 clips, including extra guesses and controls, had the same top label across Keras,
@@ -49,7 +49,7 @@ Four one-minute passes on one Windows machine (Intel Core i9-14900HX, headless C
 on generated pixels without a person. After tracking, the harness injected the same 40
 synthetic hand sweeps by source time. It preserved skipped frames and camera timestamps.
 Each sweep ended in hand withdrawal. The original detector, inference worker, React view and
-[presentation estimate](PERFORMANCE.md) ran normally.
+[presentation estimate](../PERFORMANCE.md) ran normally.
 
 | Pass | Models | Processed FPS | Lost / source | Gap p95 / max (ms) | Request to reply p95 (ms) | Motion end to visible p50 / p95 (ms) |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
@@ -74,8 +74,8 @@ and the recorded worker environment. New studies also verify the pinned `inputs/
 and v2 replay review. Keep historical protocols and source hashes intact.
 
 Keep inputs, outputs and the manifest pin private. Start from the repository root in
-PowerShell with the [completed study and reviewed replay](CENTERING.md), the original Dense
-export and [hand tracker](../apps/demo/README.md#enable-local-recognition). Set `$study`
+PowerShell with the [completed study and reviewed replay](centering-protocol.md), the original Dense
+export and [hand tracker](../../apps/demo/README.md#enable-local-recognition). Set `$study`
 to the completed grid directory containing `protocol.json`, `$selection` to its final
 development replay results JSON, `$replay` to the corresponding paired JSON and `$out` to
 a fresh absolute directory outside any checkout. The replay review defaults to
@@ -86,7 +86,7 @@ $env:PYTHONPATH = "$(Resolve-Path packages/storage/src);$(Resolve-Path services/
 uv run --project services/worker --locked --with onnx==1.22.0 --with onnxruntime==1.29.0 python tools/export_browser_candidate.py --study $study --selection $selection --replay $replay --output $out
 ```
 
-[The private exporter](../tools/export_browser_candidate.py) verifies the selection, study,
+[The private exporter](../../tools/export_browser_candidate.py) verifies the selection, study,
 run and checkpoint hashes and repeats the selected model's results. It builds the worker
 architecture, loads only the verified weights and reuses the Dense graph conversion.
 The historical export commands, pinned hashes and files stay unchanged. The successful
@@ -112,7 +112,7 @@ Restart without flags for an originals-only server. No experiment is enabled by 
 
 ## Compatibility and rollback
 
-The [local contract](../apps/demo/resources/experimental-v1.json) fixes the version and
+The [local contract](../../apps/demo/resources/experimental-v1.json) fixes the version and
 digest of the corrected plan, float32 input (1 × 30 × 126), float32 output (1 × 5),
 vocabulary order and decision policy. The private manifest adds the model size and digest
 and binds the source run, checkpoint, protocol, validation, selection and replay. Setup
@@ -120,7 +120,7 @@ rejects a wrong pin, incompatible declarations and missing or changed assets. Th
 checks the transferred bytes and its own plan before opening the session. Equal shapes
 do not allow sharing a v1 tensor with v2.
 
-The [compatibility check](../apps/demo/src/modelBundle/experimental.ts) requires the declared
+The [compatibility check](../../apps/demo/src/modelBundle/experimental.ts) requires the declared
 streams, feature recipe and timing policy. The default runtime supplies one primary hand.
 [The separate #77 trial](https://github.com/peterbucci/signlab-platform/issues/77) must
 supply its own runtime for a second hand or pose. Missing streams cannot be filled in.

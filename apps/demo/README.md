@@ -29,9 +29,9 @@ The storyboard in `src/public/StudioTour.tsx` reserves the video area on Overvie
 it as the accessible fallback when a cleared recording, captions and transcript are ready. Review
 media permissions, release allowlists and content security policy before adding any asset.
 
-The [public study export](../../docs/PUBLIC_STUDY.md) describes the reviewed #100 fields and
-regeneration checks. Both charts use the same bundled JSON. Builds need only this app and its locked
-dependencies. No experiment archive or private Studio state ships here.
+The [public study export](../../docs/research/public-study-export.md) describes the reviewed #100
+fields and regeneration checks. Both charts use the same bundled JSON. Builds need only this app and
+its locked dependencies. No experiment archive or private Studio state ships here.
 
 Run `npm run build` to generate and check the visitor site in `dist/`. Only the contents of this
 directory belong in a static preview. Keep the development server, local tools and private assets
@@ -113,7 +113,7 @@ enables camera preview only.
 ### Choose a local model
 
 The launcher offers installed exports in this order and selects the first one available. The
-[original experiments](../../docs/MIGRATION.md#what-is-available-immediately) used the same
+[original experiments](../../docs/records/migration.md#what-is-available-immediately) used the same
 repeatedly inspected clip split. The desktop feedback sessions were separate and uncontrolled. Their
 counts help choose a starting point and cannot predict performance for a new signer.
 
@@ -143,8 +143,8 @@ different landmarks. The actual frame rate depends on the device.
 ### Try the retrained model locally
 
 Dense + Attention v2 (seed 42) is an optional comparison in **Live Recognition**. Follow the
-[private export and verification steps](../../docs/BROWSER_CANDIDATE.md) to obtain a reviewed bundle
-and its manifest SHA-256. From `apps/demo`, supply both values at startup.
+[private export and verification steps](../../docs/research/browser-candidate.md) to obtain a
+reviewed bundle and its manifest SHA-256. From `apps/demo`, supply both values at startup.
 
 ```powershell
 node scripts/local.mjs --candidate-root="$bundle" --candidate-sha256="$pin"
@@ -394,7 +394,7 @@ parity without v2 weights. With the research services stopped, run `npm run test
 to replay both generated downloads in offline Chromium. The test compares each installed model's
 labels and scores, checks the extra prediction and miss, and requires zero requests through discard.
 
-For [paired wrist-centering experiments](../../docs/CENTERING.md), run
+For [paired wrist-centering experiments](../../docs/research/centering-protocol.md), run
 `node benchmark/pairedReplay.mjs --synthetic --output=<new-private-file.json>` with all three
 verified exports installed. For an approved guided session, replace `--synthetic` with
 `--development=<diagnostic.json>`. The output contains landmarks and must stay outside Git. Run

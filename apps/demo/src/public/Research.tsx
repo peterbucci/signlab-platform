@@ -120,14 +120,14 @@ function Evidence() {
             evidence.
           </p>
           <div className="row fine">
-            <SourceLink file="ARCHITECTURE_RESULTS.md">Architecture study</SourceLink>
-            <SourceLink file="LANDMARK_RESULTS.md">Feature study</SourceLink>
+            <SourceLink file="research/classifiers-results.md">Architecture study</SourceLink>
+            <SourceLink file="research/landmarks-results.md">Feature study</SourceLink>
           </div>
         </Disclosure>
         <p>
           Dataset by Georgia Institute of Technology and Deaf Professional Arts Network (CC BY 4.0).
           SignLab filtered clips and derived landmarks.{" "}
-          <SourceLink file="POPSIGN.md">Selection and credit</SourceLink>
+          <SourceLink file="research/popsign-dataset.md">Selection and credit</SourceLink>
         </p>
       </section>
       <section className="study-note">
@@ -165,8 +165,8 @@ function Evidence() {
           with the marked movement before judging the classifier.
         </p>
         <div className="row fine">
-          <SourceLink file="CROSS_RESULTS.md">Read the study</SourceLink>
-          <SourceLink file="CROSS_STUDY.md">Study protocol</SourceLink>
+          <SourceLink file="research/classifiers-by-inputs-results.md">Read the study</SourceLink>
+          <SourceLink file="research/classifiers-by-inputs-protocol.md">Study protocol</SourceLink>
           <SourceLink file="PERFORMANCE.md">Read the test protocol</SourceLink>
         </div>
         <div className="row fine">

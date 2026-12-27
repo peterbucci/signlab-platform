@@ -38,7 +38,7 @@ The local development ONNX candidate is distinct from the four historical Keras 
 
 ## Workflow acceptance matrix
 
-The [source audit and fixture map](WORKFLOWS.md) traces each action to the [approved Version 2 design](DESIGN.md). Keep all earlier entry points through verified replacement and rollback.
+The [source audit and fixture map](2026-12-22-workflow-inventory.md) traces each action to the [approved Version 2 design](../DESIGN.md). Keep all earlier entry points through verified replacement and rollback.
 
 | Original action | Replacement and proof | Stories |
 | --- | --- | --- |

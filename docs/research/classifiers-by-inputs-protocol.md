@@ -1,21 +1,21 @@
 # Does the best classifier change when it sees the wrist move?
 
 [Study #100](https://github.com/peterbucci/signlab-platform/issues/100) crosses the
-[three shortlisted classifiers](ARCHITECTURE_RESULTS.md) with all three usable
-[landmark plans](LANDMARK_RESULTS.md). The #76 rule selected A-body for its lower median
+[three shortlisted classifiers](classifiers-results.md) with all three usable
+[landmark plans](landmarks-results.md). The #76 rule selected A-body for its lower median
 model time. We explicitly include A-image as a third plan before fitting because it tied
 on matched accuracy, needs no pose tracker and covers the whole validation set.
 
-See the [measured results](CROSS_RESULTS.md) for rankings, errors and browser candidates.
+See the [measured results](classifiers-by-inputs-results.md) for rankings, errors and browser candidates.
 
 ## Frozen design
 
 - Test whether wrist paths improve Please recall within each family, whether measuring
   motion relative to the shoulders beats the image path and whether model rankings change.
 - Fit Dense + Attention, selective Mamba and CNN + Transformer on each of A (hand only),
-  A-image and A-body. Use the same [#24 feature recipes](FEATURE_PLANS.md), ordered #25
+  A-image and A-body. Use the same [#24 feature recipes](../FEATURE_PLANS.md), ordered #25
   signer split, 30 time points, missingness flag and train-only normalization as
-  [#76](LANDMARK_STUDY.md). Change only the first layer's input width from 126 to 131
+  [#76](landmarks-protocol.md). Change only the first layer's input width from 126 to 131
   when adding either path. The cache digest pins the exact extracted inputs and split.
 - Keep the isolated source boundaries, without a live detector. Use the shared 2,475
   training and 693 validation clips for every comparison. Also count results on all 694
@@ -50,7 +50,7 @@ Defer ST-GCN. A supports a 21-joint hand graph with wrist-to-finger chains, cons
 finger joints and edges linking each joint across adjacent time points. The extra wrist
 paths are global channels with a shared validity bit. A-body uses shoulders as anchors
 and does not supply an articulated skeleton. Arms and a stable second hand failed
-[coverage](LANDMARK_RESULTS.md#which-inputs-were-available). The current registry lacks
+[coverage](landmarks-results.md#which-inputs-were-available). The current registry lacks
 a verified graph encoder and a contract for mapping joint and temporal masks through
 resampling. Adding either a new skeleton or extra visibility signals would change the
 comparison. A future hand-only graph should first match A's exact channels, examples
@@ -67,7 +67,7 @@ and temporal sampling against a non-graph control.
 Use Python 3.12 with the worker lockfile. From `services/worker`, point
 `SIGNLAB_DEV_MANIFEST` to the original approved #66 development manifest and
 `SIGNLAB_LANDMARK_CACHE` to the #76 study directory. If necessary, recreate that
-cache with the [landmark build step](LANDMARK_STUDY.md#repeat-locally). No earlier
+cache with the [landmark build step](landmarks-protocol.md#repeat-locally). No earlier
 fit, checkpoint or prediction file is required. Reuse only the original approved
 split and inputs. The operator can check the published cache hash before freezing.
 

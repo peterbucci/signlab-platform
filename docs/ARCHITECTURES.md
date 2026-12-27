@@ -6,8 +6,8 @@ Please, Thank you and Yes in that order. These are fresh fits. The archived mode
 catalog and local default stay unchanged.
 
 The verification below answers whether each graph trains, reloads, reacts to row order and
-exports correctly. The [controlled comparison](ARCHITECTURE_COMPARISON.md) measures
-[recognition quality](ARCHITECTURE_RESULTS.md) on development data. The synthetic scores
+exports correctly. The [controlled comparison](research/classifiers-protocol.md) measures
+[recognition quality](research/classifiers-results.md) on development data. The synthetic scores
 cannot rank the models.
 
 ## What the models compute
@@ -43,7 +43,7 @@ successive observations. Reversing a raw recording and recomputing velocities is
 experiment from reordering already processed rows.
 
 The registry accepts only versioned IDs. It rejects the bare historical key, unknown options
-and overrides on the three fixed references. The original [desktop study](CENTERING_RESULTS.md)
+and overrides on the three fixed references. The original [desktop study](research/centering-results.md)
 keeps its own three names and paired initialization. A new architecture run has no input for
 an old checkpoint or shared weights.
 
@@ -113,7 +113,7 @@ requires finite normalized probabilities, an identical winning class and absolut
 0.00001 after loading the CPU serving signature. A fresh Python process loading a Mamba Keras
 file must first import `signlab_worker.training.selective` to register the custom layer.
 The SavedModel serving signature needs no custom Python layer. Existing desktop ONNX exports
-and the [reviewed Dense browser candidate](BROWSER_CANDIDATE.md) retain their own checks.
+and the [reviewed Dense browser candidate](research/browser-candidate.md) retain their own checks.
 New browser trials belong to [#77](https://github.com/peterbucci/signlab-platform/issues/77).
 
 ## Train one versioned preset

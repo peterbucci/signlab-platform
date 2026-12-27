@@ -1,11 +1,11 @@
 # Which landmarks help on the five PopSign gestures?
 
 [Study #76](https://github.com/peterbucci/signlab-platform/issues/76) holds Dense + Attention
-fixed, following the [architecture decision](ARCHITECTURE_RESULTS.md). The comparison changes
-what the model sees. It uses the [reviewed PopSign sources and credit](POPSIGN.md) and
-[versioned feature plans](FEATURE_PLANS.md). The camera and browser models stay unchanged.
+fixed, following the [architecture decision](classifiers-results.md). The comparison changes
+what the model sees. It uses the [reviewed PopSign sources and credit](popsign-dataset.md) and
+[versioned feature plans](../FEATURE_PLANS.md). The camera and browser models stay unchanged.
 
-See the [validation results and coverage](LANDMARK_RESULTS.md) for the completed study.
+See the [validation results and coverage](landmarks-results.md) for the completed study.
 
 ## Before fitting
 
@@ -42,8 +42,8 @@ PopSign supplies no recorded dominant side in the review. Use the longest unambi
 primary track, breaking ties by lower ID. Choose one other track by maximum overlap.
 Neither labels nor frame-by-frame handedness change the chosen slots.
 
-The [worker](../services/worker/src/signlab_worker/landmark_study/features.py) uses the
-[existing recipes](../packages/contracts/src/signlab_contracts/presets.py), with the primary
+The [worker](../../services/worker/src/signlab_worker/landmark_study/features.py) uses the
+[existing recipes](../../packages/contracts/src/signlab_contracts/presets.py), with the primary
 fixed to longest for both forearm variants. For that control only, choose one anatomical
 arm by comparing the primary wrist to visible Pose wrists. Require a nearest wrist within
 0.10 normalized image units and a margin of 0.02 if both are visible. Require at least ten
@@ -91,7 +91,7 @@ criteria. The same validation clips guide stopping and comparison.
 
 Use the locked Python 3.12 environment in `services/worker`. The operator needs the original
 approved #75 root, #66 development manifest, #25 split receipt and the independently published
-[#99 split digest](ARCHITECTURE_RESULTS.md#reproduction-identifiers). Keep all paths private.
+[#99 split digest](classifiers-results.md#reproduction-identifiers). Keep all paths private.
 The study directory must be new and outside Git, source data and earlier studies.
 
 ```powershell

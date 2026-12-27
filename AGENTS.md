@@ -155,7 +155,7 @@ unless the metric affects a live decision.
 Keep `experiments.html`, `legacy/runs.js` and the [archive provenance](NOTICE.md) reproducible.
 Treat all 464 records as read-only development evidence. Preserve both record and source run IDs,
 including failures and the historical running row. Never enqueue archived work. Follow the
-[migration plan](docs/MIGRATION.md) for private artifact resolution and restore tests.
+[migration plan](docs/records/migration.md) for private artifact resolution and restore tests.
 
 - **Git** — Track source, model definitions, versioned preprocessing settings, schemas, migrations,
   lockfiles, tests and small synthetic fixtures. Review selected aggregate benchmarks, evaluation

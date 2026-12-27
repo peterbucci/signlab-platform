@@ -2,7 +2,7 @@
 
 The [performance protocol](PERFORMANCE.md) requires human-reviewed signing sessions. The
 [upstream replay](https://github.com/peterbucci/signlab/blob/c923c4ae82e87f558ca1196b4861b581de29fa13/docs/reports/candidate-event-detector-constructed-replay-v1.md)
-uses invented observations. The [historical clips and desktop attempts](MIGRATION.md) lack
+uses invented observations. The [historical clips and desktop attempts](records/migration.md) lack
 evidence of permission for this evaluation and independent continuous-session labels.
 The initial inventory found **zero verified sessions**. The shortfall is 100 target events
 across all five prompts and 30 minutes of known negative input for the first comparison.

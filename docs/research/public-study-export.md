@@ -1,13 +1,13 @@
 # Public research data · version 1
 
 [Research #89](https://github.com/peterbucci/signlab-platform/issues/89) uses one reviewed
-development comparison. [Study #100](CROSS_RESULTS.md) and its [protocol](CROSS_STUDY.md)
+development comparison. [Study #100](classifiers-by-inputs-results.md) and its [protocol](classifiers-by-inputs-protocol.md)
 explain selection, omissions, measurement conditions and uncertainty. See the
-[dataset selection and credit](POPSIGN.md) and [V2 design](DESIGN.md).
+[dataset selection and credit](popsign-dataset.md) and [V2 design](../DESIGN.md).
 
 ## Review boundary
 
-The [exporter](../tools/export_public_study.py) reads only the checked-in aggregate
+The [exporter](../../tools/export_public_study.py) reads only the checked-in aggregate
 [grid at 21970d8](https://github.com/peterbucci/signlab-platform/blob/21970d83a5703c3a101b77fc9a3d22b373829bdf/apps/studio/resources/grid.json).
 The input SHA-256 pins every byte, including discarded fields. Any new record, field or
 changed value requires review. The exporter constructs new objects from the following list.
@@ -22,7 +22,7 @@ It never follows paths or opens a model, database, participant record or run dir
 | parameters, checkpointBytes | Trainable parameters and largest Keras checkpoint including optimizer state |
 | medianMs, p95Ms | Warmed single-clip CPU model calls, rounded to 0.01 ms on the shared study host |
 
-All 27 fits completed. The [export](../apps/demo/resources/public-study-v1.json) contains
+All 27 fits completed. The [export](../../apps/demo/resources/public-study-v1.json) contains
 no signer or session identifiers, sample keys, raw predictions, per-person summaries,
 coordinates, media, private paths, links to private storage, hashes of private artifacts,
 weights, model files, confusion matrices, training logs or job state. No additional fields
@@ -65,7 +65,7 @@ It bundles the data in the entry script. The site makes no research requests. A 
 version requires reviewing the source, fields, denominators, wording and output digest
 together. Never update a pin just to make a check pass.
 
-Run the [demo checks](../apps/demo/README.md) including `npm run test:staging`, `npm run build`,
+Run the [demo checks](../../apps/demo/README.md) including `npm run test:staging`, `npm run build`,
 `npm run test:browser` and `npm run test:presentation`. Negative tests inject synthetic
 sensitive fields, a raw import, a Studio import and forbidden release markers. The browser
 checks cover a cold research visit without camera or storage, offline controls, keyboard

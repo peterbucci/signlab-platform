@@ -1,7 +1,7 @@
 # Stabilization and recovery record · 2026-12-22
 
 [Story #108](https://github.com/peterbucci/signlab-platform/issues/108) establishes
-[one development baseline](DEVELOPMENT.md). Use main at
+[one development baseline](../DEVELOPMENT.md). Use main at
 `90457967da7f5c5c6401055a1442b69a3aa4b18e` until the owner approves subsequent merges.
 No application code, release settings, training inputs or experiment results changed.
 
@@ -27,7 +27,7 @@ network access was unavailable. GitHub supplied the branch list and each head SH
 | Storage snapshot | Local HEAD `21ab056` is clean. Tree `b98f7f34` equals `36d61e8` and merged #69. Archive after approval. |
 | Boundary snapshot | Local HEAD `6deaccd`, 20 staged paths. Staged tree `96082796` equals `0aa1466` and merged #80. Preserve index patch and snapshot. Eligible for later archival. |
 | Earlier SignLab | Clean at `c923c4a`. Of 53 local branches, 52 matched live heads. Preserve the unpushed planning history at `5be9cc6` including `3e7ddfe`. Six newer and two stale dependency bot refs explain the difference between 60 live and 56 cached heads. Keep separate from platform history. |
-| Desktop and January prototype | Local-only repositories at the two [migration pins](MIGRATION.md). Preserve both histories, untracked source archive, ignored research and private configuration. Do not publish the histories. The desktop history includes a weight file. The prototype's migrations belong only to that prototype. |
+| Desktop and January prototype | Local-only repositories at the two [migration pins](migration.md). Preserve both histories, untracked source archive, ignored research and private configuration. Do not publish the histories. The desktop history includes a weight file. The prototype's migrations belong only to that prototype. |
 
 Of the original 39 platform heads, 35 topic branches were ancestors of main. To enumerate
 retirement candidates after an approved refresh, run `git branch --merged origin/main` and

@@ -30,4 +30,4 @@ Manifest `d6423532fa99ac0a0f5499d404cf9a1d6b220ff2eedf145c8abe5ad1e4b4b4c6`. Reg
 
 The TCN stored 0.8709677457809448, within 0.000001 of 54/62. These are development measurements on repeatedly inspected clips, separate from #100 and any independent test. No weight availability or recovery claim follows from metadata.
 
-The root CI suite covers bad wrapper, corrupted bytes, wrong manifest, personal path substitution, extra field, duplicate ID, changed eligibility and eight promoted fingerprint mutations. On a mismatch stop import, retain original files and check the pinned revision. See [migration](MIGRATION.md) for private resolution and recovery.
+The root CI suite covers bad wrapper, corrupted bytes, wrong manifest, personal path substitution, extra field, duplicate ID, changed eligibility and eight promoted fingerprint mutations. On a mismatch stop import, retain original files and check the pinned revision. See [migration](records/migration.md) for private resolution and recovery.

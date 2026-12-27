@@ -5,7 +5,7 @@ Mamba had the highest mean accuracy at 96.54%, followed by Dense at 96.49%.
 That difference amounts to **one more correct answer** across three runs of 694 clips.
 Mamba corrected 51 Dense errors but introduced 50. It won seed 42 by ten clips,
 then trailed by seven and two. Omitting one validation signer could reverse the result.
-No challenger cleared the [predefined replacement thresholds](ARCHITECTURE_COMPARISON.md#frozen-comparison).
+No challenger cleared the [predefined replacement thresholds](classifiers-protocol.md#frozen-comparison).
 
 **Freeze these configurations for the next studies.**
 
@@ -17,11 +17,11 @@ No challenger cleared the [predefined replacement thresholds](ARCHITECTURE_COMPA
 Mamba is worth keeping in the comparison. It used about 30% fewer trainable parameters
 than Dense and improved recall for **Please** from 91.78% to 94.75%. It lost some recall
 on each of the other four signs. Its median CPU inference took 16.31 ms versus 11.00 ms
-for Dense. The [archive's `mamba` entry](ARCHITECTURES.md) is a Dense + Attention
+for Dense. The [archive's `mamba` entry](../ARCHITECTURES.md) is a Dense + Attention
 model. These results use the new selective state space implementation.
 
-All models used the same [corrected single-hand input](FEATURE_PLANS.md). The
-[study protocol](ARCHITECTURE_COMPARISON.md) gives the commands, exclusion counts,
+All models used the same [corrected single-hand input](../FEATURE_PLANS.md). The
+[study protocol](classifiers-protocol.md) gives the commands, exclusion counts,
 split limitations and decision rules. No provider test clips or qualification data
 entered the comparison. Browser models and their default remain unchanged.
 
@@ -202,7 +202,7 @@ Mamba averaged 86.67% correct, ahead of Dense at 78.67% on this session. The sam
 50 sign prompts repeat across seeds, so the comparison describes a single person's
 recordings. These scores did not affect the reference or shortlist.
 
-The previously inspected [#66 session](CENTERING_RESULTS.md#independent-guided-replay)
+The previously inspected [#66 session](centering-results.md#independent-guided-replay)
 contains ten prompts per sign from a single signer, plus five idle and five movement controls.
 Each column of counts lists seeds 42, 43 and 44 in that order. Only the first guess counts.
 
@@ -225,7 +225,7 @@ uses fixed boundaries and cannot qualify a model for live use.
 ## Reproduction identifiers
 
 The local study used the implementation merged in [#103](https://github.com/peterbucci/signlab-platform/pull/103)
-and the [#99 comparison worker](../services/worker/src/signlab_worker/comparison).
+and the [#99 comparison worker](../../services/worker/src/signlab_worker/comparison).
 The following SHA-256 digests identify the study inputs and settings. They contain no
 individual clip identifiers or predictions.
 

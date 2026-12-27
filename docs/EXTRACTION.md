@@ -145,7 +145,7 @@ one for the other. Interpolation, centering, motion features and subsets belong 
 
 ## Process PopSign without keeping the videos
 
-The [five-sign report](POPSIGN.md) records the licensed replacement collection, quality
+The [five-sign report](research/popsign-dataset.md) records the licensed replacement collection, quality
 review, retained coverage, costs and limitations. The selection reads only cached assets.
 
 The [PopSign runner](../tools/popsign_landmarks.py) uses the official
@@ -210,7 +210,7 @@ Set `SIGNLAB_REQUIRE_NATIVE=1` to require both pinned tasks. Without assets the 
 tracker tests still exercise crossings, swaps, missing pose, reappearance, time resets,
 permission failures, cache invalidation and atomic retries.
 
-The [historical inventory](POPSIGN.md#historical-inventory) stays separate from PopSign.
+The [historical inventory](research/popsign-dataset.md#historical-inventory) stays separate from PopSign.
 The following results use **only generated examples**.
 The five labels are placeholders. Each file was unique and decodable. The local hand-only
 run used PyAV 18.1.0 and MediaPipe 1.0.1 on Windows. The first clip includes runtime startup.

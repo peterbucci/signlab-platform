@@ -2,11 +2,11 @@
 
 **Yes, especially for Please.** On 693 matched validation clips, adding the wrist path to the hand-only model raised mean accuracy from 95.91% to 97.07%. Both wrist paths got 24 more answers right across 2,079 predictions. Please accounted for 19 of those 24. In particular, the image path cut the number of times the model predicted Thank you for Please from 41 to 22 across three seeds.
 
-[Study #76](https://github.com/peterbucci/signlab-platform/issues/76) keeps [Dense + Attention](ARCHITECTURE_RESULTS.md) fixed. **A** uses the primary hand's positions and velocities relative to the wrist. **A-image** adds the wrist path in the image. **A-body** measures the wrist relative to the shoulder midpoint in units of shoulder width. Both additions include position, velocity and a validity flag. All three plans trained from scratch on exactly the same 2,475 clips.
+[Study #76](https://github.com/peterbucci/signlab-platform/issues/76) keeps [Dense + Attention](classifiers-results.md) fixed. **A** uses the primary hand's positions and velocities relative to the wrist. **A-image** adds the wrist path in the image. **A-body** measures the wrist relative to the shoulder midpoint in units of shoulder width. Both additions include position, velocity and a validity flag. All three plans trained from scratch on exactly the same 2,475 clips.
 
 ## Decision for [#100](https://github.com/peterbucci/signlab-platform/issues/100)
 
-Carry **A and A-body** forward under the [rule frozen before fitting](LANDMARK_STUDY.md#decision-for-the-next-comparison). Both wrist plans gained at least one point on matched clips, won at least two seeds, improved full-cohort accuracy and stayed within the two-point recall limit on every sign. They tied on matched accuracy and width. A-body won the next tiebreaker on median CPU model time, 9.58 ms against 10.13 ms.
+Carry **A and A-body** forward under the [rule frozen before fitting](landmarks-protocol.md#decision-for-the-next-comparison). Both wrist plans gained at least one point on matched clips, won at least two seeds, improved full-cohort accuracy and stayed within the two-point recall limit on every sign. They tied on matched accuracy and width. A-body won the next tiebreaker on median CPU model time, 9.58 ms against 10.13 ms.
 
 **This is a narrow tiebreaker.** A-image won all three seeds against A, needed no pose tracker, covered every validation clip and had a lower p95. A-body lost one Yes clip to missing shoulder data. The timing excludes tracking and comes from a shared machine. It cannot establish which plan would be faster on camera. Keep the original live recognizer unchanged.
 
@@ -114,7 +114,7 @@ The selected epoch is the first with the highest matched validation accuracy.
 
 ## Which inputs were available?
 
-We applied the [coverage rule](LANDMARK_STUDY.md#coverage-and-missing-observations) before training. Each clip needed at least 10 complete time points out of 30. Each plan needed at least 80% usable clips for **each** sign in both splits. All counts below are distinct usable clips. The sign columns refer to validation.
+We applied the [coverage rule](landmarks-protocol.md#coverage-and-missing-observations) before training. Each clip needed at least 10 complete time points out of 30. Each plan needed at least 80% usable clips for **each** sign in both splits. All counts below are distinct usable clips. The sign columns refer to validation.
 
 | Plan | Train | Validation | Hello | No | Please | Thank you | Yes | Decision |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
@@ -137,13 +137,13 @@ The original review did not record dominant hand. A stable track was chosen with
 
 ## Limits and next evidence
 
-The [PopSign review and attribution](POPSIGN.md) describe the source videos, automatic filtering and variant uncertainty. The original development split has 31 training signers and eight different validation signers. Session boundaries are unknown. The automatic checks already used shape, location and motion, so these results apply to that selected population. The same validation set guided checkpoint selection and comparison. Seeds repeat those clips. The 722 provider test clips stayed sealed. There was no guided replay, live detector change or browser qualification.
+The [PopSign review and attribution](popsign-dataset.md) describe the source videos, automatic filtering and variant uncertainty. The original development split has 31 training signers and eight different validation signers. Session boundaries are unknown. The automatic checks already used shape, location and motion, so these results apply to that selected population. The same validation set guided checkpoint selection and comparison. Seeds repeat those clips. The 722 provider test clips stayed sealed. There was no guided replay, live detector change or browser qualification.
 
 This five-sign vocabulary has no controlled pair that differs only in use of a second hand. To evaluate those inputs, collect examples that require two hands, include one-hand controls and record the active side. Use independent sessions across signers with both hands, elbows and hips in frame. Check stable tracks and sign-level coverage before training. A separate one-hand plus head-offset control could test the proposed head and mouth cues without requiring two usable hands.
 
 ## Reproduction identifiers
 
-The [worker and rules before the first fit](https://github.com/peterbucci/signlab-platform/commit/245453bef52989b6f7b4d299528ad38c1a1050f4) implement the [protocol and replay commands](LANDMARK_STUDY.md). Plan A matched the [previous study's feature bytes](ARCHITECTURE_RESULTS.md#reproduction-identifiers) and its initial weights for each seed. All nine fits produced distinct checkpoints. We checked the aggregate counts against the private predictions and masks. Only the [aggregate snapshot](../apps/studio/resources/landmarks.json) travels with Studio.
+The [worker and rules before the first fit](https://github.com/peterbucci/signlab-platform/commit/245453bef52989b6f7b4d299528ad38c1a1050f4) implement the [protocol and replay commands](landmarks-protocol.md). Plan A matched the [previous study's feature bytes](classifiers-results.md#reproduction-identifiers) and its initial weights for each seed. All nine fits produced distinct checkpoints. We checked the aggregate counts against the private predictions and masks. Only the [aggregate snapshot](../../apps/studio/resources/landmarks.json) travels with Studio.
 
 | Item | SHA-256 |
 | --- | --- |

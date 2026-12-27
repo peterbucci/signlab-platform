@@ -7,8 +7,8 @@ flattened-coordinate calculation (v1-live). Both paths resample by observation i
 Historical training smoothed before resampling. Treat the untouched original models as a
 separate reference. This experiment never replaces them or changes the live app.
 
-See the [PopSign validation results](CENTERING_RESULTS.md) and the
-[independent guided replay](CENTERING_RESULTS.md#independent-guided-replay)
+See the [PopSign validation results](centering-results.md) and the
+[independent guided replay](centering-results.md#independent-guided-replay)
 for all nine pairs and the recommendation to test Dense + Attention v2 seed 42 locally.
 
 ## Evidence before training
@@ -20,7 +20,7 @@ for all nine pairs and the recommendation to test Dense + Attention v2 seed 42 l
 | [Tracker comparison #43](https://github.com/peterbucci/signlab-platform/pull/49) | Synthetic checks leave the effect of tracker differences on real signing unresolved. Replaying saved coordinates holds that input constant. |
 | [Historical audit](https://github.com/peterbucci/signlab/blob/c923c4ae82e87f558ca1196b4861b581de29fa13/docs/legacy-audit.md) | The 310 sequences lack verified signer, session and parent-recording links. Do not infer groups from filenames or reuse the historical split to select a model. |
 
-The [PopSign selection](POPSIGN.md) supports a controlled development comparison under
+The [PopSign selection](popsign-dataset.md) supports a controlled development comparison under
 [#25](https://github.com/peterbucci/signlab-platform/issues/25). Independent replay remains
 necessary to nominate a browser candidate. Keep the provider test partition and any separate
 qualification sets closed.
@@ -63,7 +63,7 @@ validation only. It binds the selection digest and the ordered, reviewed rows to
 review ID. The audit checks signer and clip overlap, file digests and identical observations
 before filtering. The review digest detects changes. It cannot authenticate a data provider.
 The paired runner freezes the same inputs, rules, training settings and seeds before any fit.
-After reviewing the [split receipt](../services/worker/README.md#freeze-a-development-split),
+After reviewing the [split receipt](../../services/worker/README.md#freeze-a-development-split),
 save its digest separately. Use the saved value for every fit on these examples.
 
 ```powershell
@@ -72,7 +72,7 @@ $pin = (Get-Content -Raw "$study\audit\protocol.json" | ConvertFrom-Json).audit.
 uv @worker signlab_worker.training @compare --receipt $receipt --split-sha256 $pin --output "$study\paired"
 ```
 
-For the supplementary comparison, stage all three [original ONNX exports](../apps/demo/README.md)
+For the supplementary comparison, stage all three [original ONNX exports](../../apps/demo/README.md)
 and run the following command in the same environment with ONNX Runtime available.
 
 ```powershell
@@ -98,7 +98,7 @@ uv run --locked --directory src python -m signlab_worker.training compare --mani
 ```
 
 For validation alone, skip the next block and omit `--replay` from the fit command.
-To include the three originals, install the verified local [desktop exports](../apps/demo/README.md)
+To include the three originals, install the verified local [desktop exports](../../apps/demo/README.md)
 and use Node 24. The CLI accepts `--comparison-root=<directory>` for an alternate export location.
 It loads the models in offline Chromium, checks the stored labels and scores within 0.00001
 and writes a new private file. No webcam, server or tracker is involved.
@@ -164,7 +164,7 @@ The worker checks the consistency of supplied records and hashes. It cannot veri
 resolve aliases, establish consent or authenticate the upstream review. Never relabel the
 synthetic example as participant data.
 
-Use the [worker input contract](../services/worker/README.md#input-boundary) for the
+Use the [worker input contract](../../services/worker/README.md#input-boundary) for the
 `<artifact_id>.npy` files and ordered `samples`. Use one **raw** primary hand in capture
 order, float32 with shape N x 21 x 3. Supply the following changes to the manifest.
 
@@ -184,7 +184,7 @@ For independent replay use a single approved development session with all origin
 all five signs and both controls. From `apps/demo`, replace `--synthetic` above with
 `--development="$root\replay\diagnostic.json"` for the original guided diagnostic v2 file.
 The diagnostic **format** is v2 and the original **feature plan** is v1. The bridge uses
-[#64 replay](../apps/demo/README.md#replay-saved-gestures) and keeps the exact frame membership.
+[#64 replay](../../apps/demo/README.md#replay-saved-gestures) and keeps the exact frame membership.
 Supply a separate reviewed JSON object with the following fields.
 
 - `format` = `signlab-centering-replay-review/2`, `purpose` = `development`, `review_id`.

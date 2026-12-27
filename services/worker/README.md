@@ -23,18 +23,18 @@ the layer and parameter summaries, the Mamba recurrence and CPU export checks. R
 fresh fit. Both use the Python path in the guide. The original `train` and `compare`
 commands below keep the three desktop recipes.
 
-For the matched development study, follow the [comparison commands](../../docs/ARCHITECTURE_COMPARISON.md)
-to freeze inputs, fit all 21 cells and verify [aggregate results](../../docs/ARCHITECTURE_RESULTS.md).
+For the matched development study, follow the [comparison commands](../../docs/research/classifiers-protocol.md)
+to freeze inputs, fit all 21 cells and verify [aggregate results](../../docs/research/classifiers-results.md).
 Use `uv run --locked pytest -q -k comparison` to exercise the refusal paths without private data.
 
-The [landmark study](../../docs/LANDMARK_STUDY.md) keeps the selected Dense + Attention
+The [landmark study](../../docs/research/landmarks-protocol.md) keeps the selected Dense + Attention
 architecture fixed and changes the features. It checks synchronized coverage before fitting,
 preserves the common split and reports missing inputs separately on the full cohort.
 Run `uv run --locked pytest -q -k landmark` for the synthetic checks.
 
-The [model and landmark comparison](../../docs/CROSS_STUDY.md#repeat-the-comparison)
+The [model and landmark comparison](../../docs/research/classifiers-by-inputs-protocol.md#repeat-the-comparison)
 refits three classifiers on each of the three supported inputs. Each seed and family
-uses a batch of three isolated processes. See the [paired results](../../docs/CROSS_RESULTS.md).
+uses a batch of three isolated processes. See the [paired results](../../docs/research/classifiers-by-inputs-results.md).
 Run `uv run --locked pytest -q -k cross` for the synthetic checks.
 
 ## Extract synchronized hands and pose
@@ -68,7 +68,7 @@ exercise the pipeline. For v1, use `--plan v1` in both commands with fresh direc
 
 ## Reviewed recipes
 
-The [migration inventory](../../docs/MIGRATION.md) identifies the original desktop revision
+The [migration inventory](../../docs/records/migration.md) identifies the original desktop revision
 `0e630168727e0d526a1f040ce912db26c1cefc72`. Reviewed the builder, optimizer, callbacks and
 fit loop in `src/core/training/pipeline.py` (Git blob `22bd47dd1dcec88936babb64da7bcca13e02864b`),
 seed handling in `frontends/modeler/sweeps/runner.py` (blob `de343439c5cde2d959f085040bdaf6eb8434bb04`),
@@ -100,15 +100,15 @@ This worker requires an explicit development split and interpolates before smoot
 both v1-live and v2. Historical training used TensorFlow 2.20 and Keras 3.13.0. The current
 lockfile controls the new runtime. Do not expect identical historical weights or treat
 these runs as evidence for a gain from wrist centering. That comparison belongs to
-[the paired experiment](../../docs/CENTERING.md). Run `compare --audit-only` to check
+[the paired experiment](../../docs/research/centering-protocol.md). Run `compare --audit-only` to check
 eligibility and freeze the protocol. Run `compare` with a new output directory for all nine
 matched pairs and optional independent replay. If a reviewed session arrives later,
-use [signlab_worker.centering_replay](../../docs/CENTERING.md#replay-a-completed-validation-study)
+use [signlab_worker.centering_replay](../../docs/research/centering-protocol.md#replay-a-completed-validation-study)
 to verify and score the saved checkpoints without repeating the fits.
 
 ## Input boundary
 
-Create a private [reviewed source manifest](../../docs/CENTERING.md#prepare-a-development-run-with-explicit-session-ids)
+Create a private [reviewed source manifest](../../docs/research/centering-protocol.md#prepare-a-development-run-with-explicit-session-ids)
 from an approved dataset. The audit produces one [input manifest](src/signlab_worker/training/inputs.py)
 per feature plan in the format below. Only the exact generated fixture can train without a receipt.
 Only use observations cleared for training. Exclude sealed labels and records **before**
@@ -130,7 +130,7 @@ The worker rejects unknown fields, test partitions, duplicate IDs, duplicate fil
 byte-identical observations with different NPY encodings. Limits are 8 MB per manifest,
 10,000 samples and 2 MiB per artifact.
 
-The [PopSign development projection](../../docs/CENTERING.md#reproduce-the-popsign-development-comparison)
+The [PopSign development projection](../../docs/research/centering-protocol.md#reproduce-the-popsign-development-comparison)
 has a distinct review format (`signlab-centering-popsign/1`) and training format
 (`signlab-desktop-popsign/1`). Its `popsign-signer-v1` split groups every clip from a
 verified provider signer together. Session IDs must remain null. Original source clips
@@ -145,7 +145,7 @@ version immutable. A new plan needs its own projection, even when raw clips stay
 ## Freeze a development split
 
 Run `compare --audit-only` on the reviewed projection before training. The
-[PopSign example](../../docs/CENTERING.md#reproduce-the-popsign-development-comparison)
+[PopSign example](../../docs/research/centering-protocol.md#reproduce-the-popsign-development-comparison)
 uses the same process as explicit-session imports. Keep the signed-off SHA-256 from
 `protocol.json` under `audit.receipt_sha256` separately from the files. The older
 `split_sha256` field covers source assignments only. All receipts and protocols stay private.

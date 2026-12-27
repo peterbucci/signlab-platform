@@ -14,7 +14,7 @@ Values are mean validation accuracy (%) over three fresh training runs per combi
 | Mamba | **96.39** | **97.79** | **97.79** |
 | CNN + Transformer | 96.10 | 97.69 | 97.50 |
 
-[Explore the comparison in Studio](http://127.0.0.1:5180/#grid?pick=mamba-v1__A-image&ref=mamba-v1__A&set=matched) or follow the [local setup](../apps/studio/README.md#compare-models-across-all-three-inputs).
+[Explore the comparison in Studio](http://127.0.0.1:5180/#grid?pick=mamba-v1__A-image&ref=mamba-v1__A&set=matched) or follow the [local setup](../../apps/studio/README.md#compare-models-across-all-three-inputs).
 
 - **The input choice made the larger difference.** The image path gained 1.15 to 1.59 percentage points over the same classifier with the hand alone. Changing classifiers on a fixed input moved the mean by at most 0.72 points.
 - **The nearest competitor was close.** Mamba and CNN + Transformer with the image path differed by two correct predictions out of 2,079. Removing one signer could reverse that order. Mamba used 24,197 parameters against 59,141 for CNN + Transformer.
@@ -23,11 +23,11 @@ Values are mean validation accuracy (%) over three fresh training runs per combi
 
 ## What was compared
 
-The [pre-fit commit](https://github.com/peterbucci/signlab-platform/commit/0baa96938e0c66004cef55c8958970719ed47a75) fixes the [design, thresholds and commands](CROSS_STUDY.md). The models are the [#99 shortlist](ARCHITECTURE_RESULTS.md), including the verified selective Mamba. Hand means corrected wrist-relative positions and velocities. Image adds the wrist's position and velocity within the camera frame. Shoulders measures the same path relative to the shoulder midpoint, scaled by shoulder width. Both paths add a validity bit.
+The [pre-fit commit](https://github.com/peterbucci/signlab-platform/commit/0baa96938e0c66004cef55c8958970719ed47a75) fixes the [design, thresholds and commands](classifiers-by-inputs-protocol.md). The models are the [#99 shortlist](classifiers-results.md), including the verified selective Mamba. Hand means corrected wrist-relative positions and velocities. Image adds the wrist's position and velocity within the camera frame. Shoulders measures the same path relative to the shoulder midpoint, scaled by shoulder width. Both paths add a validity bit.
 
-All 27 runs used the same 2,475 training clips. Hand and Image supported all 2,488 training and 694 validation clips. Shoulders excluded 13 training clips and one Yes validation clip. We fit on the intersection and selected checkpoints on the 693 shared validation clips. Full results score all 694 clips, with that one missing input counted as a miss for Shoulders in each run. On the matched set, shoulder requirements also masked 12 additional time points in six validation clips. See [#76 coverage and missing streams](LANDMARK_RESULTS.md#which-inputs-were-available). No two-hand, forearm or detailed face model entered this grid.
+All 27 runs used the same 2,475 training clips. Hand and Image supported all 2,488 training and 694 validation clips. Shoulders excluded 13 training clips and one Yes validation clip. We fit on the intersection and selected checkpoints on the 693 shared validation clips. Full results score all 694 clips, with that one missing input counted as a miss for Shoulders in each run. On the matched set, shoulder requirements also masked 12 additional time points in six validation clips. See [#76 coverage and missing streams](landmarks-results.md#which-inputs-were-available). No two-hand, forearm or detailed face model entered this grid.
 
-Each row shows mean ± sample standard deviation, with correct counts in seed order 42, 43, 44. Repeating the same 693 clips gives 2,079 prediction opportunities. There were no failed or unavailable runs. All nine fresh Dense fits reproduced the selected epoch and predictions of their [#76 counterparts](LANDMARK_RESULTS.md).
+Each row shows mean ± sample standard deviation, with correct counts in seed order 42, 43, 44. Repeating the same 693 clips gives 2,079 prediction opportunities. There were no failed or unavailable runs. All nine fresh Dense fits reproduced the selected epoch and predictions of their [#76 counterparts](landmarks-results.md).
 
 | Model and input | Matched (%) | Full (%) | Matched correct by seed | Full misses |
 | --- | ---: | ---: | ---: | ---: |
@@ -52,7 +52,7 @@ As an additional sensitivity check, we removed each of the eight validation sign
 | Shoulders, Mamba over CNN + Transformer | +0.289 | 0.000 to +0.546 |
 | Mamba Image over Dense Hand | +1.876 | +1.257 to +2.219 |
 
-The nominated combination beat the fallback under every omission. Its small lead over CNN + Transformer on Image was sensitive to the signer mix. The [PopSign selection and credit](POPSIGN.md) describe automatic quality checks and variant uncertainty. The original split had 31 training signers and eight different validation signers. Recording sessions are unknown. The same validation clips guided stopping and comparison. These are development estimates for five isolated gestures. The 722 provider test clips stayed sealed.
+The nominated combination beat the fallback under every omission. Its small lead over CNN + Transformer on Image was sensitive to the signer mix. The [PopSign selection and credit](popsign-dataset.md) describe automatic quality checks and variant uncertainty. The original split had 31 training signers and eight different validation signers. Recording sessions are unknown. The same validation clips guided stopping and comparison. These are development estimates for five isolated gestures. The 722 provider test clips stayed sealed.
 
 ## Paired comparisons
 
@@ -177,7 +177,7 @@ Rows are true signs, columns are predictions. Each cell gives matched / full cou
 
 ## Selection and browser handoff
 
-The [frozen rule](CROSS_STUDY.md#decision-for-77) requires a one-point matched gain, at least two seed wins, no full accuracy loss and no per-sign recall loss over two points on either set. The table checks every candidate against Dense Hand. The worst sign column gives the smallest recall change across both sets.
+The [frozen rule](classifiers-by-inputs-protocol.md#decision-for-77) requires a one-point matched gain, at least two seed wins, no full accuracy loss and no per-sign recall loss over two points on either set. The table checks every candidate against Dense Hand. The worst sign column gives the smallest recall change across both sets.
 
 | Candidate vs Dense hand | Matched (pp) | Fixed / lost | Wins | Full (pp) | Worst sign (pp) | Passes |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -249,7 +249,7 @@ The median and p95 pool warmed, single-clip model calls on all supported validat
 
 ## Reproducibility
 
-The [aggregate used by Studio](../apps/studio/resources/grid.json) includes per-seed confusion, recall, paired changes, costs and coverage. The worker verified all 27 saved checkpoints after reload. A separate recount from the masks and individual predictions reconciled all nine cells, all 22 pairs, both cohorts and the shortlist. Repeating the report on the original files reproduced its digest. The private source recordings, arrays, predictions and weights remain outside Git.
+The [aggregate used by Studio](../../apps/studio/resources/grid.json) includes per-seed confusion, recall, paired changes, costs and coverage. The worker verified all 27 saved checkpoints after reload. A separate recount from the masks and individual predictions reconciled all nine cells, all 22 pairs, both cohorts and the shortlist. Repeating the report on the original files reproduced its digest. The private source recordings, arrays, predictions and weights remain outside Git.
 
 | Item | SHA-256 |
 | --- | --- |

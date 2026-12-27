@@ -2,7 +2,7 @@
 
 ## Approved target and transition (2026-12-22)
 
-[Approved Version 2](DESIGN.md) defines the route map and ownership. Experiments reference reusable dataset versions and models. Each job has an independent attempt history. Camera sessions pin an approved private model without requiring a new experiment. [Workflow inventory](WORKFLOWS.md) records reuse and replacement decisions.
+[Approved Version 2](DESIGN.md) defines the route map and ownership. Experiments reference reusable dataset versions and models. Each job has an independent attempt history. Camera sessions pin an approved private model without requiring a new experiment. [Workflow inventory](records/2026-12-22-workflow-inventory.md) records reuse and replacement decisions.
 
 SignLab will have two user-facing applications: the public **SignLab website** and private **SignLab Studio**. The current static visitor and standalone local tools are transitional entry points, not three permanent products. Reuse their tested camera, evaluation, recording and replay capabilities in Studio through narrowly shared packages rather than cross-app imports. Preserve the standalone launcher until Studio acceptance and rollback are verified in #87 and #114.
 
@@ -82,7 +82,7 @@ Load an allowlisted manifest pinned by digest. Stage and verify all required fil
 
 ## Research workspace
 
-The diagram describes the planned service architecture. Today [Studio](../apps/studio/README.md) edits plans and shows aggregate results including the [model grid](CROSS_RESULTS.md). The [worker](../services/worker/README.md) and [storage](../packages/storage/README.md) remain usable from the command line. The catalog API reads migrated metadata. Only synthetic jobs cross the development queue.
+The diagram describes the planned service architecture. Today [Studio](../apps/studio/README.md) edits plans and shows aggregate results including the [model grid](research/classifiers-by-inputs-results.md). The [worker](../services/worker/README.md) and [storage](../packages/storage/README.md) remain usable from the command line. The catalog API reads migrated metadata. Only synthetic jobs cross the development queue.
 
 ```mermaid
 flowchart TD

@@ -4,7 +4,7 @@ For current development see [private stack startup](STACK.md) and [catalog recov
 The pinned #108 revision below remains a historical reproduction target.
 
 Verified 2026-12-22 on Windows x64 at [main after #106](https://github.com/peterbucci/signlab-platform/commit/90457967da7f5c5c6401055a1442b69a3aa4b18e).
-See the [stabilization report](STABILIZATION.md) for evidence, unresolved work and recovery.
+See the [stabilization report](records/2026-12-22-stabilization.md) for evidence, unresolved work and recovery.
 
 ## One checkout
 
@@ -79,7 +79,7 @@ The [camera launcher](../apps/demo/README.md) uses ignored `artifacts/comparison
 select approved directories. A missing hand task may trigger a pinned public download.
 Use an explicit local task root for offline testing. The [catalog](../apps/demo/resources/comparison-models-v1.json)
 pins three original ONNX exports. A missing optional export and a failed integrity check are
-different conditions. Never bypass the integrity check. Keep the [candidate](CENTERING.md)
+different conditions. Never bypass the integrity check. Keep the [candidate](research/centering-protocol.md)
 and research checkpoints separate. The offline catalog opens from [experiments.html](../experiments.html).
 
 The [storage CLI](../packages/storage/README.md) indexes private files and verifies immutable

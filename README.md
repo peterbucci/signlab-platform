@@ -15,7 +15,7 @@ With Node.js 24.20.0 and npm 11.19.0, run `cd apps/demo`, `npm ci` and `npm run 
 
 After installing the same dependencies, run `npm run demo` from `apps/demo` for the [local camera tools](https://github.com/peterbucci/signlab-platform/issues/12) adapted from the [original SignLab web app](https://github.com/peterbucci/signlab/tree/c923c4ae82e87f558ca1196b4861b581de29fa13/apps/web). On a clean checkout, **Live Recognition** opens in **Preview only** mode so you can check your framing. **Record & Annotate** lets you record and review approved video. Recognition requires a verified original desktop export and the MediaPipe hand tracker. Trained weights and participant footage stay private.
 
-The demo offers **Dense + Attention #459**, **TCN #439** and **LSTM #417**, in order of their [historical desktop results](docs/MIGRATION.md#what-is-available-immediately). It selects the first installed model. All three use the same single-hand detector and target 30 FPS. Open **Model settings** and enable **Compare on the same gesture** before starting the camera to compare their predictions on identical input.
+The demo offers **Dense + Attention #459**, **TCN #439** and **LSTM #417**, in order of their [historical desktop results](docs/records/migration.md#what-is-available-immediately). It selects the first installed model. All three use the same single-hand detector and target 30 FPS. Open **Model settings** and enable **Compare on the same gesture** before starting the camera to compare their predictions on identical input.
 
 Under **Evaluation**, choose [**Guided Recognition Test**](apps/demo/README.md#guided-accuracy-test) for 50 guided signs and ten no-sign checks. It compares all installed models on the same gestures. Uncheck **Advance automatically** at any time to pause after each prompt. Scores and optional hand coordinates stay in the tab unless you download them. Use [**Re-evaluate Saved Attempts**](apps/demo/README.md#replay-saved-gestures) to open a private diagnostic download.
 
@@ -25,14 +25,14 @@ Follow the [setup and verification guide](apps/demo/README.md) to run either mod
 
 From `apps/studio`, run `npm ci` and `npm run dev` with the Node and npm versions above.
 Open [Results](http://127.0.0.1:5180/#results) to explore the 21 fresh runs in the
-[single-hand study](docs/ARCHITECTURE_RESULTS.md). Start with **Please** under **By sign**,
+[single-hand study](docs/research/classifiers-results.md). Start with **Please** under **By sign**,
 then open **Confusion** to see how often each model predicted **Thank you** instead.
 
 Switch to [Landmark study](http://127.0.0.1:5180/#landmarks) to see what happened when
-the same classifier could also track the wrist. The [landmark report](docs/LANDMARK_RESULTS.md)
+the same classifier could also track the wrist. The [landmark report](docs/research/landmarks-results.md)
 explains which clips supported each of the ten input plans.
 
-Open [Models × inputs](http://127.0.0.1:5180/#grid) to explore the [27-run comparison](docs/CROSS_RESULTS.md).
+Open [Models × inputs](http://127.0.0.1:5180/#grid) to explore the [27-run comparison](docs/research/classifiers-by-inputs-results.md).
 Choose a cell to compare models on the same inputs or wrist paths on the same model.
 The [Studio guide](apps/studio/README.md#compare-model-results) explains the views and data.
 
@@ -52,7 +52,7 @@ python tools/experiments.py list --csv > experiments.csv
 python -B -m unittest discover -s tests
 ```
 
-The archive preserves 457 completed runs, six failures and one entry still marked running at capture. Archived availability means a file was observed during the audit. It does not mean private files are bundled. Earlier experiments reused a clip-level split, so keep these scores separate from claims about new signers. See [evidence and source mapping](docs/MIGRATION.md).
+The archive preserves 457 completed runs, six failures and one entry still marked running at capture. Archived availability means a file was observed during the audit. It does not mean private files are bundled. Earlier experiments reused a clip-level split, so keep these scores separate from claims about new signers. See [evidence and source mapping](docs/records/migration.md).
 
 ## Choose the landmarks a model receives
 
@@ -88,6 +88,6 @@ Start with the [verified development baseline](docs/DEVELOPMENT.md) for installa
 | [Roadmap](docs/ROADMAP.md) | Which milestones depend on each other and what blocks release? |
 | [Architecture](docs/ARCHITECTURE.md) | What runs in a browser worker, API process or training worker? |
 | [Performance](docs/PERFORMANCE.md) | How do we detect a fast-looking demo that loses gestures? |
-| [Migration](docs/MIGRATION.md) | Which legacy features, experiments and private links survive? |
+| [Migration](docs/records/migration.md) | Which legacy features, experiments and private links survive? |
 
 The study concerns isolated examples of five predefined gestures in continuous video. It does not establish general sign-language recognition or translation. See [provenance](NOTICE.md).

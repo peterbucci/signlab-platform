@@ -7,7 +7,7 @@ The [independent guided replay](#independent-guided-replay) qualified Dense + At
 v2 seed 42 for an opt-in local browser trial. It scored 41/50, up from 36/50 for the
 original Dense model and 35/50 for its matched v1-live fit.
 
-[Study protocol and commands](CENTERING.md) · [PopSign audit](POPSIGN.md) · [Issue #66](https://github.com/peterbucci/signlab-platform/issues/66)
+[Study protocol and commands](centering-protocol.md) · [PopSign audit](popsign-dataset.md) · [Issue #66](https://github.com/peterbucci/signlab-platform/issues/66)
 
 ## Validation accuracy
 
@@ -266,7 +266,7 @@ Only the comparison between the two fresh fits isolates the wrist calculation.
 
 ### Why this checkpoint?
 
-The [selection rule](CENTERING.md#read-the-private-results) required a positive
+The [selection rule](centering-protocol.md#read-the-private-results) required a positive
 mean validation gain, no losing seed and no decrease in mean recall for any sign.
 Only Dense passed. On a separate guided session, every Dense seed needed at
 least as many gains as losses against **both** baselines, with no increase in
@@ -391,7 +391,7 @@ was missing, truncated or excluded. No replay input exactly duplicated another
 input, any of the 3,182 training and validation tracks or the 121 distinct
 inputs checked from two earlier guided tests.
 
-The [#64 replay procedure](CENTERING.md#replay-a-completed-validation-study)
+The [#64 replay procedure](centering-protocol.md#replay-a-completed-validation-study)
 used the original `signlab-desktop-detection/1` boundaries and preserved
 frame membership. The pinned original models reproduced the recorded labels
 and scores within tolerance. The worker verified the frozen study, review
@@ -400,7 +400,7 @@ agreed on all nine pairs' counts, confusion matrices and gains and losses.
 The aggregate analysis export had no manually reviewed boundary pairs.
 This comparison scored the original automatic boundaries.
 
-Keep the original demo default. See the [local browser comparison](BROWSER_CANDIDATE.md)
+Keep the original demo default. See the [local browser comparison](browser-candidate.md)
 for ONNX parity, timing and the decision under #67. Human boundary review, a matched tracker
 comparison and release qualification remain separate. The provider test
 partition stayed closed.

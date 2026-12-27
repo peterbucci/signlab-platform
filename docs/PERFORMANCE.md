@@ -405,5 +405,5 @@ This short run cannot establish sustained performance or live accuracy.
 For each checkpoint, the ONNX export independently reproduced all 310 stored classifications
 (186 training, 62 validation and 62 reused test examples). The largest absolute difference in
 class scores was below 0.0000006. These checks use the saved model inputs and measure
-conversion fidelity. See the [historical feedback](MIGRATION.md#what-is-available-immediately)
+conversion fidelity. See the [historical feedback](records/migration.md#what-is-available-immediately)
 for the separate results on labeled desktop attempts.

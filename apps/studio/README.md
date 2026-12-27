@@ -44,10 +44,10 @@ Use **Compare** for your experiments. Open the historical
 **Resources → Feature plans** to resume an unsaved draft in the same tab. Reloading the page drops
 unsaved edits.
 
-The [single-hand study](../../docs/ARCHITECTURE_RESULTS.md) compares seven fresh classifiers trained
-three times each. Select up to four models, or leave one checked to inspect it alone. On a narrow
-screen, use **Edit models**. Bookmark the comparison to keep the model selection, panel, seed and
-matrix settings. All models used the same clips, split, labels and feature plan.
+The [single-hand study](../../docs/research/classifiers-results.md) compares seven fresh classifiers
+trained three times each. Select up to four models, or leave one checked to inspect it alone. On a
+narrow screen, use **Edit models**. Bookmark the comparison to keep the model selection, panel, seed
+and matrix settings. All models used the same clips, split, labels and feature plan.
 
 - **By sign** compares recall. For example, Mamba improved on Please but lost ground to Dense on the
   other four signs. Open **Why keep Dense + Attention?** for the decision rule.
@@ -65,14 +65,16 @@ matrix settings. All models used the same clips, split, labels and feature plan.
 
 Open [Landmark study](http://127.0.0.1:5180/#landmarks) to compare the wrist paths.
 
-The [landmark report](../../docs/LANDMARK_RESULTS.md) explains the decision for the next study.
+The [landmark report](../../docs/research/landmarks-results.md) explains the decision for the next
+study.
 
 - **Matched clips** includes the 693 clips all three plans can score.
 - **Full set** adds one Yes clip and counts missing input as a miss.
 - Expand coverage to see how many clips each plan could use.
 - Bookmark a comparison to save the pair and clip selection.
 
-To verify this snapshot, run the [worker report](../../docs/LANDMARK_STUDY.md#repeat-locally).
+To verify this snapshot, run the
+[worker report](../../docs/research/landmarks-protocol.md#repeat-locally).
 
 From the repository root, check the original aggregate with Python 3.10 or newer.
 
@@ -92,13 +94,14 @@ the wrist path in the camera frame or the wrist path relative to the shoulders.
    predictions separately from missing inputs. Bookmark the comparison to keep both choices and the
    clip set.
 
-The [study report](../../docs/CROSS_RESULTS.md) explains the selection rule and shared CPU timing.
-Studio loads only the reviewed development aggregate for this study when you open the view.
+The [study report](../../docs/research/classifiers-by-inputs-results.md) explains the selection rule
+and shared CPU timing. Studio loads only the reviewed development aggregate for this study when you
+open the view.
 
 ### Recheck the architecture snapshot
 
-Studio loads a reviewed aggregate snapshot of [#99](../../docs/ARCHITECTURE_COMPARISON.md). It needs
-no private files, Python or API. The normal build loads the results summary on navigation and
+Studio loads a reviewed aggregate snapshot of [#99](../../docs/research/classifiers-protocol.md). It
+needs no private files, Python or API. The normal build loads the results summary on navigation and
 requests the curve and confusion chunks only when opened. Training controls, the historical catalog
 and other studies remain separate.
 
