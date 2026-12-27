@@ -87,7 +87,9 @@ models share.
 
 Dense + Attention v2 (seed 42) is an optional comparison in **Live Recognition**. Follow the
 [private export and verification steps](https://github.com/peterbucci/signlab-research/blob/main/studies/browser-candidate.md) to obtain a
-reviewed bundle and its manifest SHA-256. From `apps/demo`, supply both values at startup.
+reviewed bundle and its manifest SHA-256. The export tool is not on `main`. Run it from
+[commit `edf0359`](https://github.com/peterbucci/signlab-platform/tree/edf03591cb8659acd5373175adfa4c7d7e61b4b2). Then, from `apps/demo` in this checkout,
+supply both values at startup.
 
 ```powershell
 node scripts/local.mjs --candidate-root="$bundle" --candidate-sha256="$pin"

@@ -127,6 +127,4 @@ lockfile controls the new runtime. Do not expect identical historical weights or
 these runs as evidence for a gain from wrist centering. That comparison belongs to
 [the paired experiment](https://github.com/peterbucci/signlab-research/blob/main/studies/centering-protocol.md). Run `compare --audit-only` to check
 eligibility and freeze the protocol. Run `compare` with a new output directory for all nine
-matched pairs and optional independent replay. If a reviewed session arrives later,
-use [signlab_worker.centering_replay](https://github.com/peterbucci/signlab-research/blob/main/studies/centering-protocol.md#replay-a-completed-validation-study)
-to verify and score the saved checkpoints without repeating the fits.
+matched pairs and optional independent replay.
