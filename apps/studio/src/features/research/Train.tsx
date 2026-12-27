@@ -1,9 +1,20 @@
-import { Workflow, StageHeading, Lineage } from "./Workflow";
+import { Skeleton } from "../../app/Skeleton";
+import { Icon } from "../../app/Icon";
+import { InputLineage, TrainingData, TrainingDetails } from "./TrainingPanels";
+import { Identifier } from "../../app/Controls";
+import { Workflow, StageHeading } from "./Workflow";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { request, Unpaired, state, terminal, type Summary } from "../../api/monitor";
 import { Selected } from "../jobs/Monitor";
 import { type Study } from "./records";
-import { compatible, families, type Family, type Workspace } from "./models";
+import {
+  families,
+  rememberConfiguration,
+  selectedOrdinal,
+  verifiedInput,
+  type Family,
+  type Workspace,
+} from "./models";
 import "./train.css";
 
 interface Epoch {
@@ -231,30 +242,33 @@ function Evidence({ run }: { run: Run }) {
     <section>
       {r && best && run.job.status === "succeeded" && (
         <>
-          <span className="job-eyebrow">Private model · {short(run.model_id ?? "")}</span>
           <h2>Checkpoint registered</h2>
           <p>
             Epoch {best.epoch} · {pct(best.val_accuracy)} validation accuracy ·{" "}
             {(r.training_ms / 1000).toFixed(2)} s training
           </p>
-          <p>
-            Reload verified · Maximum prediction difference {r.reload_error}. Registered privately
-            for evaluation. Camera use and distribution are unapproved.
-          </p>
-          <small>
-            Python {r.runtime.python} · Keras {r.runtime.keras} · TensorFlow {r.runtime.tensorflow}{" "}
-            · NumPy {r.runtime.numpy}
-          </small>
         </>
       )}
       <details>
         <summary>{r ? "Checkpoint and run lineage" : "Run lineage"}</summary>
+        {r && (
+          <>
+            <p>
+              Reload verified · Maximum prediction difference {r.reload_error}. Camera use and
+              distribution are unapproved.
+            </p>{" "}
+            <small>
+              Python {r.runtime.python} · Keras {r.runtime.keras} · TensorFlow{" "}
+              {r.runtime.tensorflow} · NumPy {r.runtime.numpy}
+            </small>
+          </>
+        )}
         <dl>
           {Object.entries(ids).map(([label, id]) => (
             <div key={label}>
               <dt>{label}</dt>
               <dd>
-                <code>{id}</code>
+                <Identifier>{id}</Identifier>
               </dd>
             </div>
           ))}
@@ -264,7 +278,7 @@ function Evidence({ run }: { run: Run }) {
           <ul>
             {run.stream_ids.map((id) => (
               <li key={id}>
-                <code>{id}</code>
+                <Identifier>{id}</Identifier>
               </li>
             ))}
           </ul>
@@ -283,7 +297,11 @@ export function Train({ item, denied }: Props) {
   const [data, set] = useState<Workspace>();
   const [history, read] = useState<History>();
   const [focus, choose] = useState(() => sessionStorage.getItem(key));
-  const [ordinal, version] = useState<number>();
+  const [ordinal, setOrdinal] = useState(() => selectedOrdinal(item.id));
+  const version = (number: number) => {
+    setOrdinal(number);
+    rememberConfiguration(item.id, number);
+  };
   const [busy, lock] = useState(false);
   const [error, fail] = useState(false);
   const [offline, lost] = useState(false);
@@ -310,7 +328,8 @@ export function Train({ item, denied }: Props) {
     [path, denied],
   );
   const runs = history?.runs ?? [];
-  const active = runs.some((r) => !terminal(r.job));
+  const running = runs.find((r) => !terminal(r.job));
+  const active = !!running;
   const selected =
     runs.find((r) => r.job.job_id === focus) ??
     runs.filter((r) => !terminal(r.job)).at(-1) ??
@@ -346,17 +365,18 @@ export function Train({ item, denied }: Props) {
     sessionStorage.setItem(key, id);
     choose(id);
   };
-  const binding = data?.binding;
-  const choices = data?.history.filter((v) => v.processed_id === binding?.processed_id) ?? [];
-  const chosen = choices.find((v) => v.ordinal === (ordinal ?? selected?.ordinal)) ?? choices[0];
-  const disabled = busy || active || offline || !chosen || !binding || !compatible(binding);
+  const current = data ? verifiedInput(data) : null;
+  const choices =
+    data?.history.filter((v) => v.processed_id === current?.binding.processed_id) ?? [];
+  const chosen = choices.find((v) => v.ordinal === ordinal) ?? choices[0];
+  const disabled = busy || active || offline || !chosen || !current;
   async function submit(seed?: number) {
     if (disabled) return;
     const body = JSON.stringify({
       ordinal: chosen.ordinal,
       configuration_id: chosen.id,
       sha256: chosen.sha256,
-      build: data?.job,
+      build: current.job,
       seed,
     });
     if (pending.current?.body !== body) pending.current = { body, id: crypto.randomUUID() };
@@ -385,10 +405,35 @@ export function Train({ item, denied }: Props) {
     }
   }
   const attempt = selected?.attempts[0];
-  const origin = history?.dataset?.origin;
+  const training = chosen?.options.training;
+  const seeds = training?.seeds.join(", ") ?? "";
+  const evaluation =
+    selected?.model_id && selected.origin === "synthetic"
+      ? base + "/evaluate/" + selected.model_id
+      : false;
   return (
     <>
-      <StageHeading item={item} index={4}></StageHeading>
+      <StageHeading
+        item={{ ...item, trained: history ? runs.some((r) => !!r.model_id) : item.trained }}
+        index={4}
+        next={evaluation}
+        lineage={current && <InputLineage binding={current.binding} job={current.job} />}
+        beforeNext={
+          <button
+            className={evaluation ? "start-training" : "start-training primary"}
+            disabled={disabled}
+            onClick={() => void submit()}
+          >
+            {busy
+              ? "Submitting…"
+              : active
+                ? "Training active"
+                : error
+                  ? "Check submission"
+                  : "Start training"}
+          </button>
+        }
+      />
       {offline && (
         <p role="alert">
           Connection lost. Showing the last confirmed values while Studio reconnects.
@@ -401,123 +446,84 @@ export function Train({ item, denied }: Props) {
         </p>
       )}
       {!history || !data ? (
-        <p role="status">Checking saved model and input…</p>
+        !offline && !error && <Skeleton stage="train" label="Checking saved model and input…" />
       ) : (
         <>
           <Workflow
             item={{ ...item, trained: history.runs.some((r) => !!r.model_id) }}
             current={4}
             labels={{
-              4: active
-                ? "Active"
-                : chosen
-                  ? selected?.model_id
-                    ? "Trained"
-                    : "Ready"
-                  : "Blocked",
+              4: running
+                ? state(running.job)
+                : selected && !selected.model_id
+                  ? state(selected.job)
+                  : chosen
+                    ? "Ready"
+                    : "Blocked",
             }}
           />
-          <p className="fit-disclosure">
-            {origin === "synthetic"
-              ? "Generated data · Infrastructure and reproducibility only. These scores do not measure sign recognition."
-              : "Development data · Training-time validation only."}{" "}
-            Independent evaluation is separate.
-          </p>
           <div className="study-grid fit-grid">
             <div>
-              <section className="configure">
-                <span className="job-eyebrow">05 · Training schedule</span>
-                <h2>{history.dataset?.name ?? "Dataset required"}</h2>
-                {binding && chosen ? (
+              <section className="training-setup" aria-labelledby="training-setup-heading">
+                <h2 id="training-setup-heading">Training setup</h2>
+                {training && chosen ? (
                   <>
-                    <p>
-                      Corrected v2 · Plan A · 30 × 126
-                      <br />
-                      {data.train} training · {data.validation} validation
-                    </p>
-                    <small>
-                      Input <code>{short(binding.processed_id)}</code> · Split{" "}
-                      <code>{short(binding.split)}</code>
-                    </small>
                     <label>
                       Saved configuration
-                      <select
-                        disabled={busy}
-                        value={chosen.ordinal}
-                        onChange={(e) => {
-                          version(Number(e.target.value));
-                          fail(false);
-                        }}
-                      >
-                        {choices.map((v) => (
-                          <option value={v.ordinal} key={v.ordinal}>
-                            Version {v.ordinal} · {families[v.options.architecture.id][0]}
-                          </option>
-                        ))}
-                      </select>
+                      <span className="architecture-select-control">
+                        <select
+                          disabled={busy}
+                          value={chosen.ordinal}
+                          onChange={(e) => {
+                            version(Number(e.target.value));
+                            fail(false);
+                          }}
+                        >
+                          {choices.map((v) => (
+                            <option value={v.ordinal} key={v.ordinal}>
+                              {families[v.options.architecture.id][0]} · v{v.ordinal}
+                            </option>
+                          ))}
+                        </select>
+                        <Icon name="chevronDown" />
+                      </span>
                     </label>
-                    <p>
-                      Seeds {chosen.options.training.seeds.join(", ")} · Up to{" "}
-                      {chosen.options.training.epochs} epochs
-                    </p>
-                    <small>
-                      Adam · 0.0003 · Batch 32 · Patience 8<br />
-                      One CPU run at a time. Reuses verified features and the frozen grouped split.
-                    </small>
-                    <button className="primary" disabled={disabled} onClick={() => void submit()}>
-                      {busy
-                        ? "Submitting…"
-                        : active
-                          ? "Schedule active"
-                          : error
-                            ? "Check submission"
-                            : "Start training"}
-                    </button>
+                    <dl
+                      className={seeds.length > 10 ? "setup-summary long-seeds" : "setup-summary"}
+                    >
+                      <div>
+                        <dt>Epoch limit</dt>
+                        <dd>{training.epochs}</dd>
+                      </div>
+                      <div className="setup-seeds">
+                        <dt>{training.seeds.length === 1 ? "Seed" : "Seeds"}</dt>
+                        <dd>{seeds}</dd>
+                      </div>
+                      <div>
+                        <dt>{training.seeds.length === 1 ? "Run" : "Runs"}</dt>
+                        <dd>{training.seeds.length}</dd>
+                      </div>
+                    </dl>
+                    <TrainingDetails training={training}>Training settings</TrainingDetails>
                   </>
+                ) : current ? (
+                  <p>
+                    Save a configuration for this dataset in <a href={base + "/model"}>Model</a>{" "}
+                    before training.
+                  </p>
                 ) : (
-                  <>
-                    <p>
-                      {data.problem ?? "Save a compatible configuration in Model before training."}
-                    </p>
-                    <a href={base + "/prepare"}>Review Prepare →</a>
-                  </>
+                  <p>Training requires a compatible prepared dataset.</p>
                 )}
               </section>
-              <section>
-                <div className="row">
-                  <h2>Recent runs · {runs.length}</h2>
-                  <button disabled={busy} onClick={() => void load(true)}>
-                    Refresh
-                  </button>
-                </div>
-                {!runs.length && <p>Each seed creates a run. A retry keeps the same run ID.</p>}
-                {runs.map((run) => (
-                  <button
-                    className="fit-row"
-                    key={run.job.job_id}
-                    aria-pressed={selected === run}
-                    onClick={() => {
-                      focusJob(run.job.job_id);
-                      version(run.ordinal);
-                    }}
-                  >
-                    <strong>{runName(run)}</strong>
-                    <small>
-                      v{run.ordinal} · {short(run.job.run_id ?? "")} · {state(run.job)}
-                    </small>
-                  </button>
-                ))}
-              </section>
-            </div>
-            <div>
               {selected ? (
                 <>
                   <section className="fit-report">
                     <div className="row">
-                      <span className="job-eyebrow">Run · {short(selected.job.run_id ?? "")}</span>
-                      <span className="tag">{state(selected.job)}</span>
+                      <h2>{runName(selected)}</h2>
+                      <span className="pill" data-status={state(selected.job)}>
+                        {state(selected.job)}
+                      </span>
                     </div>
-                    <h2>{runName(selected)}</h2>
                     <p>
                       Version {selected.ordinal} ·{" "}
                       {attempt ? "Attempt " + attempt.ordinal : "Queued"} ·{" "}
@@ -553,15 +559,14 @@ export function Train({ item, denied }: Props) {
                     )}
                   </section>
                   <Evidence run={selected} />
-                  {selected.model_id && selected.origin === "synthetic" && (
-                    <a href={base + "/evaluate/" + selected.model_id}>Open Evaluate →</a>
+                  {!terminal(selected.job) && (
+                    <Selected
+                      key={selected.job.job_id}
+                      id={selected.job.job_id}
+                      denied={denied}
+                      update={update}
+                    />
                   )}
-                  <Selected
-                    key={selected.job.job_id}
-                    id={selected.job.job_id}
-                    denied={denied}
-                    update={update}
-                  />
                 </>
               ) : (
                 <section className="next-step">
@@ -573,7 +578,42 @@ export function Train({ item, denied }: Props) {
                   </p>
                 </section>
               )}
-              <Lineage item={{ ...item, trained: history.runs.some((r) => !!r.model_id) }} />{" "}
+            </div>
+            <div>
+              <TrainingData
+                data={data}
+                item={item}
+                dataset={history.dataset?.name}
+                current={current}
+              >
+                <small className="training-note">
+                  {history.dataset?.origin === "synthetic"
+                    ? "Synthetic data · Scores do not measure real sign recognition."
+                    : "Development data · Validation during training is separate from independent evaluation."}
+                </small>
+              </TrainingData>
+              <section>
+                <div className="row">
+                  <h2>Recent runs · {runs.length}</h2>
+                  <button disabled={busy} onClick={() => void load(true)}>
+                    Refresh
+                  </button>
+                </div>
+                {!runs.length && <p>Each seed creates a run. A retry keeps the same run ID.</p>}
+                {runs.map((run) => (
+                  <button
+                    className="fit-row"
+                    key={run.job.job_id}
+                    aria-pressed={selected === run}
+                    onClick={() => focusJob(run.job.job_id)}
+                  >
+                    <strong>{runName(run)}</strong>
+                    <small>
+                      v{run.ordinal} · {short(run.job.run_id ?? "")} · {state(run.job)}
+                    </small>
+                  </button>
+                ))}
+              </section>
             </div>
           </div>
         </>

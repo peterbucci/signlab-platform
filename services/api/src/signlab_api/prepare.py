@@ -28,7 +28,7 @@ class Selection(BaseModel):
     model_config = ConfigDict(extra="forbid")
     batch: UUID
     plan: dict[str, Any]
-    sample: int = Field(strict=True, ge=0, lt=63)
+    sample: int | None = Field(default=None, strict=True, ge=0, lt=63)
     action: Literal["preview", "build"]
     preview: UUID | None = None
 
@@ -41,7 +41,7 @@ class Summary(BaseModel):
 
 class Entry(BaseModel):
     job: Status
-    sample: int
+    sample: int | None
     parent: UUID | None
     recipe: FeaturePlan
     digest: Digest
@@ -101,8 +101,9 @@ def submit(rev: UUID, body: Selection, idempotency_key: Annotated[UUID, Header()
     offer = manifest(source["digest"])
     if (
         not offer.development
-        or body.sample >= len(offer.clips)
-        or (body.action == "build") != (body.preview is not None)
+        or (body.action == "preview" and body.preview is not None)
+        or (body.sample is None) != (body.action == "build" and body.preview is None)
+        or (body.sample is not None and body.sample >= len(offer.clips))
         or not set(plan.streams) <= set(batch["streams"])
         or (offer.route == "raw" and plan not in (presets()["A"], presets()["v1"]))
     ):
@@ -182,7 +183,8 @@ def verify_report(report: Report, data: Recipe) -> None:
         or [m["partition"] for m in members] != approved.partitions
         or pins.train != sum(approved.partitions[i] == "train" for i in pins.eligible)
         or pins.train + pins.validation != len(pins.eligible)
-        or req.sample not in pins.eligible
+        or (req.sample is None) != req.direct_build
+        or (req.sample is not None and req.sample not in pins.eligible)
     ):
         raise ValueError
     size = (
@@ -212,7 +214,7 @@ def verify_report(report: Report, data: Recipe) -> None:
         not output
         or report.preview
         or output.size != size
-        or req.expected != digest(pins.model_dump())
+        or req.expected != (None if req.direct_build else digest(pins.model_dump()))
     ):
         raise ValueError
     entry = store.manifest(output.version)

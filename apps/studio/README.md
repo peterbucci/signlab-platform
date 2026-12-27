@@ -39,8 +39,10 @@ The same monitor follows raw registration and MediaPipe jobs.
 
 ## Compare model results
 
-Open [Results](http://127.0.0.1:5180/#results) from the Studio header. Switch back to **Feature
-plans** to resume an unsaved draft in the same tab. Reloading the page drops unsaved edits.
+Use **Compare** for your experiments. Open the historical
+[model study](http://127.0.0.1:5180/#results) directly to browse the archived studies. Return to
+**Resources → Feature plans** to resume an unsaved draft in the same tab. Reloading the page drops
+unsaved edits.
 
 The [single-hand study](../../docs/ARCHITECTURE_RESULTS.md) compares seven fresh classifiers trained
 three times each. Select up to four models, or leave one checked to inspect it alone. On a narrow

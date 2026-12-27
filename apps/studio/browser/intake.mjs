@@ -52,9 +52,12 @@ try {
   await page.getByLabel("Experiment name").fill("Hand motion baseline");
   await shot("01-new-experiment");
   await click("Create experiment");
-  await title("Hand motion baseline").waitFor();
+  await page
+    .getByRole("link", { name: "Experiment overview" })
+    .filter({ hasText: "Hand motion baseline" })
+    .waitFor();
   const original = page.url();
-  await title("Choose a dataset version").waitFor();
+  await title("Select a dataset").waitFor();
   // Draft versions and pending sources both carry null IDs. Never join the two.
   await nav("Experiments");
   await page
@@ -62,10 +65,12 @@ try {
     .getByText(/Choose a dataset/)
     .waitFor();
   await nav("Datasets");
+  await page.locator(".list-row").filter({ hasText: "Raw hands" }).click();
   await btn("Register raw version").waitFor();
   await shot("02-source-review");
   await click("Register raw version");
   await title("Registered versions · 1").waitFor();
+  await page.locator(".list-row").filter({ hasText: "Video" }).click();
   await click("Register video version");
   await title("Registered versions · 2").waitFor();
   const sources = await api("datasets");
@@ -91,9 +96,9 @@ try {
   const dataset = page.getByRole("combobox", { name: "Dataset version" });
   await dataset.selectOption(raw.id);
   assert.equal(await dataset.locator("option").count(), 3);
+  await click("Save and continue");
+  await page.getByLabel("Hands", { exact: true }).waitFor();
   assert.ok(await page.getByLabel("Pose", { exact: true }).isDisabled());
-  await page.getByLabel("Hands", { exact: true }).check();
-  await click("Save revision");
   await btn("Register landmarks").waitFor();
   await shot("03-configuration");
   await click("Register landmarks");
@@ -152,15 +157,22 @@ try {
   assert.equal(new Set(batch.units.map((u) => u.extraction_id)).size, 8);
   await page.locator(".units summary").first().click();
   await shot("05-registered");
+  await page.getByRole("button", { name: "Experiment actions", exact: true }).click();
   await click("Duplicate");
-  await title("Hand motion baseline copy").waitFor();
+  await click("Create copy");
+  await page
+    .getByRole("link", { name: "Experiment overview" })
+    .filter({ hasText: "Hand motion baseline copy" })
+    .waitFor();
+  await nav("Continue to Extract →");
   await title("Hands · 8 streams").waitFor();
+  await nav("Experiment overview");
   assert.equal((await api("experiments"))[0].reuse_job, batch.job);
   assert.equal(posts, 2);
   await dataset.selectOption(video.id);
-  await page.getByLabel("Hands", { exact: true }).check();
+  await click("Save draft & continue");
   await page.getByLabel("Pose", { exact: true }).check();
-  await click("Save revision");
+  await click("Save changes");
   await click("Start extraction");
   await page.locator(".job-state.running").waitFor();
   await click("Cancel job");
@@ -194,6 +206,7 @@ try {
     if (width === 390) await shot("09-mobile");
   }
   await page.goto(original);
+  await nav("Continue to Extract →");
   await title("Hands · 8 streams").waitFor();
   assert.deepEqual(errors, []);
   console.log(

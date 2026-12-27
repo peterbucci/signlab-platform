@@ -125,3 +125,30 @@ test("a burst of duplicate frames schedules one render and zero submissions", ()
   expect(fetch).not.toHaveBeenCalled();
   expect(close).toHaveBeenCalledOnce();
 });
+
+test("preview progress preserves cancellation and leaves the full log in Jobs", () => {
+  const cancel = vi.fn();
+  const batch: Batch = {
+    ...sample,
+    job: { ...sample.job, handler: "preview", stage: "preprocessing" },
+  };
+  const { rerender } = render(
+    <Details compactPreview batch={batch} transport="Live" cancel={cancel} />,
+  );
+  expect(screen.getByText("Verifying preview…")).toBeTruthy();
+  expect(screen.getByRole("link", { name: "View job" }).getAttribute("href")).toBe("#jobs/job");
+  expect(screen.queryByText("Activity")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(cancel).not.toHaveBeenCalled();
+  rerender(<Details compactPreview batch={batch} transport="Disconnected" cancel={cancel} />);
+  expect(screen.getByText("Reconnecting to preview…")).toBeTruthy();
+  expect(
+    screen.getByRole("button", { name: "Confirm cancellation" }).hasAttribute("disabled"),
+  ).toBe(true);
+  rerender(<Details compactPreview batch={batch} transport="Live" cancel={cancel} />);
+  fireEvent.click(screen.getByRole("button", { name: "Confirm cancellation" }));
+  expect(cancel).toHaveBeenCalledTimes(1);
+  rerender(<Details batch={batch} transport="Live" cancel={cancel} />);
+  expect(screen.getByText("Activity")).toBeTruthy();
+  expect(screen.getByText("Attempt history")).toBeTruthy();
+});

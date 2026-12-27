@@ -36,6 +36,7 @@ export interface Source {
   unmatched: number;
   grouped: number;
   classes: Record<string, number>;
+  clip_labels?: string[];
   features: string[];
   batches: Batch[];
 }
@@ -44,6 +45,8 @@ export interface Study {
   id: string;
   name: string;
   revision: number;
+  draft?: boolean;
+  preparationBlock?: string;
   configured: boolean;
   trained: boolean;
   evaluated: boolean;
@@ -55,6 +58,9 @@ export interface Study {
   copied_from: string | null;
   job: { id: string; status: Summary["status"]; failed: number[] | null } | null;
 }
+export const hasDevelopmentSplit = (source: Source) => source.train + source.validation > 0;
+export const approvedUse = (source: Source) =>
+  hasDevelopmentSplit(source) ? "Extraction, training & validation" : "Extraction only";
 export const format = (kinds: Kind[]) =>
   kinds.map((k) => (k === "hands" ? "Hands" : "Pose")).join(" + ");
 export function compatible(dataset: Source | undefined, kinds: Kind[]) {

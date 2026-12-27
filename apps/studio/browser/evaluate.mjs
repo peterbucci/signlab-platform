@@ -63,7 +63,7 @@ try {
   await page.getByLabel("Pairing code").fill(await next());
   await btn("Connect Studio").click();
   await title("Experiments").waitFor();
-  await page.locator("#pick").waitFor();
+  await page.getByRole("link", { name: "Desktop motion study", exact: true }).waitFor();
   const original = (await api("experiments")).find((r) => r.name === "Desktop motion study");
   const url = root + "/#experiments/" + original.experiment_id;
   const path = "experiments/" + original.id;
@@ -80,7 +80,7 @@ try {
   );
   await outsider.close();
   await page.goto(url + "/train");
-  await link("Open Evaluate →");
+  await link("Continue to Evaluate →");
   await page.getByText("Review frozen inputs").click();
   await shot("39-evaluation-freeze");
   await signal("STOP");
@@ -128,18 +128,23 @@ try {
   assert.ok(after.slice(0, 2).every((e) => !e.report && !e.evaluation_id));
   await signal("START");
   await link("Experiment overview");
+  await page.getByRole("button", { name: "Experiment actions", exact: true }).click();
+  await page.getByRole("button", { name: "Duplicate", exact: true }).click();
   await page.getByLabel("Experiment name").fill("Independent duplicate");
-  await btn("Duplicate").click();
-  await title("Independent duplicate").waitFor();
+  await btn("Create copy").click();
+  await page
+    .getByRole("link", { name: "Experiment overview" })
+    .filter({ hasText: "Independent duplicate" })
+    .waitFor();
   const fork = (await api("experiments")).find((r) => r.name === "Independent duplicate");
   const copied = "experiments/" + fork.id;
   assert.equal(fork.copied_from, original.id);
   await api(copied + "/evaluate", a.body, 409);
-  await link("Open Model →");
+  await page.locator('.flow a[href$="/model"]').click();
   await page.getByLabel("Seeds", { exact: true }).fill("73");
   await btn("Save configuration").click();
   await page.getByText("Saved version 2", { exact: true }).waitFor();
-  await link("Open Train →");
+  await link("Continue to Train →");
   await page.getByRole("combobox", { name: "Saved configuration" }).selectOption("2");
   await btn("Start training").click();
   await title("Checkpoint registered").waitFor({ timeout: 90000 });
@@ -150,7 +155,7 @@ try {
   assert.notEqual(first.result.checkpoint, second.result.checkpoint);
   for (const key of ["stream_ids", "build", "split", "processed_id", "plan", "architecture"])
     assert.deepEqual(first[key], second[key]);
-  await link("Open Evaluate →");
+  await link("Continue to Evaluate →");
   const b = await start();
   assert.equal(b.body.protocol, a.body.protocol);
   await report();
@@ -200,15 +205,45 @@ try {
   // Revisit the saved reports through Studio, including the compact navigation.
   await page.getByRole("button", { name: "Open menu" }).click();
   await link("Experiments");
-  await page.locator("#pick").waitFor();
+  await page.locator(".item.selected").waitFor();
+  assert.equal(await page.locator(".flow").count(), 0);
+  await page.getByRole("link", { name: "View results for Independent duplicate" }).click();
+  await title("Registration").waitFor();
   assert.equal(await page.locator(".flow a").count(), 7);
+  assert.equal(await page.locator('.flow a[aria-current="step"]').count(), 1);
+  await page.getByRole("button", { name: "Open menu" }).click();
+  await page.locator("#nav").getByRole("link", { name: "Experiments", exact: true }).click();
+  await page.locator(".item.selected").waitFor();
   await shot("47-studio-mobile");
   await page.setViewportSize({ width: 1440, height: 940 });
   await shot("48-studio-dashboard");
+  // Follow the authenticated transitions, including intermediate React commits.
+  const sidebar = await page.locator("#side").elementHandle();
+  const navigation = await page.evaluateHandle(() => {
+    const headings = [];
+    const observer = new MutationObserver((records) => {
+      for (const record of records)
+        for (const node of record.addedNodes)
+          if (node instanceof Element) {
+            const h = node.matches("h1") ? node : node.querySelector("h1");
+            if (h) headings.push(h.textContent);
+          }
+    });
+    observer.observe(document.querySelector(".shell"), { childList: true, subtree: true });
+    return { headings, observer };
+  });
+  await link("Jobs & lineage");
+  await title("Recent jobs").waitFor();
+  await link("Datasets");
+  await page.locator(".registryCount").waitFor();
   await link("Model registry");
   for (const saved of [originalEntry, entry]) {
     await page
-      .getByText("Model · " + saved.selection.model_id, { exact: true })
+      .locator(".list-row")
+      .filter({ hasText: saved.selection.model_id.slice(0, 8) })
+      .click();
+    await page
+      .getByText(saved.selection.model_id, { exact: true })
       .first()
       .waitFor({ state: "attached" });
   }
@@ -223,13 +258,22 @@ try {
   }
   await title("Independent reports").waitFor();
   assert.equal(await page.locator(".compareRows tbody tr").first().locator("td").count(), 2);
+  assert.ok(await sidebar.evaluate((el) => el.isConnected));
+  assert.equal(await page.locator(".shell > header, .topbar").count(), 0);
+  const headings = await navigation.evaluate(({ observer, headings }) => {
+    observer.disconnect();
+    return headings;
+  });
+  assert.ok(!headings.includes("Experiments"), "Unexpected dashboard during navigation");
+  assert.ok(headings.includes("Compare experiments"));
   await shot("50-studio-comparison");
   await page.goto(root + "/#experiments/" + fork.experiment_id + "/evaluate");
-  await link("View registration →");
+  await link("Continue to Register →");
   // The expanded independent report repeats its identity in its own provenance.
   // Verify the visible registration summary, including the pinned checkpoint.
   const registration = async () => {
     await title("Registration").waitFor();
+    await page.getByText("Registered identities", { exact: true }).first().click();
     for (const [label, id] of [
       ["Report", entry.evaluation_id],
       ["Checkpoint", entry.selection.checkpoint_id],
@@ -247,6 +291,54 @@ try {
   await shot("51-studio-registration");
   await link("Jobs & lineage");
   await title("Recent jobs").waitFor();
+  // Check the authenticated, populated production frontend. No new requests to run work.
+  const studyUrl = "#experiments/" + fork.experiment_id;
+  for (const [path, selector] of [
+    ["#experiments", ".experiments .item"],
+    ["#jobs", ".job-panels"],
+    ["#compare", "label.choice"],
+    ["#datasets", ".browser-list .resource"],
+    ["#library", ".browser-list .resource"],
+    ["#camera", ".menuTabs"],
+    ["#plans", ".plans .toolbar"],
+    ["#results", ".comparison"],
+    [studyUrl, 'select[aria-label="Dataset version"]'],
+    [studyUrl + "/extract", ".units"],
+    [studyUrl + "/prepare", ".prepare-action"],
+    [studyUrl + "/model", ".architecture"],
+    [studyUrl + "/train", ".fit-curves"],
+    [studyUrl + "/evaluate", ".score-pair"],
+    [studyUrl + "/register", ".registration .counts"],
+  ]) {
+    await page.goto(root + "/" + path);
+    await page.locator(selector).first().waitFor();
+    for (const [width, height] of [
+      [1920, 1080],
+      [1440, 900],
+      [1280, 800],
+      [1024, 768],
+    ]) {
+      await page.setViewportSize({ width, height });
+      const size = await page.evaluate(() => {
+        const flow = document.querySelector(".flow");
+        return {
+          overflow: document.documentElement.scrollWidth > innerWidth,
+          steps: flow?.children.length,
+          current: flow?.querySelectorAll("[aria-current=step]").length,
+          height: flow?.getBoundingClientRect().height,
+          charts: document.querySelector(".fit-curves")?.getBoundingClientRect().width,
+        };
+      });
+      assert.ok(!size.overflow, path + " overflow at " + width);
+      if (path.startsWith(studyUrl)) {
+        assert.equal(size.steps, 7);
+        assert.equal(size.current, 1);
+        assert.ok(size.height < 80, path + " stage height at " + width);
+      }
+      if (size.charts) assert.ok(size.charts > width * 0.45, "Learning curve area at " + width);
+    }
+  }
+  console.log("Checked 15 populated Studio views at four desktop sizes");
   assert.equal(writes, 0);
   assert.equal((await api(copied + "/evaluate")).entries.length, 2);
   assert.deepEqual(errors, []);

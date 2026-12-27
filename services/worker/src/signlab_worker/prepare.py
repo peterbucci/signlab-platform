@@ -106,7 +106,12 @@ def execute(job: PrepareClaim, recipe: Recipe, report: Progress) -> bytes:
     store0 = LocalStore(base / "managed")
     offer = Offer.model_validate(store0.read_link(req.manifest_id))
     review = offer.development
-    if not review or req.total != len(offer.clips) or req.sample >= req.total:
+    if (
+        not review
+        or req.total != len(offer.clips)
+        or (req.sample is None) != req.direct_build
+        or (req.sample is not None and req.sample >= req.total)
+    ):
         raise ValueError("missing_approval")
     if (
         digest([row.model_dump() for row in recipe.inputs]) != req.binding
@@ -222,7 +227,9 @@ def execute(job: PrepareClaim, recipe: Recipe, report: Progress) -> bytes:
     )
     sample: Preview | None = None
     output = None
-    if req.handler == "preview":
+    # Direct builds run the same per-clip checks before writing or reusing a batch.
+    # Only an explicit preview selects a sample and reports progress for this pass.
+    if req.handler == "preview" or req.direct_build:
         for i in range(req.total):
             if i in eligible:
                 pos = eligible.index(i)
@@ -243,11 +250,12 @@ def execute(job: PrepareClaim, recipe: Recipe, report: Progress) -> bytes:
                     raise ValueError("missing_dense_input")
                 if i == req.sample:
                     sample = result
-            report(i + 1, req.total)
-        if sample is None:
+            if req.handler == "preview":
+                report(i + 1, req.total)
+        if req.handler == "preview" and sample is None:
             raise ValueError("excluded_sample")
-    else:
-        if not req.preview or req.expected != digest(pins.model_dump()):
+    if req.handler == "build":
+        if req.expected != (None if req.direct_build else digest(pins.model_dump())):
             raise ValueError("preview_changed")
         result_batch = batch.build(
             store, plan, projection, progress=lambda done, total: report(done, req.total)

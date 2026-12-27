@@ -1,47 +1,73 @@
-.fit-disclosure {
-  background: #e3f3ee;
-  border-left: 3px solid #147562;
-  padding: 0.85rem 1rem;
-  font-size: 0.92rem;
-  line-height: 1.55;
+/* Keep the charts in the wider column and leave the run picker alongside them. */
+@container (width > 740px) {
+  .study-grid.fit-grid {
+    grid-template-columns: minmax(0, 1fr) 33%;
+  }
 }
-.fit-grid > div,
-.fit-grid section,
-.fit-grid select {
-  min-width: 0;
-  max-width: 100%;
-}
-.fit-grid small {
-  display: block;
-  line-height: 1.5;
-}
-.research .fit-row {
-  display: block;
-  text-align: left;
-  white-space: normal;
+.training-setup select {
   width: 100%;
-  padding: 0.7rem 0.85rem;
-  line-height: 1.45;
-  color: #183f45;
 }
-.research .fit-row[aria-pressed="true"] {
-  background: #e3f3ee;
-  border-color: #007360;
+.setup-summary {
+  display: grid;
+  grid-template-columns: minmax(max-content, 1fr) 1.4fr minmax(max-content, 0.75fr);
+  padding: 12px 14px;
+  border-radius: 6px;
+  background: var(--paper);
 }
-.fit-table {
-  overflow: auto;
-  max-height: 19rem;
+.setup-summary > div {
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: start;
+  justify-content: end;
+  gap: 0;
+  padding: 0 12px 0 0;
 }
-.fit-table table {
-  font-size: 0.84rem;
-  border-collapse: collapse;
-  width: 100%;
+.setup-summary > div + div {
+  border-left: 1px solid var(--line);
+  padding-inline-start: 12px;
+}
+.setup-summary dt {
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 400;
+}
+.setup-summary dd {
+  font-size: 20px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.setup-summary.long-seeds {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.setup-summary.long-seeds .setup-seeds {
+  grid-area: 2 / 1 / 3 / -1;
+  margin-top: 10px;
+  padding: 10px 0 0;
+  border-left: none;
+  border-top: 1px solid var(--line);
+  flex-direction: column;
+}
+.setup-summary.long-seeds dd {
+  overflow-wrap: normal;
+}
+.long-seeds .setup-seeds dd {
+  font-size: 14px;
+}
+@container (max-width: 400px) {
+  .setup-seeds dd {
+    font-size: 15px;
+  }
+}
+.training-note,
+.fit-report small {
+  display: block;
+}
+.fit-report .fit-table table {
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
 .fit-table td,
 .fit-table th {
-  border-bottom: 1px solid var(--edge);
-  padding: 0.5rem;
   text-align: right;
   white-space: nowrap;
 }
@@ -71,7 +97,7 @@
 }
 .fit-curves {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr));
   gap: 0.8rem;
   margin-top: 0.85rem;
 }
@@ -94,10 +120,4 @@
 .fit-curves text {
   font-size: 11px;
   fill: #334f52;
-}
-.fit-grid .job-panels {
-  grid-template-columns: 1fr;
-}
-.fit-grid .job-detail {
-  min-width: 0;
 }

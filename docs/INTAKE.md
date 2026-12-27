@@ -21,19 +21,19 @@ python tools/studio.py pair
 ```
 
 1. Open [Experiments](http://127.0.0.1:5180/#experiments). Enter the private five-minute
-   code. Create **Hand motion baseline**. Studio saves a named, empty first revision.
+   code. Create **Hand motion baseline**. Studio saves a named, editable draft.
 2. Open **Datasets**. Check the dry runs for Motion study raw and Motion study video.
    Each contains eight distinct inputs and one repeated file. Inspect approval, grouping
    coverage and class counts. Register both. Repeating inspection or registration uses
    the same version identity. No job starts here.
 3. Return to **Experiments**, reopen the baseline and choose Motion study raw. Choose
-   Hands, save a revision and choose **Register landmarks**. Pose is unavailable.
+   **Save and continue**, then select Hands and choose **Register landmarks**. Pose is unavailable.
    Each of the eight sequences contains 48 generated frames of float32 coordinates.
    The worker validates and normalizes their layout. These are test inputs with no
    measured timing, camera, signer performance or handedness.
-4. Review the receipt, clip and stream IDs. Reload and duplicate the experiment. The
+4. Review the receipt, clip and stream IDs. Reload and use **Experiment actions → Duplicate**. The
    copy keeps the verified IDs with no new extraction. The original is unchanged.
-5. In the copy select Motion study video, Hands and Pose. Save and start extraction.
+5. In the copy select Motion study video and save. On Extract select Hands and Pose, save and start extraction.
    Open Jobs & lineage or follow the embedded monitor. Cancel and confirm, then retry.
    Refresh during execution. The experiment URL identifies the same saved revision's
    workspace and returns to the latest saved state without an automatic submission.
@@ -129,8 +129,10 @@ in FastAPI or incoming media endpoint is required.
 | --- | --- |
 | Worker offer and paired `GET /monitor/datasets` | One raw version per manifest, separate features and batches, aggregate provenance and eligibility. Pending dry runs have no version ID. |
 | `POST /monitor/datasets` | Promote an operator-reviewed digest once, independent of preprocessing. |
-| Paired `GET` and `POST /monitor/experiments` | List current revisions, save with a prior revision check or copy to a new identity. Versions, stream choices and reused batch IDs are immutable per revision. |
-| `POST /monitor/experiments/{revision}/extract` | Explicit idempotent leased job. Reuse an existing compatible batch without queueing. Each deliberate retry after failure or cancellation has its own job ID. |
+| Paired `GET` and `POST /monitor/experiments` | List the current draft or frozen revision of each experiment. Save draft inputs with a prior-token check or copy to a new identity. |
+| `POST /monitor/experiments/{experiment_id}/rename` | Edit the display name independently, with a previous-name check. |
+| `GET /monitor/experiment-revisions` | Read every frozen Studio revision, including historical results. |
+| `POST /monitor/experiments/{revision}/extract` | Freeze the current draft and submit an explicit idempotent leased job. Reuse an existing compatible batch without queueing. Each deliberate retry after failure or cancellation has its own job ID. |
 | Worker `/queue/{job}/publish` and `/failed-clips` | Hash and verify the bounded receipt and each pinned stream before the final lease check. Register all units together, or record failed ordinals with no batch. |
 
 The worker processes one job at a time on one CPU with 768 MiB and 128 process/thread
@@ -148,3 +150,15 @@ Keep #110 open through corrected v2 preparation, versioned model configuration, 
 splits, seed-specific training, evaluation and registration. Require a verified complete
 Dense + Attention path with no manual transfers, plus a compatible configuration fork,
 before accepting the lifecycle. The sealed independent dataset stays closed.
+
+### Drafts and existing revisions
+
+Migration 012 adds a separate editable draft per experiment. Saving inputs rotates an
+optimistic concurrency token, not the research revision number. Starting extraction or
+explicitly reusing a verified batch freezes those inputs as an immutable revision.
+Changing frozen inputs starts another draft; prior outputs remain pinned to their
+original IDs. Rename updates only experiment metadata. Duplicate creates a separate
+experiment and may inherit compatible verified work. Existing revisions (including
+unused legacy revisions) are retained without rewriting, renumbering or deletion.
+Revision history, the model registry and Compare read previous frozen revisions.
+Apply the migration in an isolated rehearsal before upgrading an existing owner stack.

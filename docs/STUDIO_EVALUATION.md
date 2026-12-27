@@ -25,12 +25,12 @@ or Linux host. Leave the named volumes and existing credentials intact. See the
    development** once. In **Experiments**, name a new experiment, select that version
    and **Hands**, save and choose **Register landmarks**. This route verifies 21
    generated hand sequences. No footage or manual intermediate transfers are needed.
-2. Preview and build **A · Corrected desktop v2** in [Prepare](PREPARE.md). A short
+2. Build **A · Corrected desktop v2** in [Prepare](PREPARE.md). A short
    sequence is excluded, leaving 15 training and five validation clips. In Model save
    Dense + Attention 459 with a 12 epoch limit and seed 42. In [Train](TRAIN.md)
    submit this saved version. Inspect actual validation curves and the registered
    checkpoint. Registration never enables a camera session or weight export.
-3. Follow **Open Evaluate** from that run. Inspect the run, plan, vocabulary, split,
+3. Follow **Continue to Evaluate** from that run. Inspect the run, plan, vocabulary, split,
    checkpoint and dataset digests. Choose **generated-a**. Approve this protocol
    and select **Freeze and evaluate**. Refresh or open Jobs & lineage. Attempt
    recovery retains the frozen selection. The worker loads the existing graph

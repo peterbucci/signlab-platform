@@ -1,218 +1,138 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Icon, type Glyph } from "../../app/Icon";
-import { type Study, type Source } from "./records";
+import { Icon } from "../../app/Icon";
+import { type Study, type Source, steps } from "./records";
 import { progress } from "./progress";
-import { Workflow } from "./Workflow";
+import "./dashboard.css";
 
-function Mesh() {
-  return (
-    <svg
-      aria-hidden="true"
-      className="mesh"
-      viewBox="0 0 360 220"
-      preserveAspectRatio="xMidYMid slice"
-    >
-      {Array.from({ length: 15 }, (_, i) => (
-        <path
-          key={i}
-          d={
-            "M-12 " +
-            (205 + i * 4) +
-            " C115 " +
-            (202 - i * 16) +
-            " 130 " +
-            (18 + i * 17) +
-            " 245 " +
-            (46 + i * 8) +
-            " S368 0 400 4"
-          }
-          fill="none"
-          stroke="#76d9bb"
-          opacity={0.18 + i * 0.033}
-          strokeWidth="1.35"
-        />
-      ))}
-      <g fill="#ffd097" stroke="#13463e" strokeWidth="3">
-        {[46, 102, 158].map((cy) => (
-          <circle key={cy} cx="245" cy={cy} r="6" />
-        ))}
-      </g>
-    </svg>
-  );
-}
-const resources: [Glyph, string, string, string][] = [
-  ["db", "Datasets", "Choose a registered version", "#datasets"],
-  ["cube", "Model registry", "Browse private checkpoints", "#library"],
-  ["cam", "Camera lab", "Open local recognition tools", "#camera"],
+const stageNames = [
+  "Dataset",
+  "Extraction",
+  "Preprocessing",
+  "Model",
+  "Training",
+  "Evaluation",
+  "Registration",
 ];
+const readyLabels = [
+  "Ready to select a dataset",
+  "Ready for extraction",
+  "Ready for preprocessing",
+  "Ready to configure a model",
+  "Ready for training",
+  "Ready for evaluation",
+  "Ready for registration",
+];
+
+function workflowLabel(step: ReturnType<typeof progress>) {
+  if (step.done === steps.length) return "Completed";
+  if (step.status === "Ready") return readyLabels[step.step] ?? step.action;
+  if (step.status === "Configure") return "Configure extraction";
+  return `${stageNames[step.step] ?? step.action} ${step.status.toLowerCase()}`;
+}
+
 export function Dashboard({
   items,
   current,
   sources,
   create,
+  busy,
   children,
 }: {
   items: Study[];
   current?: Study;
   sources: Source[];
+  busy?: boolean;
   create?: () => void;
   children?: ReactNode;
 }) {
-  const next = current && progress(current);
+  const [search, filter] = useState("");
+  const rows = items
+    .map((item) => ({
+      item,
+      step: progress(item),
+      source: sources.find((s) => s.id && s.id === item.version_id),
+    }))
+    .filter(({ item, source }) =>
+      [item.name, source?.dataset].join(" ").toLowerCase().includes(search.trim().toLowerCase()),
+    );
   return (
     <>
       <div className="heading between">
-        <div>
-          <div className="eyebrow">Private workspace</div>
-          <h1>Experiments</h1>
-          <p className="lead">
-            {create
-              ? "Choose an experiment to resume its workflow."
-              : "Connect to load your private experiments and resources."}
-          </p>
+        <h1>Experiments</h1>
+        <div className="vrow">
+          <button className="primary" disabled={!create || busy} onClick={create}>
+            <Icon name="plus" />
+            New experiment
+          </button>
         </div>
-        <button className="btn primary" disabled={!create} onClick={create}>
-          <Icon name="plus" />
-          New experiment
-        </button>
       </div>
-      <div className="hero">
-        <Mesh />
-        <div className="stack">
-          {current && next ? (
-            <>
-              <div>
-                <div className="eyebrow">
-                  EXP-{current.experiment_id.slice(0, 8)} · {next.done} of 7 complete ·{" "}
-                  {next.status}
+      {children ?? (
+        <div className="box experiments">
+          <div className="between">
+            <h2>All experiments ({items.length})</h2>
+            <input
+              type="search"
+              aria-label="Filter experiments"
+              placeholder="Filter by name or dataset"
+              value={search}
+              onChange={(e) => filter(e.target.value)}
+            />
+          </div>
+          {rows.map(({ item, step, source }) => {
+            const action =
+              step.done === steps.length
+                ? "View results"
+                : step.status === "Blocked"
+                  ? "Review"
+                  : "Resume";
+            const completed = `${step.done} of ${steps.length} stages complete`;
+            return (
+              <div className={"item" + (current === item ? " selected" : "")} key={item.id}>
+                <div className="experiment-identity">
+                  <a href={"#experiments/" + item.experiment_id}>{item.name}</a>
+                  <small>
+                    {source?.dataset ?? "Choose a dataset"}
+                    {item.draft ? " · Draft" : ""}
+                  </small>
+                  {source?.origin === "synthetic" && (
+                    <span className="tag experiment-origin">Synthetic data</span>
+                  )}
                 </div>
-                <h2>{current.name}</h2>
-                <p>
-                  {next.done === 7
-                    ? "View the registered checkpoint and independent report."
-                    : next.hint}
-                </p>
-              </div>
-              <div className="vrow">
-                <a className="btn" href={next.href}>
-                  {next.done === 7
-                    ? "Review registration"
-                    : "Continue to " + (next.step === 2 ? "preprocessing" : next.action)}
-                  <Icon name="arrow" />
-                </a>
-                <a className="btn secondary" href={"#experiments/" + current.experiment_id}>
-                  View lineage
-                </a>
-              </div>
-            </>
-          ) : (
-            <>
-              <div>
-                <div className="eyebrow">Guided workflow · Seven stages</div>
-                <h2>{create ? "Start your first experiment" : "Your experiment workspace"}</h2>
-                <p>
-                  {create
-                    ? "Name your experiment and choose a registered dataset."
-                    : "From raw landmarks to a registered model, keep each step linked to its inputs."}
-                </p>
-              </div>
-              <div className="vrow">
-                {create ? (
-                  <a className="btn" href="#datasets">
-                    Choose a dataset
-                    <Icon name="arrow" />
-                  </a>
-                ) : (
-                  <a className="btn" href="#plans">
-                    Explore feature plans
-                    <Icon name="arrow" />
-                  </a>
-                )}
-                <a className="btn secondary" href="#grid">
-                  View research
+                <div className="experiment-workflow" data-status={step.status}>
+                  <strong>{workflowLabel(step)}</strong>
+                  <progress
+                    className="experiment-progress"
+                    value={step.done}
+                    max={steps.length}
+                    aria-label={`Workflow progress for ${item.name}`}
+                    aria-valuetext={completed}
+                  />
+                  <small>{completed}</small>
+                  {step.status === "Blocked" && (
+                    <small className="experiment-blocked">{item.preparationBlock}</small>
+                  )}
+                </div>
+                <a
+                  className="btn"
+                  href={step.href}
+                  aria-label={
+                    (action === "View results" ? "View results for " : action + " ") + item.name
+                  }
+                >
+                  {action} <Icon name="arrow" />
                 </a>
               </div>
-            </>
-          )}
-        </div>
-      </div>
-      <Workflow item={current} />
-      <div className="cols">
-        <div className="box">
-          {children ?? (
-            <>
-              <div className="between">
-                <h2>
-                  All experiments <small>({items.length})</small>
-                </h2>
-                <a href="#compare">Compare runs</a>
-              </div>
-              {items.length === 0 && (
-                <p>
-                  No saved experiments yet. Use New experiment to get started. For generated
-                  development inputs, run <code>python tools/studio.py prepare-fixtures</code> and
-                  review the sources in Datasets.
-                </p>
-              )}
-              {items.map((item, index) => {
-                const step = progress(item);
-                const source = sources.find((s) => s.id !== null && s.id === item.version_id);
-                return (
-                  <a
-                    key={item.id}
-                    href={"#experiments/" + item.experiment_id}
-                    className={"item" + (item === current ? " selected" : "")}
-                  >
-                    <span className="num">{String(index + 1).padStart(2, "0")}</span>
-                    <span>
-                      <strong>{item.name}</strong>
-                      <small>
-                        {source?.dataset ?? "Choose a dataset"} · v{item.revision} · {step.action}
-                      </small>
-                    </span>
-                    <span
-                      className={
-                        "pill " +
-                        (step.done === 7 ? "good" : step.status === "Failed" ? "bad" : "info")
-                      }
-                    >
-                      {step.status}
-                    </span>
-                  </a>
-                );
-              })}
-            </>
-          )}
-        </div>
-        <div className="stack">
-          <div className="box">
-            <div className="between">
-              <h2>Use existing resources</h2>
-            </div>
-            {resources.map(([icon, name, description, href]) => (
-              <a key={href} className="item" href={href}>
-                <span className="num">
-                  <Icon name={icon} />
-                </span>
-                <span>
-                  <strong>{name}</strong>
-                  <small>{description}</small>
-                </span>
-                <Icon name="arrow" />
-              </a>
-            ))}
-          </div>
-          <div className="box stack">
-            <div className="eyebrow">Reviewed validation · #100</div>
-            <h2>Models × inputs</h2>
-            <p>
-              Compare the seven architectures across three landmark layouts on the development
-              split.
+            );
+          })}
+          {!rows.length && (
+            <p role="status">
+              {items.length
+                ? "No experiments match your filter."
+                : "Create your first experiment to select a dataset."}
             </p>
-            <a href="#grid">Explore the study →</a>
-          </div>
+          )}
         </div>
-      </div>
+      )}
     </>
   );
 }

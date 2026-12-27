@@ -26,6 +26,7 @@ CMD ["python", "-m", "tools.catalog"]
 FROM base AS test
 ENV MYPYPATH=/contracts:/repo/packages/storage/src
 RUN uv sync --locked --no-cache
+COPY packages/storage/migrations/ /repo/packages/storage/migrations/
 COPY services/api/tests/ tests/
 RUN ruff check --config pyproject.toml src tests && ruff format --check --config pyproject.toml src tests \
     && mypy src tests && python -m pytest -q
