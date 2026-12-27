@@ -104,7 +104,7 @@ before inference. Six missing-hand frames closed a ten-sample clip without addin
 A 100 ms gap preserved recording while 100.001 ms reset it. Two closely spaced signs finalized
 at frames 12 and 29 with identical classifier inputs in both modes. Delaying the second reply
 beyond the presentation deadline suppressed it in both. Use the
-[attempt review](../../apps/demo/README.md#review-a-missed-or-incorrect-gesture) to look for these
+[attempt review](../how-to/test-recognition-accuracy.md#review-a-missed-or-incorrect-gesture) to look for these
 patterns in a new guided session. An old aggregate summary cannot recover the underlying frames.
 
 ### Single-hand desktop mode for run 459
@@ -237,9 +237,23 @@ Benchmark build `sha256:b502e81ee4f2d63c7c8aee722ee9de8a72878d4268608b64f4b5e59f
 preceded minor edits to interface copy. The primary manifest digest was
 `sha256:a2277b8cd4f7f738080594977e59b9942dc31d456e0d00b365287325c14c2954`.
 
-Use the [development comparison](../../apps/demo/README.md#compare-a-recording-across-installed-models)
+Use the [development comparison](../how-to/replay-saved-gestures.md#compare-installed-models)
 on reviewed sessions to assess misses, accuracy and presentation latency. This timing check alone
 cannot rank the three classifiers or establish release readiness.
+
+### Scripted delays and stalls
+
+The synthetic replay tests for [#16](https://github.com/peterbucci/signlab-platform/issues/16)
+retain both signs with identical boundaries during a 380 ms classification. At 520 ms the first
+decision expires, a retry appears and the second sign remains intact. Simulated 150 and 250 ms
+stalls during onset, motion or settling each cost one sign and prompt a retry. These results
+describe the scripted workload only. Real signing still needs annotated evaluation.
+
+The [#15](https://github.com/peterbucci/signlab-platform/issues/15) baseline exposed two failures. A
+380 ms classification of the first sign discarded one outstanding landmark reply and seven new
+frames. The session missed the second sign. A 150 ms stall at onset produced a late unmatched
+prediction. The tests also exercise seeded jitter, occlusion, dropped frames, the 100 and 101 ms gap
+boundary and stalls at onset, during motion and while settling.
 
 ### Hand-only trial (#43)
 
