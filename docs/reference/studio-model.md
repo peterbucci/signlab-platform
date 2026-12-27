@@ -28,7 +28,7 @@ runnable ID. The original checkpoints, bindings, names and historical schedules 
 in the archive. All seven presets have offline CPU evidence. Every graph requires a
 complete clip. Even causal layers receive features computed from the entire clip.
 Any new browser export needs separate review under #77. The earlier
-[Dense candidate](../research/browser-candidate.md) has its own evidence.
+[Dense candidate](https://github.com/peterbucci/signlab-research/blob/main/studies/browser-candidate.md) has its own evidence.
 
 The [validated loop](../../services/worker/src/signlab_worker/training/fit.py) uses
 Adam at 0.0003, batch size 32 and patience 8 on validation accuracy. Studio fixes

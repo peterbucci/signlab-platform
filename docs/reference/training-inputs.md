@@ -3,7 +3,7 @@
 The files the desktop training worker accepts. To review a split and start a fit, see
 [Train with the worker](../how-to/train-with-the-worker.md).
 
-Create a private [reviewed source manifest](../research/centering-protocol.md#prepare-a-development-run-with-explicit-session-ids)
+Create a private [reviewed source manifest](#source-manifest-with-explicit-sessions)
 from an approved dataset. The audit produces one [input manifest](../../services/worker/src/signlab_worker/training/inputs.py)
 per feature plan in the format below. Only the exact generated fixture can train without a receipt.
 Only use observations cleared for training. Exclude sealed labels and records **before**
@@ -25,7 +25,7 @@ The worker rejects unknown fields, test partitions, duplicate IDs, duplicate fil
 byte-identical observations with different NPY encodings. Limits are 8 MB per manifest,
 10,000 samples and 2 MiB per artifact.
 
-The [PopSign development projection](../research/centering-protocol.md#reproduce-the-popsign-development-comparison)
+The [PopSign development projection](../how-to/train-with-the-worker.md#prepare-popsign-clips)
 has a distinct review format (`signlab-centering-popsign/1`) and training format
 (`signlab-desktop-popsign/1`). Its `popsign-signer-v1` split groups every clip from a
 verified provider signer together. Session IDs must remain null. Original source clips
@@ -36,3 +36,22 @@ links. Supply NPY v1/v2, float32, (N, 21, 3), unmirrored image XYZ, at least ten
 in capture order. Input hashes are checked before preprocessing. Cached features, object arrays,
 padding and implicit splits are unsupported. Keep the input manifest, raw sources and split
 version immutable. A new plan needs its own projection, even when raw clips stay the same.
+
+## Source manifest with explicit sessions
+
+Review permissions, provenance, identity, group membership and duplicate sources before you write
+this file. The worker checks that the records and hashes agree. It cannot verify who signed or
+establish consent. Never relabel the synthetic example as participant data.
+
+Use the `<artifact_id>.npy` files and ordered `samples` described above, with these changes.
+
+| Scope | Required fields |
+| --- | --- |
+| Root | `format` = `signlab-centering-development/1`, `purpose` = `development`, immutable `dataset_id`, `split_id`, `review_id`, `label_order`, `samples`. Omit `plan`. |
+| Each clip | `artifact_id`, `sha256`, `label`, `partition` (train or validation), globally scoped `signer_id`, `session_id`, parent `recording_id`. |
+| Source review per clip | `source_manifest_sha256`, `origin` (licensed or participant), `permission_id`, `permitted_use` = `training`. Use lowercase SHA-256 hex. |
+| Hand source per clip | For #75 use `route` = `primary-hand` with `pose` = `present` or `missing`. For the separate hand import use `route` = `raw-hand` and omit `pose`. |
+
+Unknown purposes, duplicate IDs or content, and overlapping signers, sessions or parent recordings
+are rejected before short clips are excluded. Each clip needs at least ten observations, and all
+five signs must remain on both sides of the split. Missing pose does not disqualify a hand track.

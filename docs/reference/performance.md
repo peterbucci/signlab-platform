@@ -4,7 +4,7 @@ An additional missed gesture under normal load blocks release. The browser must 
 
 This page defines the benchmark's workloads, the fields in a report and the proposed release
 budgets. To collect a report, [run the browser benchmark](../how-to/benchmark-the-browser.md).
-For past measurements, see the [performance history](../records/performance-history.md).
+For past measurements, see the [performance history](https://github.com/peterbucci/signlab-research/blob/main/records/performance-history.md).
 
 ## Workloads
 
@@ -28,7 +28,7 @@ Only the benchmark build enables the full timing recorder. The guided test count
 
 ## Proposed release budgets
 
-Use a pinned reference device, browser and production build. Test the same 640 × 480, native 30 FPS workload first with the generated camera, then with approved hand-containing video. Use one hand on CPU and one desktop model at a time. The [desktop limits](../../apps/demo/benchmark/qualification.v2.json) preserve the earlier 95% throughput and 1.5-frame gap targets at the new cadence. Keep [historical 20 FPS reports](../records/performance-history.md#historical-reference-scorecard-at-20-fps) separate. Record failures before changing any target.
+Use a pinned reference device, browser and production build. Test the same 640 × 480, native 30 FPS workload first with the generated camera, then with approved hand-containing video. Use one hand on CPU and one desktop model at a time. The [desktop limits](../../apps/demo/benchmark/qualification.v2.json) preserve the earlier 95% throughput and 1.5-frame gap targets at the new cadence. Keep [historical 20 FPS reports](https://github.com/peterbucci/signlab-research/blob/main/records/performance-history.md#historical-reference-scorecard-at-20-fps) separate. Record failures before changing any target.
 
 | Measurement | Target |
 | --- | --- |

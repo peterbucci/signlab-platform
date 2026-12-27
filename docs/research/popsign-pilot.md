@@ -24,17 +24,17 @@ train one private reference model.
 
 This audit uses existing aggregate evidence. It does not establish current file
 availability, permission for a new use or a live Studio registration.
-The [#108 inventory](../records/2026-12-22-stabilization.md) verified 4,339 clip records, 8,678 streams,
+The [#108 inventory](https://github.com/peterbucci/signlab-research/blob/main/records/2026-12-22-stabilization.md) verified 4,339 clip records, 8,678 streams,
 both feature batches and 3,182 development input digests. A fresh private check
 requires approval.
 
 | Evidence | Decision for the pilot |
 | --- | --- |
-| [#75 PopSign ASL v1.0](popsign-dataset.md) | Preserve Georgia Institute of Technology and Deaf Professional Arts Network attribution under CC BY 4.0 and the automated filtering record. The extraction receipt alone covers extraction. Use only the approved development projection of the existing primary hands. No video, pose extraction or rescanning the full collection. |
-| [#66 development review](centering-protocol.md) and [#25 split](https://github.com/peterbucci/signlab-platform/issues/25) | Candidate licensed training review and frozen `popsign-signer-v1` receipt. Keep the provider assignments, row order, clip and content identities. Session and full parent recording IDs are unknown. A signer is the grouping unit. |
-| [#99 corrected A cache and published digests](classifiers-results.md#reproduction-identifiers) | First choice for direct reuse after identity, permission and tensor checks. Verify the reviewed source manifest, receipt, ordered rows, plan, implementation, cache version and feature bytes. A valid catalog index alone cannot satisfy a managed training binding. |
-| [#76](landmarks-results.md) and [#100](classifiers-by-inputs-results.md) | Preserve the 2,475 training and 693 matched validation study separately. Substituting that cohort would change both membership and the scientific question. |
-| [Historical evidence](../records/2026-12-22-stabilization.md) | Keep the 464 archive records, legacy sequences and old checkpoints for provenance. The 310 historical sequences lack verified grouping. Exclude prior weights, participant recordings and camera sessions. |
+| [#75 PopSign ASL v1.0](https://github.com/peterbucci/signlab-research/blob/main/data/popsign-dataset.md) | Preserve Georgia Institute of Technology and Deaf Professional Arts Network attribution under CC BY 4.0 and the automated filtering record. The extraction receipt alone covers extraction. Use only the approved development projection of the existing primary hands. No video, pose extraction or rescanning the full collection. |
+| [#66 development review](https://github.com/peterbucci/signlab-research/blob/main/studies/centering-protocol.md) and [#25 split](https://github.com/peterbucci/signlab-platform/issues/25) | Candidate licensed training review and frozen `popsign-signer-v1` receipt. Keep the provider assignments, row order, clip and content identities. Session and full parent recording IDs are unknown. A signer is the grouping unit. |
+| [#99 corrected A cache and published digests](https://github.com/peterbucci/signlab-research/blob/main/studies/classifiers-results.md#reproduction-identifiers) | First choice for direct reuse after identity, permission and tensor checks. Verify the reviewed source manifest, receipt, ordered rows, plan, implementation, cache version and feature bytes. A valid catalog index alone cannot satisfy a managed training binding. |
+| [#76](https://github.com/peterbucci/signlab-research/blob/main/studies/landmarks-results.md) and [#100](https://github.com/peterbucci/signlab-research/blob/main/studies/classifiers-by-inputs-results.md) | Preserve the 2,475 training and 693 matched validation study separately. Substituting that cohort would change both membership and the scientific question. |
+| [Historical evidence](https://github.com/peterbucci/signlab-research/blob/main/records/2026-12-22-stabilization.md) | Keep the 464 archive records, legacy sequences and old checkpoints for provenance. The 310 historical sequences lack verified grouping. Exclude prior weights, participant recordings and camera sessions. |
 
 ## Exact development population
 
@@ -82,7 +82,7 @@ Only metadata was exercised. The projected feature tensor alone would occupy
    rejection, cancellation, restart and cache checks. No private mount.
 2. Request owner approval for read-only verification of the development-only
    manifest, licensed review, split receipt, primary hands and A cache. Reconcile
-   [all #99 pins](classifiers-results.md#reproduction-identifiers) before scheduling.
+   [all #99 pins](https://github.com/peterbucci/signlab-research/blob/main/studies/classifiers-results.md#reproduction-identifiers) before scheduling.
    Stop on scope, count or hash discrepancies. Preserve all originals. Seek
    separate permission for any new access, permission change or derivative.
 3. Reuse the exact verified features when possible. If only the cache format is
@@ -95,7 +95,7 @@ Only metadata was exercised. The projected feature tensor alone would occupy
    (`dense-459-v1`) configuration. Use seed 42, Adam 0.0003, batch 32, at most
    30 epochs, patience eight and the earliest highest validation accuracy.
    Keep Studio's single CPU thread, one active fit, 3 GiB and 30-minute deadline.
-   Record runtime differences from the [offline comparison](classifiers-protocol.md).
+   Record runtime differences from the [offline comparison](https://github.com/peterbucci/signlab-research/blob/main/studies/classifiers-protocol.md).
    The new run is a reproducibility check with no target accuracy.
 5. Reopen and inspect version IDs, hashes, split, run, attempts, curves, best
    epoch and private checkpoint. Expect zero new extraction jobs, zero feature

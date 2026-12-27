@@ -50,15 +50,24 @@ export function PageLink({
 }
 
 const repository = "https://github.com/peterbucci/signlab-platform";
+const research = "https://github.com/peterbucci/signlab-research";
 
-export function SourceLink({ file, children }: { file?: string; children: string }) {
+export function SourceLink({
+  file,
+  study,
+  children,
+}: {
+  file?: string;
+  study?: string;
+  children: string;
+}) {
+  const href = study
+    ? research + "/blob/main/" + study
+    : file
+      ? repository + "/blob/main/docs/" + file
+      : repository;
   return (
-    <a
-      className="btn"
-      href={file ? repository + "/blob/main/docs/" + file : repository}
-      target="_blank"
-      rel="noopener noreferrer"
-    >
+    <a className="btn" href={href} target="_blank" rel="noopener noreferrer">
       {children} <span aria-hidden="true">↗</span>
     </a>
   );

@@ -16,7 +16,7 @@ no independent human-reviewed boundaries, so its results cannot qualify a device
 
 The [first desktop card](../benchmarks/device-v2.json) covers the default Dense model on a
 generated 30 FPS camera. It stays on **hold**. One cold pass missed the p95 frame-gap
-limit. The [timing report](../records/performance-history.md#desktop-timing-with-the-guided-test-available)
+limit. The [timing report](https://github.com/peterbucci/signlab-research/blob/main/records/performance-history.md#desktop-timing-with-the-guided-test-available)
 records a separate repeat and the gaps in the evidence.
 
 The [proposed desktop thresholds](../../apps/demo/benchmark/qualification.v2.json) retain
@@ -45,7 +45,7 @@ version, failing step and observed fallback. An unsupported canvas or missing br
 leaves a coverage gap. Passing this check says nothing about native camera permission,
 sustained throughput or accuracy.
 
-Firefox and WebKit have [known limits on Windows](../records/performance-history.md#initial-windows-limitations).
+Firefox and WebKit have [known limits on Windows](https://github.com/peterbucci/signlab-research/blob/main/records/performance-history.md#initial-windows-limitations).
 
 ## Measure the selected profile
 

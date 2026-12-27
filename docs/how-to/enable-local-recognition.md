@@ -61,7 +61,7 @@ npm run demo -- --comparison-root="<export-directory>" --task-root="<task-direct
 ## Choose a model
 
 The launcher offers installed exports in this order and selects the first one available. The
-[original experiments](../records/migration.md#what-is-available-immediately) used the same
+[original experiments](https://github.com/peterbucci/signlab-research/blob/main/records/migration.md#what-is-available-immediately) used the same
 repeatedly inspected clip split. The desktop feedback sessions were separate and uncontrolled. Their
 counts help choose a starting point and cannot predict performance for a new signer.
 
@@ -86,7 +86,7 @@ models share.
 ## Try the retrained model
 
 Dense + Attention v2 (seed 42) is an optional comparison in **Live Recognition**. Follow the
-[private export and verification steps](../research/browser-candidate.md) to obtain a
+[private export and verification steps](https://github.com/peterbucci/signlab-research/blob/main/studies/browser-candidate.md) to obtain a
 reviewed bundle and its manifest SHA-256. From `apps/demo`, supply both values at startup.
 
 ```powershell

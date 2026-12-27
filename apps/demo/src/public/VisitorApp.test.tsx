@@ -133,6 +133,10 @@ describe("visitor navigation", () => {
           "href",
           "https://github.com/peterbucci/signlab-platform/blob/main/docs/reference/performance.md",
         );
+        expect(screen.getByRole("link", { name: "Read the study" })).toHaveAttribute(
+          "href",
+          "https://github.com/peterbucci/signlab-research/blob/main/studies/classifiers-by-inputs-results.md",
+        );
       }
     }
     expect(screen.getByRole("link", { name: "View source" })).toHaveAttribute(

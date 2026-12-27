@@ -101,7 +101,7 @@ sources upstream. The following example illustrates a pending review and cannot 
 
 ## Process PopSign without keeping the videos
 
-The [five-sign report](../research/popsign-dataset.md) records the licensed replacement collection,
+The [five-sign report](https://github.com/peterbucci/signlab-research/blob/main/data/popsign-dataset.md) records the licensed replacement collection,
 quality review, retained coverage, costs and limitations. The selection reads only cached assets.
 
 The [PopSign runner](../../tools/popsign_landmarks.py) uses the official

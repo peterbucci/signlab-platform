@@ -100,7 +100,7 @@ group runs when present. An ungrouped record has its own experiment. The 464 row
 457 succeeded, six failed and one historical running. No importer creates work.
 
 The three pinned Studio reports cover architecture, landmarks and the model-by-input
-grid. They remain development evidence, including the [model comparison limitations](../research/classifiers-by-inputs-results.md).
+grid. They remain development evidence, including the [model comparison limitations](https://github.com/peterbucci/signlab-research/blob/main/studies/classifiers-by-inputs-results.md).
 The legacy `mamba` key identified a dense network. Historical data used a repeatedly
 inspected split. Neither the archive nor a reviewed validation report establishes
 independent or live accuracy. Changing a reviewed report requires explicit fingerprint
