@@ -1,6 +1,6 @@
 # Comparing seven classifiers on the same hand movements
 
-[Results and decision](classifiers-results.md) · [Seven model definitions](../ARCHITECTURES.md) · [Story #99](https://github.com/peterbucci/signlab-platform/issues/99)
+[Results and decision](classifiers-results.md) · [Seven model definitions](../reference/classifiers.md) · [Story #99](https://github.com/peterbucci/signlab-platform/issues/99)
 
 Which classifier should stay fixed when [#76](https://github.com/peterbucci/signlab-platform/issues/76)
 adds landmarks? This experiment changes only the architecture. It compares one specified
@@ -20,7 +20,7 @@ one recording, never an inferred session. We cannot independently check parent-s
 
 Each example starts and ends at the original isolated clip boundaries. No live detector
 chooses a validation window. Use the longest reliable primary-hand track from #75 with at
-least ten complete observations. [Feature plan A](../FEATURE_PLANS.md) resamples by observed
+least ten complete observations. [Feature plan A](../reference/feature-plans.md) resamples by observed
 index to 30 rows, subtracts wrist XYZ from each of 21 landmarks, scales and smooths,
 then appends velocity. The result is 30 × 126 float32 values. All normalization uses the
 current clip. No population statistics are fitted. Only the training partition updates weights.
@@ -28,7 +28,7 @@ The class order is **Hello, No, Please, Thank you, Yes**.
 
 ## Frozen comparison
 
-- Use each default [#98 preset](../ARCHITECTURES.md) once per seed, in registry order.
+- Use each default [#98 preset](../reference/classifiers.md) once per seed, in registry order.
   Repeat for 42, 43 and 44, with identical training permutations within a seed. No search,
   augmentation, warm start or historical weights. The [#66](centering-results.md) trial
   motivated the Dense + Attention reference. All 21 fits start fresh.

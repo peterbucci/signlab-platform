@@ -63,7 +63,7 @@ validation only. It binds the selection digest and the ordered, reviewed rows to
 review ID. The audit checks signer and clip overlap, file digests and identical observations
 before filtering. The review digest detects changes. It cannot authenticate a data provider.
 The paired runner freezes the same inputs, rules, training settings and seeds before any fit.
-After reviewing the [split receipt](../../services/worker/README.md#freeze-a-development-split),
+After reviewing the [split receipt](../how-to/train-with-the-worker.md#freeze-a-development-split),
 save its digest separately. Use the saved value for every fit on these examples.
 
 ```powershell
@@ -164,7 +164,7 @@ The worker checks the consistency of supplied records and hashes. It cannot veri
 resolve aliases, establish consent or authenticate the upstream review. Never relabel the
 synthetic example as participant data.
 
-Use the [worker input contract](../../services/worker/README.md#input-boundary) for the
+Use the [worker input contract](../reference/training-inputs.md) for the
 `<artifact_id>.npy` files and ordered `samples`. Use one **raw** primary hand in capture
 order, float32 with shape N x 21 x 3. Supply the following changes to the manifest.
 

@@ -3,7 +3,7 @@
 [Research #89](https://github.com/peterbucci/signlab-platform/issues/89) uses one reviewed
 development comparison. [Study #100](classifiers-by-inputs-results.md) and its [protocol](classifiers-by-inputs-protocol.md)
 explain selection, omissions, measurement conditions and uncertainty. See the
-[dataset selection and credit](popsign-dataset.md) and [V2 design](../DESIGN.md).
+[dataset selection and credit](popsign-dataset.md) and [V2 design](../explanation/product-design.md).
 
 ## Review boundary
 

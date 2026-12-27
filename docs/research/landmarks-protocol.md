@@ -3,7 +3,7 @@
 [Study #76](https://github.com/peterbucci/signlab-platform/issues/76) holds Dense + Attention
 fixed, following the [architecture decision](classifiers-results.md). The comparison changes
 what the model sees. It uses the [reviewed PopSign sources and credit](popsign-dataset.md) and
-[versioned feature plans](../FEATURE_PLANS.md). The camera and browser models stay unchanged.
+[versioned feature plans](../reference/feature-plans.md). The camera and browser models stay unchanged.
 
 See the [validation results and coverage](landmarks-results.md) for the completed study.
 

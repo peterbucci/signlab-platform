@@ -17,10 +17,10 @@ No challenger cleared the [predefined replacement thresholds](classifiers-protoc
 Mamba is worth keeping in the comparison. It used about 30% fewer trainable parameters
 than Dense and improved recall for **Please** from 91.78% to 94.75%. It lost some recall
 on each of the other four signs. Its median CPU inference took 16.31 ms versus 11.00 ms
-for Dense. The [archive's `mamba` entry](../ARCHITECTURES.md) is a Dense + Attention
+for Dense. The [archive's `mamba` entry](../reference/classifiers.md) is a Dense + Attention
 model. These results use the new selective state space implementation.
 
-All models used the same [corrected single-hand input](../FEATURE_PLANS.md). The
+All models used the same [corrected single-hand input](../reference/feature-plans.md). The
 [study protocol](classifiers-protocol.md) gives the commands, exclusion counts,
 split limitations and decision rules. No provider test clips or qualification data
 entered the comparison. Browser models and their default remain unchanged.
@@ -221,6 +221,33 @@ three extra guesses on sign prompts. Idle controls produced no activations. Move
 produced nine activations across all five prompts. Replacing the classifier alone cannot
 recover a missing clip or prevent the detector from emitting those extra clips. This replay
 uses fixed boundaries and cannot qualify a model for live use.
+
+## Export and row-order checks
+
+These come from [`verify-architectures`](../how-to/train-with-the-worker.md#verify-all-seven-architectures)
+on synthetic data. The scores cannot rank the models.
+
+Maximum absolute differences in predicted probabilities from the locked CPU run are shown
+below. The order probe reverses the 30 feature rows after extraction. It uses a 0.00001
+threshold to distinguish rounding from a response to this particular permutation.
+
+| Preset | CPU step | Keras reload error | CPU SavedModel error | Reversed rows | New browser export |
+| --- | --- | ---: | ---: | ---: | --- |
+| Dense + Attention | Pass | 0 | 2.98e-8 | 5.96e-8 | Offline only |
+| Causal TCN | Pass | 0 | 8.94e-8 | 0.351 | Offline only |
+| LSTM | Pass | 0 | 0 | 0.0218 | Offline only |
+| 1D CNN + Transformer | Pass | 0 | 5.96e-8 | 0.0872 | Offline only |
+| Transformer | Pass | 0 | 5.96e-8 | 0.0279 | Offline only |
+| Mamba | Pass | 0 | 2.98e-8 | 0.00434 | Offline only |
+| GRU | Pass | 0 | 0 | 0.268 | Offline only |
+
+Keras reload requires absolute error at most 0.000001. The [SavedModel check](../../services/worker/src/signlab_worker/training/export_check.py)
+requires finite normalized probabilities, an identical winning class and absolute error at most
+0.00001 after loading the CPU serving signature. A fresh Python process loading a Mamba Keras
+file must first import `signlab_worker.training.selective` to register the custom layer.
+The SavedModel serving signature needs no custom Python layer. Existing desktop ONNX exports
+and the [reviewed Dense browser candidate](browser-candidate.md) retain their own checks.
+New browser trials belong to [#77](https://github.com/peterbucci/signlab-platform/issues/77).
 
 ## Reproduction identifiers
 

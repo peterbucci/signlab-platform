@@ -13,7 +13,7 @@ See the [measured results](classifiers-by-inputs-results.md) for rankings, error
 - Test whether wrist paths improve Please recall within each family, whether measuring
   motion relative to the shoulders beats the image path and whether model rankings change.
 - Fit Dense + Attention, selective Mamba and CNN + Transformer on each of A (hand only),
-  A-image and A-body. Use the same [#24 feature recipes](../FEATURE_PLANS.md), ordered #25
+  A-image and A-body. Use the same [#24 feature recipes](../reference/feature-plans.md), ordered #25
   signer split, 30 time points, missingness flag and train-only normalization as
   [#76](landmarks-protocol.md). Change only the first layer's input width from 126 to 131
   when adding either path. The cache digest pins the exact extracted inputs and split.

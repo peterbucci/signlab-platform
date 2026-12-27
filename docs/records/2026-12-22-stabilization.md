@@ -1,7 +1,7 @@
 # Stabilization and recovery record · 2026-12-22
 
 [Story #108](https://github.com/peterbucci/signlab-platform/issues/108) establishes
-[one development baseline](../DEVELOPMENT.md). Use main at
+[one development baseline](#check-out-this-baseline). Use main at
 `90457967da7f5c5c6401055a1442b69a3aa4b18e` until the owner approves subsequent merges.
 No application code, release settings, training inputs or experiment results changed.
 
@@ -124,3 +124,19 @@ Keep private inventories, backup locations, credentials and raw evidence outside
 | Worker | Ruff, formatting and strict mypy passed. 553 passed with native extraction and Python-level capture. 58 Keras deprecation warnings. Default capture previously exited with Windows error `0xc0000008`. |
 | Storage | Ruff, formatting and mypy passed. 34 passed, one skipped because the sandbox denied Windows junction creation. Repeat the parent-link test on a capable host. |
 | Outside scope | Fresh network download, physical webcam and device qualification, independent disaster recovery and hosted services remain unverified. No platform database migrations exist to apply. |
+
+## Check out this baseline
+
+Moved here from the former development guide on 2026-12-27.
+
+Verified 2026-12-22 on Windows x64 at [main after #106](https://github.com/peterbucci/signlab-platform/commit/90457967da7f5c5c6401055a1442b69a3aa4b18e). The revision remains a historical reproduction target.
+
+```powershell
+git clone https://github.com/peterbucci/signlab-platform.git
+Set-Location signlab-platform
+git switch --detach 90457967da7f5c5c6401055a1442b69a3aa4b18e
+git status --short --branch
+git rev-parse 'HEAD^{tree}'
+```
+
+Expect tree `90d6cdc3cbbdb9ab32ae7daf63096725ca09523a`. The detached revision is for reproduction.

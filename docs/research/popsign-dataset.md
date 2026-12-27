@@ -12,7 +12,7 @@ by automatic quality checks. All outputs and individual decisions stay private.
 Each source count below is the published sign total, the number found, the number
 of distinct clip hashes, the number licensed for extraction and the number successfully
 decoded. No extraction failures remain. We checked the label and split at the archive,
-member and review levels. See the [archive reconciliation](../EXTRACTION.md#process-popsign-without-keeping-the-videos)
+member and review levels. See the [archive reconciliation](../how-to/extract-landmarks.md#process-popsign-without-keeping-the-videos)
 for the 91-clip difference between published and observed split counts.
 
 | Sign | Sources | Gesture review | Tracking review | Selected | Train | Validation | Test |
@@ -48,7 +48,7 @@ trained or scored here.
 
 ## Repeat the selection offline
 
-Use the private root from the [archive run](../EXTRACTION.md#process-popsign-without-keeping-the-videos)
+Use the private root from the [archive run](../how-to/extract-landmarks.md#process-popsign-without-keeping-the-videos)
 and its matching review. The review is an input, separate from extraction. Under
 `qc/`, supply `popsign-qc-run.json` (version string `1`, collection version, counts
 per archive label and status, SHA-256 checksums keyed by CSV filename),

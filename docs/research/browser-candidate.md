@@ -49,7 +49,7 @@ Four one-minute passes on one Windows machine (Intel Core i9-14900HX, headless C
 on generated pixels without a person. After tracking, the harness injected the same 40
 synthetic hand sweeps by source time. It preserved skipped frames and camera timestamps.
 Each sweep ended in hand withdrawal. The original detector, inference worker, React view and
-[presentation estimate](../PERFORMANCE.md) ran normally.
+[presentation estimate](../reference/performance.md) ran normally.
 
 | Pass | Models | Processed FPS | Lost / source | Gap p95 / max (ms) | Request to reply p95 (ms) | Motion end to visible p50 / p95 (ms) |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
