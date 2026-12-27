@@ -42,7 +42,7 @@ clip after five warmups.
   It uses the same detected clip for every installed model. Benchmark each model separately to
   measure the cost of running it alone.
 
-The [historical tracking trials](../records/performance-history.md#hand-only-trial-43) used a
+The [historical tracking trials](https://github.com/peterbucci/signlab-research/blob/main/records/performance-history.md#hand-only-trial-43) used a
 different classifier, input contract and camera rate. Their pose and delegate flags are retired.
 
 Ordinary demo builds leave performance tracing disabled.

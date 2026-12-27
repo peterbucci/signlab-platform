@@ -24,7 +24,7 @@ approved directories. A missing hand task may trigger a pinned public download. 
 local task root for offline testing. The
 [catalog](../../apps/demo/resources/comparison-models-v1.json) pins three original ONNX exports. A
 missing optional export and a failed integrity check are different conditions. Never bypass the
-integrity check. Keep the [candidate](../research/centering-protocol.md) and research checkpoints
+integrity check. Keep the [candidate](https://github.com/peterbucci/signlab-research/blob/main/studies/centering-protocol.md) and research checkpoints
 separate. The offline catalog opens from [experiments.html](../../experiments.html).
 
 ## Command-line tools

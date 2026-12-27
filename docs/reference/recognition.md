@@ -40,7 +40,7 @@ of steady input or a fresh classification the warning clears. If a classifier st
 seconds, the camera stops. Choose **Retry setup** and start the camera again.
 
 Scripted delay results are in the
-[performance history](../records/performance-history.md#scripted-delays-and-stalls).
+[performance history](https://github.com/peterbucci/signlab-research/blob/main/records/performance-history.md#scripted-delays-and-stalls).
 
 ## Speech
 

@@ -51,7 +51,7 @@ one for the other. Interpolation, centering, motion features and subsets belong 
 
 ## Checked on generated clips
 
-The [historical inventory](../research/popsign-dataset.md#historical-inventory) stays separate from PopSign.
+The [historical inventory](https://github.com/peterbucci/signlab-research/blob/main/data/popsign-dataset.md#historical-inventory) stays separate from PopSign.
 The following results use **only generated examples**.
 The five labels are placeholders. Each file was unique and decodable. The local hand-only
 run used PyAV 18.1.0 and MediaPipe 1.0.1 on Windows. The first clip includes runtime startup.

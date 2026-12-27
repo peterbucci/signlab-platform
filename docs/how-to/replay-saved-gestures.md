@@ -28,7 +28,7 @@ The camera stays off. Import, comparison and discard work offline. The worker cl
 
 ### Compare wrist-centering versions
 
-For [paired wrist-centering experiments](../research/centering-protocol.md), run
+For [paired wrist-centering experiments](https://github.com/peterbucci/signlab-research/blob/main/studies/centering-protocol.md), run
 `node benchmark/pairedReplay.mjs --synthetic --output=<new-private-file.json>` with all three
 verified exports installed. For an approved guided session, replace `--synthetic` with
 `--development=<diagnostic.json>`. The output contains landmarks and must stay outside Git. Run

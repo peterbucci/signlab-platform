@@ -29,7 +29,7 @@ packages remain usable without the stack.
 
 ## Where it is going
 
-[Approved Version 2](product-design.md) defines the route map and ownership. Experiments reference reusable dataset versions and models. Each job has an independent attempt history. Camera sessions pin an approved private model without requiring a new experiment. [Workflow inventory](../records/2026-12-22-workflow-inventory.md) records reuse and replacement decisions.
+[Approved Version 2](product-design.md) defines the route map and ownership. Experiments reference reusable dataset versions and models. Each job has an independent attempt history. Camera sessions pin an approved private model without requiring a new experiment. [Workflow inventory](https://github.com/peterbucci/signlab-research/blob/main/records/2026-12-22-workflow-inventory.md) records reuse and replacement decisions.
 
 PostgreSQL records versioned metadata and lineage. Large artifacts stay in private storage under opaque IDs and digests. Each managed stage registers a reproducible output for the next stage. File import and export remain optional. Studio still opens the camera tools separately. [#87](https://github.com/peterbucci/signlab-platform/issues/87) brings them inside. See the [delivery roadmap](../ROADMAP.md) for the order.
 

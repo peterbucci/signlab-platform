@@ -26,7 +26,7 @@ are discarded. See [end-to-end tests](../../services/worker/tests/test_architect
 ## Freeze a development split
 
 Run `compare --audit-only` on the reviewed projection before training. The
-[PopSign example](../research/centering-protocol.md#reproduce-the-popsign-development-comparison)
+[PopSign example](#prepare-popsign-clips)
 uses the same process as explicit-session imports. Keep the signed-off SHA-256 from
 `protocol.json` under `audit.receipt_sha256` separately from the files. The older
 `split_sha256` field covers source assignments only. All receipts and protocols stay private.
@@ -54,6 +54,34 @@ uses the same process as explicit-session imports. Keep the signed-off SHA-256 f
   statistics, [normalize_training](../../services/worker/src/signlab_worker/training/normalization.py) uses
   only training frames for the mean and scale. Reuse those values on validation and
   bind the private statistics digest to the dataset version.
+
+## Prepare PopSign clips
+
+This turns the approved PopSign selection into training inputs. The clips come from
+[PopSign ASL v1.0](https://signdata.cc.gatech.edu/view/datasets/popsign_v1_0/) under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Only hand observations enter training.
+
+From the repository root, set `$root` to the reviewed private PopSign root and `$study` to a new
+private directory outside Git. Confirm the selection version before passing its digest.
+
+```powershell
+$env:PYTHONPATH = "$(Resolve-Path packages/storage/src);$(Resolve-Path services/worker/src)"
+$selection = Get-Content -Raw "$root\selected.receipt"
+$worker = @("run", "--project", "services/worker", "--locked", "python", "-m")
+uv @worker signlab_worker.training.popsign --root $root --approved-training-selection $selection --output "$study\input"
+$compare = @("compare", "--manifest", "$study\input\manifest.json", "--split", "popsign-signer-v1")
+uv @worker signlab_worker.training @compare --output "$study\audit" --audit-only
+```
+
+The command reads the train and validation clips only and never opens a test stream. The audit
+checks signer and clip overlap, file digests and identical observations. Review the split receipt
+and save its digest separately before any fit.
+
+```powershell
+$receipt = "$study\audit\inputs\split.json"
+$pin = (Get-Content -Raw "$study\audit\protocol.json" | ConvertFrom-Json).audit.receipt_sha256
+uv @worker signlab_worker.training @compare --receipt $receipt --split-sha256 $pin --output "$study\paired"
+```
 
 ## Train a desktop recipe
 

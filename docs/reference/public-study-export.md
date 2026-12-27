@@ -1,9 +1,9 @@
 # Public research data · version 1
 
 [Research #89](https://github.com/peterbucci/signlab-platform/issues/89) uses one reviewed
-development comparison. [Study #100](classifiers-by-inputs-results.md) and its [protocol](classifiers-by-inputs-protocol.md)
+development comparison. [Study #100](https://github.com/peterbucci/signlab-research/blob/main/studies/classifiers-by-inputs-results.md) and its [protocol](https://github.com/peterbucci/signlab-research/blob/main/studies/classifiers-by-inputs-protocol.md)
 explain selection, omissions, measurement conditions and uncertainty. See the
-[dataset selection and credit](popsign-dataset.md) and [V2 design](../explanation/product-design.md).
+[dataset selection and credit](https://github.com/peterbucci/signlab-research/blob/main/data/popsign-dataset.md) and [V2 design](../explanation/product-design.md).
 
 ## Review boundary
 
