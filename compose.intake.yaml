@@ -1,0 +1,10 @@
+# Opt in only. Never expose a source tree to FastAPI, PostgreSQL or the browser.
+services:
+  worker:
+    volumes:
+      - type: bind
+        source: ${SIGNLAB_INBOX:?dedicated inbox required}
+        target: /inbox
+        read_only: true
+        bind:
+          create_host_path: false

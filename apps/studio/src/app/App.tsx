@@ -1,6 +1,21 @@
-import { lazy, Suspense, useEffect, useSyncExternalStore } from "react";
+import { RouteSkeleton, Skeleton } from "./Skeleton";
+import { Chrome, Camera } from "./Chrome";
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import { request } from "../api/monitor";
+import type { Study } from "../features/research/records";
 import { Workspace } from "../features/plans/Workspace";
 import { LoadBoundary } from "./LoadBoundary";
+
+const Research = lazy(() => import("../features/research/Research"));
+const Monitor = lazy(() => import("../features/jobs/Monitor"));
 
 const studies = [
   {
@@ -26,41 +41,87 @@ function subscribe(listener: () => void) {
 }
 
 export function App() {
-  const hash = useSyncExternalStore(subscribe, () => window.location.hash);
-  const route = hash.split("?")[0];
+  const hash = useSyncExternalStore(subscribe, () => window.location.hash || "#experiments");
+  const route = hash.split("?")[0] ?? "";
+  const plans = route === "#plans";
+  const camera = route === "#camera";
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+  }, [route]);
   const study = studies.find((s) => s.route === route);
+  const research =
+    route === "#datasets" ||
+    route === "#compare" ||
+    route === "#library" ||
+    route === "#experiments" ||
+    route?.startsWith("#experiments/") === true;
   const results = !!study;
+  const jobs = route === "#jobs" || route?.startsWith("#jobs/") === true;
+  const [items, setItems] = useState<Study[]>();
+  const updateIndex = useCallback((list?: Study[]) => {
+    setItems(list);
+  }, []);
+  const [session, refresh] = useState(0);
+  // Research supplies its own verified list. The other views can open directly,
+  // including while offline, without waiting on the private catalog.
   useEffect(() => {
-    document.title = (results ? "Results" : "Feature plans") + " · SignLab Studio";
-  }, [results]);
+    if (research) return;
+    const controller = new AbortController();
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(6500)]);
+    void request<Study[]>("experiments", { signal })
+      .then((list) => {
+        if (!controller.signal.aborted) updateIndex(list);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) updateIndex(undefined);
+      });
+    return () => controller.abort();
+  }, [research, session, updateIndex]);
+  const section = results ? "#results" : jobs ? "#jobs" : (route.split("/")[0] ?? "");
+  const loading = <RouteSkeleton path={route} />;
+  useEffect(() => {
+    document.title =
+      (research
+        ? "Research workspace"
+        : jobs
+          ? "Jobs & lineage"
+          : results
+            ? "Results"
+            : camera
+              ? "Camera lab"
+              : "Feature plans") + " · SignLab Studio";
+  }, [results, jobs, research, camera]);
 
   return (
-    <>
-      <header>
-        <div>
-          <b>SignLab</b> Studio
-        </div>
-        <nav aria-label="Studio">
-          <a href="#plans" aria-current={!results ? "page" : undefined}>
-            Feature plans
-          </a>
-          <a href={results ? hash : "#results"} aria-current={results ? "page" : undefined}>
-            Results
-          </a>
-        </nav>
-        <a
-          href="http://127.0.0.1:4176/"
-          target="_blank"
-          rel="noreferrer"
-          title="Start the local recognition tools separately"
-        >
-          Local recognition ↗
-        </a>
-      </header>
+    <div className="shell">
+      <Chrome route={section} />
+      {camera && <Camera />}
       {/* Keep drafts, preview files and in-progress edits intact across navigation. */}
-      <Workspace hidden={results} />
+      <Workspace experiments={items} hidden={!plans} />
+      {research && (
+        <LoadBoundary key="research">
+          <Suspense fallback={loading}>
+            <Research key={route} hash={route} updateIndex={updateIndex} />
+          </Suspense>
+        </LoadBoundary>
+      )}
+      {jobs && (
+        <LoadBoundary key="jobs">
+          <Suspense fallback={loading}>
+            <Monitor
+              hash={hash}
+              paired={() => refresh((v) => v + 1)}
+              denied={() => updateIndex(undefined)}
+            />
+          </Suspense>
+        </LoadBoundary>
+      )}
       {study && (
         <main className="results">
+          <div className="between heading">
+            <strong>Research archive · Historical development validation</strong>
+            <a href="#compare">Current experiments →</a>
+          </div>
           <nav className="study-links" aria-label="Results by study">
             {studies.map((s) => (
               <a
@@ -73,12 +134,18 @@ export function App() {
             ))}
           </nav>
           <LoadBoundary key={route}>
-            <Suspense fallback={<p role="status">Loading results…</p>}>
+            <Suspense fallback={<Skeleton label="Loading results…" />}>
               <study.View hash={hash} />
             </Suspense>
           </LoadBoundary>
         </main>
       )}
-    </>
+      {!research && !camera && !plans && !jobs && !results && (
+        <main>
+          <h1>Workspace unavailable</h1>
+          <a href="#experiments">Return to experiments</a>
+        </main>
+      )}
+    </div>
   );
 }
