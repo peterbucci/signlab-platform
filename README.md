@@ -1,14 +1,20 @@
-# SignLab Platform
+# SignLab
 
-SignLab recognizes five signs, **Hello**, **No**, **Please**, **Thank you** and **Yes**, from hand
-movement in video. The browser demo processes video on your device. Studio is a private workspace
-for preparing data and training models. Research jobs run apart from the live camera, so a slow
-training run cannot hold up recognition.
+SignLab is a workspace for building sign recognition models. Prepare video, train and compare
+models, and follow every result back to the data behind it. Then try a model live in your browser,
+where video stays on your device.
+
+## What you can do
+
+- **Prepare and train in Studio.** Take an experiment from a dataset to a trained, evaluated and
+  registered model. Every version, setting and result is saved.
+- **Try models on your camera.** Compare models on the same gesture, record sessions and replay
+  them to see what was missed.
+- **Tour the public site.** It explains how recognition works, with no camera or model needed.
 
 ## Try it
 
-You need Node.js 24.20.0 and npm 11.19.0. This opens the visitor site. It makes no predictions and never
-requests camera access.
+You need Node.js 24.20.0 and npm 11.19.0. This opens the public site.
 
 ```sh
 cd apps/demo
@@ -19,42 +25,32 @@ npm run dev
 | Next | Start here |
 | --- | --- |
 | Tour the site | [Take a first look](docs/tutorials/first-look.md) |
-| Use your camera | [Turn on local recognition](docs/how-to/enable-local-recognition.md) |
 | Run Studio with Docker | [Run the private stack](docs/how-to/run-the-private-stack.md), then [run your first experiment](docs/tutorials/first-studio-experiment.md) |
+| Use your camera | [Turn on local recognition](docs/how-to/enable-local-recognition.md) |
 | Train a model without Studio | [Train on synthetic data](docs/tutorials/train-a-synthetic-model.md) |
-| See what the studies found | [Explore the study results](docs/how-to/explore-study-results.md) |
-| Open an old experiment | [Use the experiment archive](docs/how-to/use-the-experiment-archive.md) |
 
-On a clean checkout the camera tools open in **Preview only**. Predictions need private model files.
+## How it fits together
 
-## What works today
+The [public site and camera tools](apps/demo/README.md) run in the browser.
+[Studio](apps/studio/README.md) sends work to an API, and separate
+[workers](services/worker/README.md) extract landmarks and train models. PostgreSQL records what
+ran, and large files stay in [private storage](packages/storage/README.md). A slow training run
+cannot hold up live recognition. Read more in [Architecture](docs/explanation/architecture.md).
 
-- **Visitor site and camera tools** in [`apps/demo`](apps/demo/README.md), adapted from the
-  [original SignLab web app](https://github.com/peterbucci/signlab/tree/c923c4ae82e87f558ca1196b4861b581de29fa13/apps/web).
-- **Studio** in [`apps/studio`](apps/studio/README.md). It takes an experiment from dataset to registered report
-  using generated single-hand data. A [run on real clips](docs/research/popsign-pilot.md) still needs approval.
-- **Command-line tools** for [extraction and training](services/worker/README.md) and
-  [private storage](packages/storage/README.md).
-- **An offline archive** of 464 historical runs.
+## Current limits
 
-## Documentation
+- Models recognize five signs: Hello, No, Please, Thank you and Yes. This is not general sign
+  language recognition or translation.
+- Studio's full workflow runs on generated data. A [run on real clips](docs/research/popsign-pilot.md)
+  needs approval first.
+- No trained model is included. Without private model files, the camera tools open in
+  **Preview only**.
 
-The [documentation index](docs/README.md) lists every tutorial, guide and reference page.
+## Learn more
 
-| Resource | What it answers |
-| --- | --- |
-| [Development setup](docs/how-to/set-up-development.md) | How do I install everything and run the checks? |
-| [Architecture](docs/explanation/architecture.md) | What runs in the browser, the API and the workers? |
-| [Performance](docs/reference/performance.md) | How do we detect a fast-looking demo that loses gestures? |
-| [Roadmap](docs/ROADMAP.md) | Which milestones depend on each other and what blocks release? |
-| [GitHub Issues](https://github.com/peterbucci/signlab-platform/issues) | What work is planned and how will we verify it? |
+- [All documentation](docs/README.md) and the [roadmap](docs/ROADMAP.md)
+- [Set up a development checkout](docs/how-to/set-up-development.md)
+- [Studies behind the models](https://github.com/peterbucci/signlab-research)
+- [Provenance and credits](NOTICE.md)
 
-## Scope and private files
-
-The study concerns isolated examples of five predefined gestures in continuous video. It does not
-establish general sign-language recognition or translation. See [provenance](NOTICE.md).
-
-This public repository holds the code, versioned settings, lockfiles, schemas, tests and small
-synthetic fixtures needed to reproduce experiments. Trained weights and participant footage stay
-private. Review model cards and aggregate reports for privacy, provenance and distribution rights
-before committing them.
+Trained weights and recordings of people stay private and out of this repository.

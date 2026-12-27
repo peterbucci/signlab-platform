@@ -24,12 +24,7 @@ Look up the [classifiers and desktop recipes](../../docs/reference/classifiers.m
 
 ## Repeat a published study
 
-| Study | Protocol | Results |
-| --- | --- | --- |
-| Wrist centering, nine matched pairs | [Protocol](../../docs/research/centering-protocol.md) | [Results](../../docs/research/centering-results.md) |
-| Seven classifiers, 21 fits | [Protocol](../../docs/research/classifiers-protocol.md) | [Results](../../docs/research/classifiers-results.md) |
-| Landmark inputs with Dense + Attention fixed | [Protocol](../../docs/research/landmarks-protocol.md) | [Results](../../docs/research/landmarks-results.md) |
-| Three classifiers on three inputs | [Protocol](../../docs/research/classifiers-by-inputs-protocol.md) | [Results](../../docs/research/classifiers-by-inputs-results.md) |
+Follow the study's protocol in [signlab-research](https://github.com/peterbucci/signlab-research).
 
 ## Outputs and verification
 

@@ -34,4 +34,4 @@ Open the printed URL. Use **Menu** on a narrow screen.
 
 - [Turn on local recognition](../how-to/enable-local-recognition.md) to try the camera
 - [Train your first model](train-a-synthetic-model.md) on synthetic data
-- See the [results of each study](../README.md#research)
+- See the [results of each study](https://github.com/peterbucci/signlab-research)

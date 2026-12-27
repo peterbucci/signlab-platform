@@ -155,7 +155,7 @@ unless the metric affects a live decision.
 Keep `experiments.html`, `legacy/runs.js` and the [archive provenance](NOTICE.md) reproducible.
 Treat all 464 records as read-only development evidence. Preserve both record and source run IDs,
 including failures and the historical running row. Never enqueue archived work. Follow the
-[migration plan](docs/records/migration.md) for private artifact resolution and restore tests.
+[migration plan](https://github.com/peterbucci/signlab-research/blob/main/records/migration.md) for private artifact resolution and restore tests.
 
 - **Git** — Track source, model definitions, versioned preprocessing settings, schemas, migrations,
   lockfiles, tests and small synthetic fixtures. Review selected aggregate benchmarks, evaluation
@@ -211,8 +211,10 @@ Give each page one job and add it to the [documentation index](docs/README.md).
 | `docs/how-to/` | Steps for one task |
 | `docs/reference/` | Limits, formats, routes and commands to look up |
 | `docs/explanation/` | Reasons behind the design |
-| `docs/research/` | Study protocols, plans and results |
-| `docs/records/` | Dated evidence. Fix links, but leave the findings as written |
+| `docs/research/` | The PopSign pilot plan, until [#136](https://github.com/peterbucci/signlab-platform/issues/136) is decided |
+
+Study protocols, results and dated records go in [signlab-research](https://github.com/peterbucci/signlab-research). Fix links there, but
+leave the findings as written. State a limit once, on the page that owns it.
 
 Keep the root and app READMEs short. Link to a guide instead of repeating its steps.
 `tests/test_docs.py` checks local links and heading anchors.

@@ -15,7 +15,7 @@ Set-Location signlab-platform
 ```
 
 To reproduce the revision audited on 2026-12-22, follow the
-[stabilization record](../records/2026-12-22-stabilization.md#check-out-this-baseline).
+[stabilization record](https://github.com/peterbucci/signlab-research/blob/main/records/2026-12-22-stabilization.md#check-out-this-baseline).
 
 ## Start a change in an existing checkout
 

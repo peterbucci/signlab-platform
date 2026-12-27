@@ -17,7 +17,7 @@ The storyboard in `src/public/StudioTour.tsx` reserves the video area on Overvie
 it as the accessible fallback when a cleared recording, captions and transcript are ready. Review
 media permissions, release allowlists and content security policy before adding any asset.
 
-The [public study export](../../docs/research/public-study-export.md) describes the reviewed #100
+The [public study export](../../docs/reference/public-study-export.md) describes the reviewed #100
 fields and regeneration checks. Both charts use the same bundled JSON. Builds need only this app and
 its locked dependencies. No experiment archive or private Studio state ships here.
 

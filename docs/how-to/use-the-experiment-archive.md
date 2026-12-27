@@ -3,7 +3,7 @@
 The repository ships 464 historical experiment records: 457 completed runs, six failures and one
 entry still marked running when the archive was captured. Earlier experiments reused a clip-level
 split, so keep these scores separate from claims about new signers. See the [evidence and source
-mapping](../records/migration.md).
+mapping](https://github.com/peterbucci/signlab-research/blob/main/records/migration.md).
 
 ## Browse the records
 
@@ -38,7 +38,7 @@ CI needs no private artifacts, credentials or sibling checkout. It regenerates c
 the shipped archive and compares them with the [reference](../../tests/archive_reference.json).
 
 On a mismatch stop import, retain original files and check the pinned revision. Do not refresh pins
-to bypass a failure. See [migration](../records/migration.md) for private resolution and recovery.
+to bypass a failure. See [migration](https://github.com/peterbucci/signlab-research/blob/main/records/migration.md) for private resolution and recovery.
 
 ## Check against the original source
 
@@ -62,4 +62,4 @@ those fingerprints without downloading upstream data. The optional source pass s
 the reference. Do not refresh pins to bypass a failure.
 
 The last full check is recorded in the [2026-12-22 archive
-check](../records/2026-12-22-archive-check.md).
+check](https://github.com/peterbucci/signlab-research/blob/main/records/2026-12-22-archive-check.md).

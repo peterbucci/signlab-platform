@@ -159,9 +159,6 @@ inputs.
 | Command | Covers |
 | --- | --- |
 | `uv run --locked --extra extraction pytest -q -k feature` | Feature plans, caches and the frozen desktop tensors |
-| `uv run --locked --extra extraction pytest -q -k comparison` | Classifier comparison and its refusal paths |
-| `uv run --locked --extra extraction pytest -q -k landmark` | Landmark comparison |
-| `uv run --locked --extra extraction pytest -q -k cross` | Model and landmark comparison |
 | `uv run --locked --extra extraction pytest -q tests/test_splits.py tests/test_normalization.py tests/test_popsign_training.py` | Splits, normalization and PopSign training |
 | `uv run --locked --extra extraction pytest -q -k "extraction or popsign"` | Extraction |
 

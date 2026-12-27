@@ -46,7 +46,7 @@ function StudyNotes() {
           hasn't changed.
         </p>
         <a
-          href="https://github.com/peterbucci/signlab-platform/blob/main/docs/research/classifiers-results.md"
+          href="https://github.com/peterbucci/signlab-research/blob/main/studies/classifiers-results.md"
           target="_blank"
           rel="noreferrer"
         >

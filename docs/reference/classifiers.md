@@ -3,7 +3,7 @@
 The worker supports seven versioned architectures and three older desktop recipes.
 
 - [Train or verify an architecture](../how-to/train-with-the-worker.md)
-- [Compare their recognition results](../research/classifiers-results.md)
+- [Compare their recognition results](https://github.com/peterbucci/signlab-research/blob/main/studies/classifiers-results.md)
 
 Each architecture consumes the same 30 × 126 array from [feature plan A](feature-plans.md).
 It contains 63 positions and 63 velocities from one hand. Each model predicts Hello, No,
@@ -43,7 +43,7 @@ successive observations. Reversing a raw recording and recomputing velocities is
 experiment from reordering already processed rows.
 
 The registry accepts only versioned IDs. It rejects the bare historical key, unknown options
-and overrides on the three fixed references. The original [desktop study](../research/centering-results.md)
+and overrides on the three fixed references. The original [desktop study](https://github.com/peterbucci/signlab-research/blob/main/studies/centering-results.md)
 keeps its own three names and paired initialization. A new architecture run has no input for
 an old checkpoint or shared weights.
 
@@ -93,7 +93,7 @@ digests. Neither is an accuracy claim.
 
 The original `train` and `compare` commands use three presets rebuilt from the desktop archive.
 
-The [migration inventory](../records/migration.md) identifies the original desktop revision
+The [migration inventory](https://github.com/peterbucci/signlab-research/blob/main/records/migration.md) identifies the original desktop revision
 `0e630168727e0d526a1f040ce912db26c1cefc72`. Reviewed the builder, optimizer, callbacks and
 fit loop in `src/core/training/pipeline.py` (Git blob `22bd47dd1dcec88936babb64da7bcca13e02864b`),
 seed handling in `frontends/modeler/sweeps/runner.py` (blob `de343439c5cde2d959f085040bdaf6eb8434bb04`),
@@ -125,8 +125,6 @@ This worker requires an explicit development split and interpolates before smoot
 both v1-live and v2. Historical training used TensorFlow 2.20 and Keras 3.13.0. The current
 lockfile controls the new runtime. Do not expect identical historical weights or treat
 these runs as evidence for a gain from wrist centering. That comparison belongs to
-[the paired experiment](../research/centering-protocol.md). Run `compare --audit-only` to check
+[the paired experiment](https://github.com/peterbucci/signlab-research/blob/main/studies/centering-protocol.md). Run `compare --audit-only` to check
 eligibility and freeze the protocol. Run `compare` with a new output directory for all nine
-matched pairs and optional independent replay. If a reviewed session arrives later,
-use [signlab_worker.centering_replay](../research/centering-protocol.md#replay-a-completed-validation-study)
-to verify and score the saved checkpoints without repeating the fits.
+matched pairs and optional independent replay.
