@@ -43,8 +43,79 @@ npm run test:sessions
 npm run test:local
 ```
 
-`test:staging` also checks the device grader with invented data. See the
-[demo guide](../../apps/demo/README.md#verify-from-appsdemo) for what each command covers.
+`test:staging` also checks the device grader with invented data. Run these checks with Studio, the
+API, job workers and database stopped. The browser tests use Playwright Chromium and a generated
+camera.
+
+- **Staging and build** check that the visitor output excludes private code and assets. The negative
+  tests include a synthetic forbidden file.
+- **Browser** visits all six built routes, goes offline, tries touch playback, checks the old
+  example bookmark and attempts direct links to local tools. Expect no camera requests, workers or
+  unexpected network calls. A separate local preview checks permission denial, retry, stop and
+  navigation.
+- **Record & Annotate** uses synthetic video and a simulated folder picker. It also runs the Python
+  3.10+ audit on a short, deliberately incomplete sample.
+
+The presentation check uses a generated camera and an empty model directory. It exercises keyboard
+order, focus, reduced motion, contrast and layout at 320, 568, 768 and 1,280 CSS pixels. It also
+checks desktop reflow at the equivalent of 200% zoom. To save synthetic screenshots at the smallest
+and largest widths, run `node browser/presentation.mjs --evidence=<new-folder>` with a new directory
+outside the checkout. This command never selects a physical camera.
+
+### Checks that need local models
+
+`test:local` starts a temporary server and exercises tamper rejection, worker cleanup and network
+isolation. MediaPipe processes generated frames. A synthetic landmark sweep checks the live detector,
+each installed model, its displayed score and the comparison output. Assess real gesture accuracy and
+latency separately using the [performance protocol](../reference/performance.md).
+
+Add one of these options after `npm run test:local --`.
+
+| Option | Covers |
+| --- | --- |
+| `--comparison-root="<export-directory>" --task-root="<task-directory>"` | Assets outside the default directories |
+| `--canvas=chromium` | A canvas source |
+| `--full-accuracy` | All 60 guided windows at normal speed with the same synthetic motion for every sign |
+| `--diagnostics` | The paired 30 FPS check of gesture review |
+| `--full-accuracy --diagnostics` | A full automatic review session |
+| `--manual` | Two gestures in one prompt, a miss in the next, pause and resume, navigation and both private downloads, then replay of those downloads |
+| `--paired` | A synthetic guided session with a missed gesture, a first blind save after camera shutdown, an exploratory edit, download and discard |
+
+These checks verify scoring and camera shutdown. They cannot determine a model's live accuracy. The
+`--manual` check requires identical labels and confidence values for the original ten-frame sweep
+before and after camera shutdown, compares each installed model's labels and scores during replay and
+requires zero requests through discard.
+
+### Run part of the demo suite
+
+| Command | Covers |
+| --- | --- |
+| `npm test -- desktopPreprocessing` | Both preprocessing versions against the same synthetic fixtures |
+| `npm test -- boundary reviewInference ClipComparison Accuracy` | Synthetic marker, failure, privacy and cleanup cases |
+| `npm test -- pairedAnalysis RecognitionAnalysis reviewIdentity observationQuality` | Known counts, exclusion, privacy and accessibility |
+| `npm test -- diagnostic Replay desktopPreprocessing` | Synthetic replay inputs, including v2 feature parity without v2 weights |
+| `npm test -- boundary Replay diagnosticExport` | Interrupted and consecutive gestures, incomplete windows, controls, parity failures and aggregate privacy |
+| `npm test -- src/performance/controlledReplay.test.ts src/performance/replayScoring.test.ts` | Expected outcomes of the scripted delay replay |
+
+### Replay scripted delays
+
+`node benchmark/replay.mjs` prints a JSON report. It uses no camera, media files or model weights.
+
+Each of the 19 historical reference trials goes through the landmark queue, reference detector,
+decision policy and session. A virtual clock delivers scripted hand landmarks and completion times.
+Fixed scores derived from hand position stand in for the neural network. Compare each trial with its
+unloaded counterpart on the identical media timeline. This measures scheduling effects only. The
+separate browser benchmark exercises vision and rendering.
+
+### Stress worker scheduling
+
+With the same local assets in the default directories or set through `SIGNLAB_COMPARISON_ROOT` and
+`SIGNLAB_TASK_ROOT`, run `node browser/scheduling.mjs`. This Chromium check uses the real workers
+with synthetic pixels and controlled timestamps. It repeats 24 callbacks at 30 FPS, first idle and
+then toggling the React mirror control on every callback. Holding each initial worker reply for a
+burst of six inputs forces eight processed and sixteen replaced frames per pass. The check also
+stops with both slots full, restarts and delivers a stale reply. Worker time excludes the injected
+delay. The transport estimate includes it. Use these counts to verify scheduling only.
 
 ## Python packages
 
@@ -104,10 +175,9 @@ permission failures, cache invalidation and atomic retries.
 
 ### Regenerate shared contracts
 
-From the worker directory with the Python path above, run
-`uv run --locked python -m signlab_contracts.generate`. The [Studio tests](../../apps/studio/README.md#checks)
-check the cross-language layouts and the [demo checks](../../apps/demo/README.md#verify-from-appsdemo)
-check the frozen desktop tensors.
+From the worker directory with the Python path above, run `uv run --locked python -m
+signlab_contracts.generate`. The [Studio tests](../../apps/studio/README.md#checks) check the
+cross-language layouts and the [demo checks](#demo-only) check the frozen desktop tensors.
 
 ## Private Studio stack
 

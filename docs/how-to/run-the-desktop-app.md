@@ -37,7 +37,7 @@ To rehearse an upgrade on generated data first, run the
 Reopen Studio after a desktop update. Open **Camera lab** and choose **Start camera tools** if the local service is off. This starts only the loopback server. Choose a tool to open it in the default browser. Camera access stays under browser control. Stop capture in the browser before closing Studio. Studio stops only the helper it launched.
 
 - On a fresh checkout, install the separate camera dependencies once with `npm --prefix apps/demo ci` from the repository root. Studio uses its bundled runtime to start the helper. It never downloads model files or starts recording.
-- **Preview only** supports the camera preview and Record & annotate. Predictions, Accuracy test and Saved attempts require a verified local browser model and hand detector. See the [local recognition setup](../../apps/demo/README.md). Restart the helper after adding assets. Studio checkpoints are still separate.
+- **Preview only** supports the camera preview and Record & annotate. Predictions, Accuracy test and Saved attempts require a verified local browser model and hand detector. See the [local recognition setup](enable-local-recognition.md). Restart the helper after adding assets. Studio checkpoints are still separate.
 - **Check again** refreshes availability. If another service or an older launcher occupies port 4176, close it first. The desktop recognizes the current launcher's status header and refuses unknown responses and redirects. This check detects incompatible services, not the identity of an untrusted local process.
 - Full integration and saved session management belong to #87. The browser version of Studio still needs a separately started recognition app.
 

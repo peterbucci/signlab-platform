@@ -6,7 +6,7 @@ the workloads, report fields and proposed budgets.
 
 ## Time one model
 
-From `apps/demo`, install the [demo prerequisites](../../apps/demo/README.md) and provide an original desktop export and the hand tracking file. Stop unrelated jobs before collecting a baseline. The runner starts and closes its own temporary loopback server. It uses a simulated camera and never requests access to a physical webcam.
+From `apps/demo`, install the [demo prerequisites](enable-local-recognition.md) and provide an original desktop export and the hand tracking file. Stop unrelated jobs before collecting a baseline. The runner starts and closes its own temporary loopback server. It uses a simulated camera and never requests access to a physical webcam.
 
 ```sh
 npm run --silent benchmark:reference -- --pairs=1 --seconds=3
@@ -44,3 +44,5 @@ clip after five warmups.
 
 The [historical tracking trials](../records/performance-history.md#hand-only-trial-43) used a
 different classifier, input contract and camera rate. Their pose and delegate flags are retired.
+
+Ordinary demo builds leave performance tracing disabled.

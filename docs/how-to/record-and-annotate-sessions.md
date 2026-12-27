@@ -25,8 +25,27 @@ Quarantine uncertain inputs. Never set review flags to bypass a failed check.
 
 ## Record and review in the browser
 
-Launch the [local demo](../../apps/demo/README.md#record-and-annotate-a-signing-session) and open
-**Record & Annotate**. Audit existing material first. Use a separate restricted folder for each purpose.
+No recognition models are required. From `apps/demo`, run `npm run demo`, then open **Record &
+Annotate** in desktop Chrome or Edge.
+
+1. Enter the signer and approval IDs, retention deadline and permitted use. Confirm current
+   permission. **Start camera** shows a silent, unmirrored preview.
+2. Try **Guided practice** for one minute (about 830 MB) or choose a longer plan. Select **Record
+   session**, choose a private folder and keep the tab visible. **Stop recording** finishes early.
+   Wait for the video and its timing file to be checked.
+3. Scrub or step to the first frame and choose **Set start**. On the last included frame, choose
+   **Set end**. Choose a label, any observed scenarios and the review status, then **Add interval**.
+   With the timeline focused, Space plays or pauses and I and O mark frames.
+4. **Download review** saves a new copy of the edits. Keep it beside the Y4M video. To resume,
+   choose **Open recording**, enter the same permission details and select the video and latest
+   review JSON together. **Export manifest** prepares reviewed intervals for offline checks.
+
+The recorder never labels a sign from a prompt. Camera timing problems can restrict a take to draft
+review.
+
+### Rules for recording and review
+
+Audit existing material first. Use a separate restricted folder for each purpose.
 Enter stable signer and approval tokens, the permitted use and the retention deadline. The date
 means 00:00 UTC at the start of that day. Choose a cutoff within the actual grant. Verify
 permission again when reopening a session. The app cannot verify a consent document or remove
@@ -111,4 +130,4 @@ invalid input. See the [exit codes](../reference/session-manifests.md#audit-exit
 
 ## Next step
 
-[Replay a reviewed session](replay-saved-gestures.md) to score a model.
+[Replay a reviewed session](replay-saved-gestures.md#replay-a-reviewed-session) to score a model.

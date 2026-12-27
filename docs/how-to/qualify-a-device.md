@@ -28,7 +28,7 @@ results within 100 ms of finalization and 450 ms of an independently annotated s
 
 ## Probe each browser
 
-Use the [local prerequisites](../../apps/demo/README.md) and verified private bundle. On the
+Use the [local prerequisites](enable-local-recognition.md) and verified private bundle. On the
 reference laptop and a separate slower device, run the following from `apps/demo`.
 
 ```sh
