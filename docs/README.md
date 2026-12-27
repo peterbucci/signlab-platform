@@ -6,6 +6,7 @@ updated.
 
 ## Tutorials
 
+- [Take a first look at SignLab](tutorials/first-look.md)
 - [Train your first model on synthetic data](tutorials/train-a-synthetic-model.md)
 
 ## How-to guides
@@ -38,9 +39,10 @@ updated.
 
 **Test recognition**
 
+- [Turn on local recognition](how-to/enable-local-recognition.md)
 - [Test recognition accuracy](how-to/test-recognition-accuracy.md)
 - [Record and annotate sessions](how-to/record-and-annotate-sessions.md)
-- [Replay a reviewed session](how-to/replay-saved-gestures.md)
+- [Replay saved gestures and sessions](how-to/replay-saved-gestures.md)
 - [Benchmark the browser](how-to/benchmark-the-browser.md)
 - [Qualify a browser and device](how-to/qualify-a-device.md)
 
@@ -50,6 +52,7 @@ updated.
 - [Catalog](reference/catalog.md), [jobs and events](reference/jobs.md) and [Studio training](reference/studio-train.md)
 - [Feature plans](reference/feature-plans.md) and [landmark streams](reference/landmark-streams.md)
 - [Classifiers](reference/classifiers.md) and [training inputs](reference/training-inputs.md)
+- [Recognition behavior](reference/recognition.md) and [recognition reports](reference/recognition-reports.md)
 - [Session manifests](reference/session-manifests.md)
 - [Performance and gesture detection](reference/performance.md)
 

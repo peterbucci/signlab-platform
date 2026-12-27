@@ -16,7 +16,7 @@ Run these commands from `apps/demo` after [installing the dependencies](../../ap
 
 The local launcher serves a temporary build on loopback. Adding desktop exports there cannot enable recognition in the public `dist/` output. Public release checks cover direct links, deferred code and static assets. Keep recordings, annotation files and landmark diagnostics outside the repository and deployment tree.
 
-The public site and model distribution have separate release decisions. An approved live build requires [device qualification](https://github.com/peterbucci/signlab-platform/issues/17) and [review of the exact bundle and its distribution rights](https://github.com/peterbucci/signlab-platform/issues/33). See the [verification commands](../../apps/demo/README.md#verify-from-appsdemo) and [release rehearsal](https://github.com/peterbucci/signlab-platform/issues/90).
+The public site and model distribution have separate release decisions. An approved live build requires [device qualification](https://github.com/peterbucci/signlab-platform/issues/17) and [review of the exact bundle and its distribution rights](https://github.com/peterbucci/signlab-platform/issues/33). See the [verification commands](../how-to/run-checks.md#demo-only) and [release rehearsal](https://github.com/peterbucci/signlab-platform/issues/90).
 
 ## Studio
 
@@ -47,4 +47,4 @@ Open existing local bookmarks at the local launcher's address. The public site s
 | Recognition Analysis | Error Analysis | Within guided test results when gesture review is enabled and scores are visible |
 | Experiments | Experiment Explorer (planned in Studio) | Open the [offline archive](../../README.md#open-an-old-experiment) today |
 
-See the [visitor walkthrough](../../apps/demo/README.md#visitor-site) and [file guide](../../apps/demo/README.md#open-saved-work) for the steps to inspect a saved attempt or resume video annotation.
+See the [visitor walkthrough](../tutorials/first-look.md) and [file guide](../how-to/replay-saved-gestures.md) for the steps to inspect a saved attempt or resume video annotation.

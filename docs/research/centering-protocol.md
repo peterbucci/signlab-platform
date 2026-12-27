@@ -72,7 +72,7 @@ $pin = (Get-Content -Raw "$study\audit\protocol.json" | ConvertFrom-Json).audit.
 uv @worker signlab_worker.training @compare --receipt $receipt --split-sha256 $pin --output "$study\paired"
 ```
 
-For the supplementary comparison, stage all three [original ONNX exports](../../apps/demo/README.md)
+For the supplementary comparison, stage all three [original ONNX exports](../how-to/enable-local-recognition.md)
 and run the following command in the same environment with ONNX Runtime available.
 
 ```powershell
@@ -98,7 +98,7 @@ uv run --locked --directory src python -m signlab_worker.training compare --mani
 ```
 
 For validation alone, skip the next block and omit `--replay` from the fit command.
-To include the three originals, install the verified local [desktop exports](../../apps/demo/README.md)
+To include the three originals, install the verified local [desktop exports](../how-to/enable-local-recognition.md)
 and use Node 24. The CLI accepts `--comparison-root=<directory>` for an alternate export location.
 It loads the models in offline Chromium, checks the stored labels and scores within 0.00001
 and writes a new private file. No webcam, server or tracker is involved.
@@ -184,7 +184,7 @@ For independent replay use a single approved development session with all origin
 all five signs and both controls. From `apps/demo`, replace `--synthetic` above with
 `--development="$root\replay\diagnostic.json"` for the original guided diagnostic v2 file.
 The diagnostic **format** is v2 and the original **feature plan** is v1. The bridge uses
-[#64 replay](../../apps/demo/README.md#replay-saved-gestures) and keeps the exact frame membership.
+[#64 replay](../how-to/replay-saved-gestures.md#re-evaluate-a-saved-attempt) and keeps the exact frame membership.
 Supply a separate reviewed JSON object with the following fields.
 
 - `format` = `signlab-centering-replay-review/2`, `purpose` = `development`, `review_id`.

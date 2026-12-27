@@ -1,7 +1,7 @@
 # Dense + Attention v2 in the local browser
 
 **Keep Dense + Attention #459 as the default.** The retrained v2 model can run alongside it
-in [Live Recognition](../../apps/demo/README.md#try-the-retrained-model-locally). In one guided
+in [Live Recognition](../how-to/enable-local-recognition.md#try-the-retrained-model). In one guided
 session v2 gained six correct **Yes** responses and two **No** responses, but lost three
 **Hello** responses. All three became **Thank you**. Use the comparison to inspect those
 disagreements before considering a change to the default.
@@ -75,7 +75,7 @@ and v2 replay review. Keep historical protocols and source hashes intact.
 
 Keep inputs, outputs and the manifest pin private. Start from the repository root in
 PowerShell with the [completed study and reviewed replay](centering-protocol.md), the original Dense
-export and [hand tracker](../../apps/demo/README.md#enable-local-recognition). Set `$study`
+export and [hand tracker](../how-to/enable-local-recognition.md). Set `$study`
 to the completed grid directory containing `protocol.json`, `$selection` to its final
 development replay results JSON, `$replay` to the corresponding paired JSON and `$out` to
 a fresh absolute directory outside any checkout. The replay review defaults to

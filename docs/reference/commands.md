@@ -17,7 +17,7 @@ each foreground command with Ctrl+C. Only the visitor build belongs on a public 
 ## Local assets and settings
 
 No credentials, environment file or database are needed. Leave `VITE_SIGNLAB_*` unset.
-The [camera launcher](../../apps/demo/README.md) uses ignored `artifacts/comparison` and
+The [camera launcher](../how-to/enable-local-recognition.md) uses ignored `artifacts/comparison` and
 `artifacts/mediapipe` by default. Optional `SIGNLAB_COMPARISON_ROOT` and `SIGNLAB_TASK_ROOT`
 select approved directories. A missing hand task may trigger a pinned public download.
 Use an explicit local task root for offline testing. The [catalog](../../apps/demo/resources/comparison-models-v1.json)

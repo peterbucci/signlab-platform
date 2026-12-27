@@ -17,7 +17,7 @@ After installing the same dependencies, run `npm run demo` from `apps/demo` for 
 
 The demo offers **Dense + Attention #459**, **TCN #439** and **LSTM #417**, in order of their [historical desktop results](docs/records/migration.md#what-is-available-immediately). It selects the first installed model. All three use the same single-hand detector and target 30 FPS. Open **Model settings** and enable **Compare on the same gesture** before starting the camera to compare their predictions on identical input.
 
-Under **Evaluation**, choose [**Guided Recognition Test**](apps/demo/README.md#guided-accuracy-test) for 50 guided signs and ten no-sign checks. It compares all installed models on the same gestures. Uncheck **Advance automatically** at any time to pause after each prompt. Scores and optional hand coordinates stay in the tab unless you download them. Use [**Re-evaluate Saved Attempts**](apps/demo/README.md#replay-saved-gestures) to open a private diagnostic download.
+Under **Evaluation**, choose [**Guided Recognition Test**](docs/how-to/test-recognition-accuracy.md) for 50 guided signs and ten no-sign checks. It compares all installed models on the same gestures. Uncheck **Advance automatically** at any time to pause after each prompt. Scores and optional hand coordinates stay in the tab unless you download them. Use [**Re-evaluate Saved Attempts**](docs/how-to/replay-saved-gestures.md#re-evaluate-a-saved-attempt) to open a private diagnostic download.
 
 Follow the [setup and verification guide](apps/demo/README.md) to run either mode without a research API. See the [route and feature matrix](docs/reference/routes.md) for how the public and local builds differ.
 
