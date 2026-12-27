@@ -59,19 +59,6 @@ open the view.
 
 ## Recheck the snapshots
 
-If you have the original study files, check the bundled scores from the repository root with Python
-3.10 or newer. Set `$study` to the study folder. The first command checks the classifier study and the
-second checks the landmark study.
-
-```powershell
-python -B tools/studio_results.py --study $study --check
-python -B tools/studio_landmarks.py --study $study --check
-```
-
-Omit `--check` from the first command to regenerate the three reports in `apps/studio/resources`.
-The exporter verifies the exact study files and run grid, reconstructs counts locally, and checks
-the saved epochs and aggregate totals. It accepts only this reviewed study. Keep the source records,
-per-clip predictions, weights and logs outside the checkout.
-
-See the [classifier protocol](https://github.com/peterbucci/signlab-research/blob/main/studies/classifiers-protocol.md) and the
-[landmark report commands](https://github.com/peterbucci/signlab-research/blob/main/studies/landmarks-protocol.md#repeat-locally) to repeat either study.
+The scripts that rebuild these reports from the original study files are kept with the study code at
+[commit `edf0359`](https://github.com/peterbucci/signlab-platform/tree/edf03591cb8659acd5373175adfa4c7d7e61b4b2). See
+[signlab-research](https://github.com/peterbucci/signlab-research#repeat-a-study) for the steps.
