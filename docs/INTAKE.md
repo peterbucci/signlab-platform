@@ -1,6 +1,6 @@
 # Studio experiments and dataset intake
 
-The first two stages use [durable execution](JOBS.md) and [event recovery](MONITOR.md).
+The first two stages use [durable execution](reference/jobs.md) and [event recovery](how-to/monitor-and-recover-jobs.md).
 The standalone feature editor and historical comparisons remain available. [Prepare](PREPARE.md) follows extraction. Model,
 Train, Evaluate and Register are disconnected. No draft, cache entry or successful extraction
 implies a trained model or a valid evaluation.

@@ -19,7 +19,7 @@ The demo offers **Dense + Attention #459**, **TCN #439** and **LSTM #417**, in o
 
 Under **Evaluation**, choose [**Guided Recognition Test**](apps/demo/README.md#guided-accuracy-test) for 50 guided signs and ten no-sign checks. It compares all installed models on the same gestures. Uncheck **Advance automatically** at any time to pause after each prompt. Scores and optional hand coordinates stay in the tab unless you download them. Use [**Re-evaluate Saved Attempts**](apps/demo/README.md#replay-saved-gestures) to open a private diagnostic download.
 
-Follow the [setup and verification guide](apps/demo/README.md) to run either mode without a research API. See the [route and feature matrix](docs/ARCHITECTURE.md#browser-routes-and-data-flow) for how the public and local builds differ.
+Follow the [setup and verification guide](apps/demo/README.md) to run either mode without a research API. See the [route and feature matrix](docs/reference/routes.md) for how the public and local builds differ.
 
 ## Compare classifiers and landmark inputs
 
@@ -58,7 +58,7 @@ The archive preserves 457 completed runs, six failures and one entry still marke
 
 From `apps/studio`, run `npm ci` and `npm run dev`. Open [Studio](http://127.0.0.1:5180) to
 compare a wrist-centered hand with a version that also tracks wrist position relative to
-the shoulders. The [feature plan guide](docs/FEATURE_PLANS.md) shows how to preview and
+the shoulders. The [feature plan guide](docs/reference/feature-plans.md) shows how to preview and
 reuse a verified batch across classifiers.
 
 ## Train a desktop model locally
@@ -72,7 +72,7 @@ demo and original weights unchanged. No Studio, API or database is required.
 
 The public repository contains the code, versioned settings, lockfiles, schemas, tests and small synthetic fixtures needed to reproduce experiments. Review model cards and aggregate reports for privacy, provenance and distribution rights before committing them. The [historical catalog](experiments.html) remains available offline for recovery.
 
-The [private storage CLI](packages/storage/README.md) registers existing recordings and landmarks in place. It verifies files after a move and publishes immutable processed datasets tied to the inputs, feature plan, split, fitted statistics and code revision. The [PostgreSQL catalog](docs/CATALOG.md) indexes verified manifest metadata and preserves the historical archive separately from execution.
+The [private storage CLI](packages/storage/README.md) registers existing recordings and landmarks in place. It verifies files after a move and publishes immutable processed datasets tied to the inputs, feature plan, split, fitted statistics and code revision. The [PostgreSQL catalog](docs/reference/catalog.md) indexes verified manifest metadata and preserves the historical archive separately from execution.
 
 ## Development
 
@@ -80,14 +80,14 @@ Run `python tools/studio.py` at the repository root with Docker Compose v2 for
 [private Studio and its synthetic worker](docs/STACK.md). Run the public website and
 standalone camera tools independently with the commands above.
 
-Start with the [verified development baseline](docs/DEVELOPMENT.md) for installation, all three current entry points and repeatable checks.
+Start with the [verified development baseline](docs/how-to/set-up-development.md) for installation, all three current entry points and repeatable checks.
 
 | Resource | What it answers |
 | --- | --- |
 | [GitHub Issues](https://github.com/peterbucci/signlab-platform/issues) | What work is planned and how will we verify it? |
 | [Roadmap](docs/ROADMAP.md) | Which milestones depend on each other and what blocks release? |
-| [Architecture](docs/ARCHITECTURE.md) | What runs in a browser worker, API process or training worker? |
-| [Performance](docs/PERFORMANCE.md) | How do we detect a fast-looking demo that loses gestures? |
+| [Architecture](docs/explanation/architecture.md) | What runs in a browser worker, API process or training worker? |
+| [Performance](docs/reference/performance.md) | How do we detect a fast-looking demo that loses gestures? |
 | [Migration](docs/records/migration.md) | Which legacy features, experiments and private links survive? |
 
 The study concerns isolated examples of five predefined gestures in continuous video. It does not establish general sign-language recognition or translation. See [provenance](NOTICE.md).

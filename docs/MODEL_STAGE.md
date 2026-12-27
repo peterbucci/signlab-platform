@@ -1,6 +1,6 @@
 # Configure a model in SignLab Studio
 
-Model is the fourth step of [the guided experiment](DESIGN.md). Start with the
+Model is the fourth step of [the guided experiment](explanation/product-design.md). Start with the
 corrected, single-hand Dense + Attention reference. A save records a proposed graph,
 training settings and an exact input. [Train](TRAIN.md) uses the saved version and registers the selected
 checkpoint privately. Independent evaluation and browser release remain separate.
@@ -78,7 +78,7 @@ Use `python tools/studio.py down` to stop the project and retain the saved work.
 ## Supported graphs and schedules
 
 Studio uses the [generated #98 schema](../packages/contracts/architectures/schema.json),
-its expanded presets and the [worker registry](ARCHITECTURES.md). Parameter estimates
+its expanded presets and the [worker registry](reference/classifiers.md). Parameter estimates
 count the classifier and trainable graph for the frozen 126-channel input and five
 outputs. Settings outside those contracts are rejected. Custom values have no measured
 comparison result. The three historical IDs fix their layers and allow schedule edits.

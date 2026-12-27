@@ -63,8 +63,8 @@ On a clean checkout, **Preview only** lets you check camera access without makin
 **Record & Annotate** works without recognition assets. **Evaluation** requires the
 [local models and tracker](#enable-local-recognition). The visitor site and local tools both run
 without Python or a research API. Use **Menu** on narrow screens. See the
-[navigation map](../../docs/ARCHITECTURE.md#local-navigation-and-existing-bookmarks) for earlier
-names and bookmarks.
+[navigation map](../../docs/reference/routes.md#old-local-bookmarks) for earlier names and
+bookmarks.
 
 ### Open saved work
 
@@ -83,8 +83,8 @@ names and bookmarks.
 ## Record and annotate a signing session
 
 Open **Record & Annotate** locally in desktop Chrome or Edge. No recognition models are required.
-Check the [permission and collection protocol](../../docs/EVALUATION.md) first. Only use approved
-recordings. Keep all files in private storage outside the repository.
+Check the [permission and collection protocol](../../docs/how-to/record-and-annotate-sessions.md)
+first. Only use approved recordings. Keep all files in private storage outside the repository.
 
 1. Enter the signer and approval IDs, retention deadline and permitted use. Confirm current
    permission. **Start camera** shows a silent, unmirrored preview.
@@ -99,8 +99,9 @@ recordings. Keep all files in private storage outside the repository.
    review JSON together. **Export manifest** prepares reviewed intervals for offline checks.
 
 The recorder never labels a sign from a prompt. Camera timing problems can restrict a take to draft
-review. See the [session guide](../../docs/EVALUATION.md#record-and-review-in-the-browser) for the
-timing rules, approved external files and combining several takes.
+review. See the
+[session guide](../../docs/how-to/record-and-annotate-sessions.md#record-and-review-in-the-browser)
+for the timing rules, approved external files and combining several takes.
 
 ## Enable local recognition
 
@@ -228,7 +229,8 @@ prediction during a no-sign check is a false activation. Each gesture belongs to
 containing the first frame kept by the detector, even if its prediction arrives later. Preparation
 movements are excluded. A one-second pause after the final check allows the last result to appear.
 The prompts assume the signer followed the instructions. Use
-[approved annotated replay](../../docs/EVALUATION.md) to measure actual sign boundaries.
+[approved annotated replay](../../docs/how-to/replay-saved-gestures.md) to measure actual sign
+boundaries.
 
 **Download summary** saves aggregate counts, per-sign confusions, control durations, processed FPS,
 frame loss and estimated finalization-to-display delay as JSON. Timing includes all models running
@@ -386,8 +388,8 @@ camera stays off. Import, comparison and discard work offline. The worker closes
   these counts and for individual attempts, totals cover only the prompts in the file.
 - Median offline inference measures each model's ONNX calls. It excludes setup, tracking,
   preprocessing and display. Saved landmarks cannot test the tracker. These development diagnostics
-  stay separate from [sealed evaluation](../../docs/EVALUATION.md). Share only generated examples or
-  reviewed aggregates.
+  stay separate from [sealed evaluation](../../docs/how-to/record-and-annotate-sessions.md). Share
+  only generated examples or reviewed aggregates.
 
 Run `npm test -- diagnostic Replay desktopPreprocessing` for synthetic inputs, including v2 feature
 parity without v2 weights. With the research services stopped, run `npm run test:local -- --manual`
@@ -513,7 +515,7 @@ This starts a temporary server and exercises tamper rejection, worker cleanup an
 MediaPipe processes generated frames. A synthetic landmark sweep checks the live detector, each
 installed model, its displayed score and the comparison output. Use
 `npm run test:local -- --canvas=chromium` for a canvas source. Assess real gesture accuracy and
-latency separately using the [performance protocol](../../docs/PERFORMANCE.md).
+latency separately using the [performance protocol](../../docs/reference/performance.md).
 
 ### Stress worker scheduling
 
@@ -546,9 +548,9 @@ boundary and stalls at onset, during motion and while settling.
 ### Score timed events
 
 `scoreReplay(session, trial, reference?)` in [replayScoring.ts](src/performance/replayScoring.ts)
-implements the [matching protocol](../../docs/PERFORMANCE.md#verify-detection-under-load). Use one
-approved development session at a time. Annotation intervals are half-open, in absolute media
-microseconds. The scorer subtracts `sourceStartUs`. Pass original frame timestamps in
+implements the [matching protocol](../../docs/reference/performance.md#verify-detection-under-load).
+Use one approved development session at a time. Annotation intervals are half-open, in absolute
+media microseconds. The scorer subtracts `sourceStartUs`. Pass original frame timestamps in
 `sourceTimesUs`, relative to the start of the file before simulated losses. Never reset the origin
 to the first frame received after startup. An increasing webcam clock alone cannot prove that
 playback has not looped.
@@ -565,13 +567,14 @@ Keep session identities, recordings and traces private.
 ### Measure a reviewed development session
 
 Run `node benchmark/annotated.mjs <development-manifest> <zero-based-session-index>` with Python
-3.10+ on the path. This first runs the [offline review checks](../../docs/EVALUATION.md). A
-development session can be evaluated before the corpus meets the coverage target. The file is read
-locally after worker setup. The benchmark supplies 640 × 480 Y4M frames once at their native rate
-through the same capture, tracking, classification and presentation code as live mode. The synthetic
-preview is a placeholder. Missing callbacks are skipped on the original timeline. Incomplete
-coverage, no decisions or missing presentations cannot establish release readiness. Only the
-aggregate pass and score leave the page. Never publish unreviewed reports.
+3.10+ on the path. This first runs the
+[offline review checks](../../docs/how-to/record-and-annotate-sessions.md). A development session
+can be evaluated before the corpus meets the coverage target. The file is read locally after worker
+setup. The benchmark supplies 640 × 480 Y4M frames once at their native rate through the same
+capture, tracking, classification and presentation code as live mode. The synthetic preview is a
+placeholder. Missing callbacks are skipped on the original timeline. Incomplete coverage, no
+decisions or missing presentations cannot establish release readiness. Only the aggregate pass and
+score leave the page. Never publish unreviewed reports.
 
 ### Compare a recording across installed models
 
@@ -588,6 +591,6 @@ qualification. Historical 20 FPS sessions remain separate and are never upsample
 Run `npm run --silent benchmark:reference -- --pairs=1 --seconds=3` for a quick check of the default
 model. Add `--model=desktop-tcn` or `--model=desktop-lstm` to test another export. Use
 `npm run --silent benchmark:compare -- --pairs=1 --seconds=3` to run each model separately. The
-[benchmark guide](../../docs/PERFORMANCE.md) covers the generated 30 FPS camera, optional approved
-video and separate synthetic classifier timings. Ordinary demo builds leave performance tracing
-disabled.
+[benchmark guide](../../docs/how-to/benchmark-the-browser.md) covers the generated 30 FPS camera,
+optional approved video and separate synthetic classifier timings. Ordinary demo builds leave
+performance tracing disabled.

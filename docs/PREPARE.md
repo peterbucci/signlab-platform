@@ -78,7 +78,7 @@ work around access errors. The Vite-only editor has no authenticated queue backe
   The worker uses the existing primary-hand projection, time alignment and validity
   masks. Missing coordinates cannot become observed values. Rich plans require their
   exact streams and mask contract. A fully unusable required input blocks publication.
-- [The twelve plans](FEATURE_PLANS.md) and #102 transformations are shared with the
+- [The twelve plans](reference/feature-plans.md) and #102 transformations are shared with the
   existing editor and worker. A uses XYZ wrist centering, 63 positions followed by
   63 velocities. V1 reproduces blockwise centering in historical live recognition.
   Historical training centered, scaled and smoothed before nearest-index sampling.

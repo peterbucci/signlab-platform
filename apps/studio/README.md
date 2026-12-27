@@ -33,9 +33,9 @@ checkpoint. Evaluate and release approval remain disconnected.
 
 Use the full stack and run `python tools/studio.py pair` in an interactive terminal.
 [Connect Studio](http://127.0.0.1:5180/#jobs) and choose **Run synthetic check**.
-[Monitoring and verification](../../docs/MONITOR.md) explains real worker progress, reconnection,
-the offline shell and the isolated Playwright check. Vite alone cannot reach the private services.
-The same monitor follows raw registration and MediaPipe jobs.
+[Monitoring and verification](../../docs/how-to/monitor-and-recover-jobs.md) explains real worker
+progress, reconnection, the offline shell and the isolated Playwright check. Vite alone cannot reach
+the private services. The same monitor follows raw registration and MediaPipe jobs.
 
 ## Compare model results
 
@@ -128,9 +128,9 @@ predictions, weights and logs outside the checkout.
    order across all plans. **Archive** and **Restore** change visibility in the picker. Edits only
    affect the draft until saved. Clearing site data removes local history.
 4. **Export plan JSON** writes the expanded recipe without its local name or version number. Follow
-   the [feature plan guide](../../docs/FEATURE_PLANS.md) to run the worker on an authorized sample.
-   Save the preview JSON and choose it under **Worker preview** to check shapes, counts, excluded
-   clips and estimated storage. Run the batch from the worker after review.
+   the [feature plan guide](../../docs/reference/feature-plans.md) to run the worker on an
+   authorized sample. Save the preview JSON and choose it under **Worker preview** to check shapes,
+   counts, excluded clips and estimated storage. Run the batch from the worker after review.
 
 Studio compares each preview against the current plan digest, ordered channels, streams, shape,
 counts and size estimate. This checks consistency. Use output from your own trusted worker for the

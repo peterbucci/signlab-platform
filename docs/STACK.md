@@ -14,11 +14,11 @@ Stop any existing dev server on those two ports first. The launcher waits for al
 health checks and returns with the containers running.
 
 - Open [Experiments](http://127.0.0.1:5180/#experiments) for [dataset review and extraction](INTAKE.md). No sources are scanned by startup.
-- Studio serves its production build. Pair [Jobs & lineage](MONITOR.md) with
+- Studio serves its production build. Pair [Jobs & lineage](how-to/monitor-and-recover-jobs.md) with
   `python tools/studio.py pair` in an interactive terminal. Existing views still read local plans and reviewed
   aggregates. The Local recognition link opens a separate tab on port 4176. Run that tool
   separately. #87 owns integration into Studio.
-- The owner container applies [catalog migrations and verified imports](CATALOG.md) before
+- The owner container applies [catalog migrations and verified imports](reference/catalog.md) before
   the API starts. Readiness requires the expected migration version through a reader login.
   PostgreSQL stays private to Compose and stores metadata on a named volume.
 - One worker polls once per second with a maximum of one active task, one CPU, one native
@@ -58,13 +58,13 @@ Invalid CLI input returns exit 2 and a JSON error on stderr. Both paths accept a
 bytes. API writes require a fixed Content-Length. Completion checks the result length against
 the submitted sample count.
 
-Use the [durable job protocol](JOBS.md) for submission, status and cancellation. The
+Use the [durable job protocol](reference/jobs.md) for submission, status and cancellation. The
 worker claims leased jobs over HTTP. Only successful, verified receipts enter the catalog.
 See [OpenAPI](http://127.0.0.1:8000/openapi.json) while running.
 
 ## Build or run independently
 
-From the root, choose one command group. See the [baseline](DEVELOPMENT.md) for pinned
+From the root, choose one command group. See the [baseline](how-to/set-up-development.md) for pinned
 Node, npm and Python setup. Run `npm ci` in each selected app before using its npm commands.
 
 | Component | Commands |
@@ -108,7 +108,7 @@ The Studio build rejects bundled recognition runtimes and its browser test verif
 
 ## Handoff
 
-The [catalog](CATALOG.md) persists attempts and ordered [job events](JOBS.md). [Studio monitoring](MONITOR.md) adds cursor replay, SSE and polling.
+The [catalog](reference/catalog.md) persists attempts and ordered [job events](reference/jobs.md). [Studio monitoring](how-to/monitor-and-recover-jobs.md) adds cursor replay, SSE and polling.
 
 On the Windows verification host Docker Desktop startup timed out and the Linux engine pipe
 was unavailable. WSL enumeration returned access denied in the restricted shell. The local

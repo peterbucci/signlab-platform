@@ -167,7 +167,7 @@ function Evidence() {
         <div className="row fine">
           <SourceLink file="research/classifiers-by-inputs-results.md">Read the study</SourceLink>
           <SourceLink file="research/classifiers-by-inputs-protocol.md">Study protocol</SourceLink>
-          <SourceLink file="PERFORMANCE.md">Read the test protocol</SourceLink>
+          <SourceLink file="reference/performance.md">Read the test protocol</SourceLink>
         </div>
         <div className="row fine">
           <PageLink to="/demo">Trace Hello</PageLink>
