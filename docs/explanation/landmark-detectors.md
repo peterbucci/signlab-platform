@@ -1,11 +1,11 @@
 # Landmark detector alternatives
 
-Keep [MediaPipe Hand Landmarker Full and Pose Landmarker Lite](../apps/demo/resources/mediapipe-extraction-config-1.default.json)
+Keep [MediaPipe Hand Landmarker Full and Pose Landmarker Lite](../../apps/demo/resources/mediapipe-extraction-config-1.default.json)
 as the offline extraction baseline. Revisit a detector when a repeatable recognition error
 can be traced to the landmarks. All candidates below are **proposed**. SignLab has no
 comparative results for them yet.
 
-[Extraction epic #4](https://github.com/peterbucci/signlab-platform/issues/4) · [Roadmap](ROADMAP.md) · [Browser performance protocol](PERFORMANCE.md)
+[Extraction epic #4](https://github.com/peterbucci/signlab-platform/issues/4) · [Roadmap](../ROADMAP.md) · [Browser performance protocol](../reference/performance.md)
 
 ## When to try a different detector
 
