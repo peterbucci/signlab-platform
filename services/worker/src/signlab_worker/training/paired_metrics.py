@@ -18,10 +18,10 @@ RULE = (
 )
 
 
-def validation(truth: list[int], checkpoint: dict[str, Any]) -> dict[str, Any]:
+def classification(truth: list[int], guesses: list[int], times: list[float]) -> dict[str, Any]:
     """Rows are true classes, columns are predictions, both in the frozen label order."""
-    guesses = checkpoint["validation_predictions"]
-    times = checkpoint["validation_inference_ms"]
+    if any(type(y) is not int or not 0 <= y < len(LABELS) for y in truth):
+        raise ValueError("Unexpected class index")
     matrix = [[0] * len(LABELS) for _ in LABELS]
     for label, guess, elapsed in zip(truth, guesses, times, strict=True):
         if type(guess) is not int or not 0 <= guess < len(LABELS):
@@ -33,18 +33,23 @@ def validation(truth: list[int], checkpoint: dict[str, Any]) -> dict[str, Any]:
         raise ValueError("Missing validation sign")
     correct = sum(row[i] for i, row in enumerate(matrix))
     accuracy = correct / len(truth)
-    if not math.isclose(accuracy, checkpoint["val_accuracy"], abs_tol=1e-6):
-        raise ValueError("Inconsistent validation result")
     return {
         "count": len(truth),
         "correct": correct,
         "accuracy": accuracy,
         "recall": {LABELS[i]: row[i] / sum(row) for i, row in enumerate(matrix)},
         "confusion": matrix,
-        "training_ms": checkpoint["training_ms"],
-        "best_epoch": checkpoint["epoch"],
         "inference_p95_ms": sorted(times)[math.ceil(0.95 * len(times)) - 1],
     }
+
+
+def validation(truth: list[int], checkpoint: dict[str, Any]) -> dict[str, Any]:
+    result = classification(
+        truth, checkpoint["validation_predictions"], checkpoint["validation_inference_ms"]
+    )
+    if not math.isclose(result["accuracy"], checkpoint["val_accuracy"], abs_tol=1e-6):
+        raise ValueError("Inconsistent validation result")
+    return {**result, "training_ms": checkpoint["training_ms"], "best_epoch": checkpoint["epoch"]}
 
 
 def changes(truth: list[int], v1: list[int], v2: list[int]) -> dict[str, int]:

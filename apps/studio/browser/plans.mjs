@@ -22,10 +22,15 @@ try {
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e)));
   await page.goto(app.resolvedUrls.local[0]);
+  await page
+    .getByRole("navigation", { name: "Studio" })
+    .getByRole("link", { name: "Camera lab" })
+    .click();
   const recognition = page.getByRole("link", { name: /Local recognition/ });
   assert.equal(await recognition.getAttribute("href"), "http://127.0.0.1:4176/");
   assert.equal(await recognition.getAttribute("rel"), "noreferrer");
   assert.equal(await recognition.getAttribute("target"), "_blank");
+  await page.getByRole("link", { name: "Feature plans", exact: true }).click();
   const file = page.getByLabel("Preview file");
   async function upload(preset) {
     const report = {
@@ -47,6 +52,7 @@ try {
   await page.getByRole("alert").waitFor();
   await upload("A");
   await page.getByText("positions", { exact: true }).waitFor();
+  await page.getByText("Technical details", { exact: true }).click();
   const download = page.waitForEvent("download");
   await page.getByText("Export plan JSON").click();
   const saved = await download;
@@ -54,7 +60,8 @@ try {
   await page.getByText("+ Add group").click();
   assert.equal(await page.getByRole("status").count(), 0);
   await page.getByLabel("Reference").selectOption("shoulders");
-  await page.getByText("hands + pose", { exact: true }).waitFor();
+  await page.getByText("Hands and body pose", { exact: true }).waitFor();
+  await page.getByText("Currently unsupported", { exact: true }).waitFor();
   await page.getByText("Save version").click();
   await page.getByText("Archive", { exact: true }).click();
   await page.reload();

@@ -30,7 +30,7 @@ const types = {
 };
 
 // Only exact URLs in the verified in-memory snapshot are reachable, even on Windows.
-async function listen(files, port) {
+async function listen(files, port, cameraMode) {
   // The hand landmarker requests its own module identity.
   for (const [url, bytes] of files) {
     if (url.includes("vision_wasm_module_internal") && url.endsWith(".js")) {
@@ -60,6 +60,9 @@ async function listen(files, port) {
     const route = url === "/" ? "/index.html" : url;
     const bytes = files.get(route);
     if (!bytes) return response.writeHead(404).end();
+    if (cameraMode && method === "HEAD" && url === "/") {
+      response.setHeader("X-SignLab-Camera", cameraMode);
+    }
     response.writeHead(200, {
       "Content-Type": types[extname(route.split("?")[0])] ?? "application/octet-stream",
       "Content-Length": bytes.length,
@@ -195,7 +198,8 @@ export async function startLocal({
     : undefined;
   for (const [route, bytes] of assets) files.set(route, bytes);
   for (const id of comparisons) files.set(`/comparison/${id}.onnx`, models.get(id));
-  return { ...(await listen(files, port)), recognition, comparisons, buildSha256 };
+  const server = await listen(files, port, recognition ? "recognition" : "preview");
+  return { ...server, recognition, comparisons, buildSha256 };
 }
 
 async function main() {

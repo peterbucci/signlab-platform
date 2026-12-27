@@ -131,7 +131,7 @@ describe("visitor navigation", () => {
       if (name === "Research") {
         expect(screen.getByRole("link", { name: "Read the test protocol" })).toHaveAttribute(
           "href",
-          "https://github.com/peterbucci/signlab-platform/blob/main/docs/PERFORMANCE.md",
+          "https://github.com/peterbucci/signlab-platform/blob/main/docs/reference/performance.md",
         );
       }
     }

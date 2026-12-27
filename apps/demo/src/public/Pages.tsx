@@ -161,7 +161,9 @@ export function Engineering() {
             private checkpoints.
           </p>
           <div className="row fine">
-            <SourceLink file="CROSS_STUDY.md">Study protocol</SourceLink>
+            <SourceLink file="research/classifiers-by-inputs-protocol.md">
+              Study protocol
+            </SourceLink>
             <PageLink to="/research">Compare results</PageLink>
           </div>
         </section>

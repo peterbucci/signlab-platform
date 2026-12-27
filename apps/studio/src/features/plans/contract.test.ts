@@ -11,8 +11,19 @@ import {
   problem,
 } from "./contract";
 import { verifyPreview } from "./preview";
+import { breakdown } from "./breakdown";
 
 suite("Python contract parity", () => {
+  test.each(presets)("$name accounts for every channel in the breakdown", ({ name, plan }) => {
+    const rows = breakdown(plan);
+    expect(rows.reduce((n, row) => n + row.count, 0)).toEqual(
+      layouts[name as keyof typeof layouts].shape[1],
+    );
+    if (name === "D") {
+      expect(rows.map((row) => row.count)).toEqual([63, 63, 2, 2, 8, 8, 63, 63, 2, 2, 4, 4, 4]);
+      expect(rows.at(-1)?.detail).toContain("right mouth corner");
+    }
+  });
   test.each(presets)(
     "$name matches the generated digest, streams, shape and ordered channels",
     ({ name, plan }) => {

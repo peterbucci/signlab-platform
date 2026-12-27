@@ -1,0 +1,96 @@
+.experiments .item {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr) 136px;
+  gap: clamp(14px, 2vw, 26px);
+  align-items: center;
+  border-top: 1px solid var(--line);
+  padding: 16px 13px;
+}
+.experiments .item:hover {
+  background: var(--paper);
+}
+.experiments .item.selected {
+  background: #f0f8f5;
+}
+.experiment-identity,
+.experiment-workflow {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  min-width: 0;
+  width: 100%;
+}
+.experiment-identity a {
+  font-size: 16px;
+  font-weight: 650;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.experiment-identity a:hover {
+  text-decoration: underline;
+}
+.experiment-origin {
+  margin-top: 4px;
+}
+.experiment-workflow {
+  max-width: 360px;
+  gap: 6px;
+}
+.experiment-workflow[data-status="Blocked"] strong,
+.experiment-blocked {
+  color: #784509;
+}
+.experiment-workflow[data-status="Waiting"] strong {
+  color: #784509;
+}
+.experiment-workflow:is([data-status="Failed"], [data-status="Cancelled"]) strong {
+  color: #8a321e;
+}
+.experiment-workflow:is([data-status="Running"], [data-status="Retrying"]) strong {
+  color: #174f87;
+}
+.experiment-progress {
+  display: block;
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--line);
+  overflow: hidden;
+}
+.experiment-progress::-webkit-progress-bar {
+  background: var(--line);
+  border-radius: 20px;
+}
+.experiment-progress::-webkit-progress-value {
+  background: var(--green);
+  border-radius: 20px;
+}
+.experiment-progress::-moz-progress-bar {
+  background: var(--green);
+  border-radius: 20px;
+}
+.experiments .item > .btn {
+  width: 136px;
+  justify-self: end;
+}
+.experiments input {
+  width: min(100%, 285px);
+}
+.experiments.box > .item + .item {
+  margin-top: 0;
+}
+@container (max-width: 700px) {
+  .experiments .item {
+    grid-template-columns: minmax(0, 1fr) 136px;
+  }
+  .experiment-identity {
+    grid-column: 1 / -1;
+  }
+}
+@container (max-width: 340px) {
+  .experiments .item {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

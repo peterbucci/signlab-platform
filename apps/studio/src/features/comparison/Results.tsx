@@ -1,3 +1,4 @@
+import { Skeleton } from "../../app/Skeleton";
 import { lazy, Suspense, useState } from "react";
 import { LoadBoundary } from "../../app/LoadBoundary";
 import { Recall, SeedComparison, Performance, Replay } from "./Metrics";
@@ -45,7 +46,7 @@ function StudyNotes() {
           hasn't changed.
         </p>
         <a
-          href="https://github.com/peterbucci/signlab-platform/blob/main/docs/ARCHITECTURE_RESULTS.md"
+          href="https://github.com/peterbucci/signlab-platform/blob/main/docs/research/classifiers-results.md"
           target="_blank"
           rel="noreferrer"
         >
@@ -175,9 +176,9 @@ export default function Results({ hash }: { hash: string }) {
               </a>
             ))}
           </nav>
-          <div className="report">
+          <div className="report" tabIndex={0} role="region" aria-label="Research report">
             <LoadBoundary key={selected.view}>
-              <Suspense fallback={<p role="status">Loading {panels[selected.view]}…</p>}>
+              <Suspense fallback={<Skeleton label={`Loading ${panels[selected.view]}…`} />}>
                 <Panel selected={selected} />
               </Suspense>
             </LoadBoundary>

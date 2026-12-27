@@ -1,3 +1,5 @@
+import { type Study } from "../research/records";
+import { progress, routeFor } from "../research/progress";
 import { useState } from "react";
 import { baseline, digest, presets, problem, type FeaturePlan } from "./contract";
 import { Editor } from "./Editor";
@@ -23,7 +25,16 @@ function initialize() {
   }
 }
 
-export function Workspace({ hidden = false }: { hidden?: boolean }) {
+export function Workspace({
+  hidden = false,
+  experiments,
+}: {
+  hidden?: boolean;
+  experiments?: Study[];
+}) {
+  const current = experiments?.find(
+    (x) => x.experiment_id === sessionStorage.getItem("signlab.lastExperiment"),
+  );
   const [{ versions, error }, setHistory] = useState(initialize);
   const [source, setSource] = useState("A");
   const [name, setName] = useState("A");
@@ -65,9 +76,21 @@ export function Workspace({ hidden = false }: { hidden?: boolean }) {
   }
   return (
     <div hidden={hidden}>
-      <main>
-        <h1>Feature plans</h1>
-        <p>Build an ordered set of landmark features. Saved versions stay in this browser.</p>
+      <main className="plans">
+        <div className="between heading">
+          <h1>Feature plans</h1>
+          {current && progress(current).done >= 2 ? (
+            <a className="btn" href={routeFor(current, 2)}>
+              Prepare · {current.name} →
+            </a>
+          ) : (
+            <a href="#experiments">Select an experiment →</a>
+          )}
+        </div>
+        <p>
+          Saved plans stay on this device. Choose one in Prepare to preview it and save a version
+          with your experiment.
+        </p>
         <section className="toolbar">
           <label>
             Open preset or version

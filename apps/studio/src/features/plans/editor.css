@@ -1,0 +1,208 @@
+.plan-editor {
+  container: editor / inline-size;
+}
+.plan-editor .setting-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.plan-editor :is(.plan-settings, .feature-groups) {
+  margin-top: 0;
+}
+.plan-editor .feature-groups {
+  margin-top: 20px;
+}
+.embedded-editor .plan-editor section {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+}
+.embedded-editor .plan-editor .feature-groups {
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.plan-editor small,
+.plan-editor p {
+  display: block;
+  font-size: 13px;
+  line-height: 1.45;
+  font-weight: 400;
+  margin-top: 5px;
+  color: var(--muted);
+}
+.plan-editor .setting-control {
+  position: relative;
+  display: block;
+  margin-top: 6px;
+}
+.plan-editor .setting-control select {
+  appearance: none;
+  width: 100%;
+  min-height: 40px;
+  padding-inline-end: 34px;
+  margin: 0;
+}
+.plan-editor .setting-control svg {
+  position: absolute;
+  inset-inline-end: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+.plan-editor .setting input[type="number"] {
+  margin-top: 6px;
+  min-height: 40px;
+}
+.plan-editor .group-layout {
+  display: grid;
+  grid-template-columns: minmax(220px, 28%) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+  margin-top: 16px;
+}
+.plan-editor .group-picker {
+  display: none;
+}
+.plan-editor .group-list {
+  position: relative;
+  max-height: 440px;
+  overflow-y: auto;
+  display: grid;
+  gap: 6px;
+  padding: 1px 5px 1px 1px;
+}
+.plan-editor button,
+.plan-editor button:last-child {
+  margin-left: 0;
+  min-height: 34px;
+  font-size: 13px;
+  padding: 6px 10px;
+}
+.plan-editor .group-list button {
+  display: grid;
+  width: 100%;
+  grid-template-columns: 26px minmax(0, 1fr);
+  text-align: left;
+  font-size: 14px;
+  padding: 11px;
+  background: var(--paper);
+  border-color: transparent;
+}
+.plan-editor .group-list button:focus-visible {
+  outline-offset: -3px;
+}
+.plan-editor .group-list button:hover:enabled {
+  background: #edf6f3;
+}
+.plan-editor .group-list button[aria-pressed="true"] {
+  color: var(--green);
+  background: #e8f5f0;
+  border-color: var(--green);
+}
+.group-list button > span:first-child {
+  background: white;
+  border: 1px solid var(--line);
+  display: grid;
+  place-items: center;
+  height: 26px;
+  border-radius: 50%;
+  font-size: 13px;
+}
+.group-list button[aria-pressed="true"] > span:first-child {
+  background: var(--green);
+  color: white;
+  border-color: transparent;
+}
+.group-list button small {
+  margin-top: 2px;
+}
+.plan-editor .group-settings {
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  min-width: 0;
+}
+.plan-editor .group-settings > .row {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.plan-editor .group-settings .actions {
+  gap: 6px;
+}
+.plan-editor .group-settings .actions button {
+  padding: 4px 8px;
+  min-height: 30px;
+}
+.plan-editor .group-points,
+.plan-editor .geometry {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.plan-editor .group-points .setting-grid {
+  margin-top: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.plan-editor .group-points ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+  padding: 0;
+  margin: 10px 0;
+}
+.group-points li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  background: #e8f5f0;
+  border-radius: 6px;
+  padding: 3px 4px 3px 10px;
+  overflow-wrap: anywhere;
+}
+.group-points li button.solo {
+  min-height: 26px;
+  width: 26px;
+  padding: 0;
+  color: var(--green);
+}
+.group-points details {
+  margin-top: 10px;
+  border: 0;
+  padding: 0;
+  font-size: 13px;
+}
+@container editor (max-width: 720px) {
+  .plan-editor .group-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .plan-editor .group-picker {
+    display: block;
+    margin: 0;
+  }
+  .plan-editor .group-list {
+    display: none;
+  }
+}
+@container editor (max-width: 460px) {
+  .plan-editor .setting-grid,
+  .plan-editor .group-points .setting-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .plan-editor .group-settings {
+    padding: 12px;
+  }
+}
+@media (forced-colors: active) {
+  .plan-editor .setting-control select {
+    appearance: auto;
+    padding-inline-end: 10px;
+  }
+  .plan-editor .setting-control svg {
+    display: none;
+  }
+}

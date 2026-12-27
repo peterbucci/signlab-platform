@@ -1,0 +1,104 @@
+.job-layout {
+  display: grid;
+  grid-template-columns: clamp(210px, 22%, 285px) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--gap);
+}
+.job-recent a strong {
+  text-transform: capitalize;
+}
+.job-detail {
+  container-type: inline-size;
+}
+.job-link {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--green);
+}
+.job-link.down {
+  color: #98341e;
+}
+.job-meter-title strong {
+  font-variant-numeric: tabular-nums;
+}
+progress {
+  width: 100%;
+  height: 9px;
+  display: block;
+  appearance: none;
+  border: none;
+  accent-color: var(--green);
+}
+progress::-webkit-progress-bar {
+  background: var(--mint);
+  border-radius: 6px;
+}
+progress::-webkit-progress-value {
+  background: var(--green);
+  border-radius: 6px;
+}
+.job-panels {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(240px, 1fr);
+  align-items: start;
+  gap: var(--gap);
+}
+.job-panels > section {
+  margin: 0;
+}
+.job-log {
+  padding: 0;
+  list-style: none;
+}
+.job-log li {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) auto;
+  gap: 9px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.job-dot {
+  background: var(--green);
+  width: 8px;
+  height: 8px;
+  margin-top: 6px;
+  border-radius: 50%;
+}
+.job-dot.progress {
+  background: #658b81;
+}
+.job-dot.failed,
+.job-dot.transient {
+  background: #a34821;
+}
+.job-log small,
+.job-attempt small {
+  display: block;
+}
+.job-log time {
+  font-size: 13px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.job-attempt {
+  padding-block: 6px;
+}
+.job-attempt details {
+  border: none;
+  padding: 4px 0;
+}
+.job-attempt summary {
+  font-size: 13px;
+}
+@container (max-width:690px) {
+  .job-panels,
+  .job-layout {
+    grid-template-columns: 1fr;
+  }
+  .job-recent nav {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+    max-height: 185px;
+    overflow: auto;
+  }
+}
