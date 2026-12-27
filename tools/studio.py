@@ -243,6 +243,7 @@ def launch(action: str, version: str | None, project: str, path: Path, token: st
             )
             exercise(api, studio)
             catalog_check(api, env["SIGNLAB_CATALOG_TOKEN"], token)
+            compose("exec", "-T", "postgres", "createdb", "-U", "signlab", "catalog_upgrade")
             compose(
                 "run",
                 "--rm",

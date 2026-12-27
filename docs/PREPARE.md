@@ -25,25 +25,34 @@ python tools/studio.py pair
    save the revision and click **Register landmarks**. Follow the actual job. Inspect the
    batch of 21 stored hand streams. The fixture starts from raw landmarks, so this step
    verifies and registers them without running a video detector.
-3. **Open Prepare**. Review coverage, frame counts, selected extraction IDs, development
-   split and the ordered feature plan. Keep **A · Corrected desktop v2** and Clip 1.
-   **Save plan and preview** snapshots the recipe and requests a Python preview. Expand
-   the ordered transformations to edit the existing schema-based groups. Compatible
-   locally saved plans are also selectable. A draft stays local until submitted.
-4. Check the seven intermediate shapes and validity counts, channel order and storage
-   estimate. One seven-frame clip is too short. Of 16 training and 5 validation clips,
+3. **Continue to Prepare**. Review the feature plan and any warnings about missing landmarks.
+   Dataset shows the original split and Extract shows frame coverage. Keep
+   **A · Corrected desktop v2**. You can go straight to **Build features**.
+   Both preview and build save the current plan when submitted.
+4. Optionally expand **Preview transformations**, choose **Hello · Clip 1 · 20 frames**
+   under **Sign example** and click **Run preview**. The progress bar counts all examples
+   checked by the worker. Use **View job** for the full activity log. The preview shows
+   input frames, output time steps, features per step and the percentage of valid values
+   for the selection. Expand **Processing stages** for intermediate shapes. Hover over
+   or focus a percentage for exact counts. The dataset estimate beside **Build features**
+   shows the split, exclusions and approximate storage for all eligible examples.
+   One seven-frame clip is too short. Of 16 training and 5 validation clips,
    15 and 5 respectively qualify. Each eligible input has shape 30 × 126 and the chosen
    sample has 3,780 valid values. The unmasked float32 batch takes 302,400 bytes.
-5. Choose **Build features**. Review progress here or in **Jobs & lineage**. Reopen the
-   experiment and expand **Feature lineage** for the processed UUID, artifact ID, byte
-   digest, plan, split, sample ordering, implementation and completion receipt.
+5. Choose **Build features**. Follow progress in Prepare. A direct build checks all
+   eligible clips without queuing a separate preview. A short preview clip cannot
+   block the build. **Dataset prepared** shows the training, validation and exclusion
+   counts. Open **Experiment actions → Data lineage** for selected extraction IDs and current build details.
+   **Preparation history** lists previews and builds. Expand a row to inspect the job,
+   feature plan fingerprint and any recorded output. A newer preview requires another
+   build before opening Model, even when the plan is unchanged.
 6. **Repeat build** checks the cache and the bytes again. The job gets a new receipt and
-   the same processed UUID. Switch to **v1 · Historical live v1**, save a fresh preview,
-   then build. The shape and split stay the same. Both plan and output identities change.
+   the same processed UUID. Switch to **v1 · Historical live v1** and build directly.
+   The shape and split stay the same. Both plan and output identities change.
    The earlier version remains available through its recorded job and dataset.
 7. Return to Dataset and extraction, then **Duplicate**. With unchanged source and streams
    the copy inherits verified preparation history at the time of copying. Later jobs stay
-   with the original. A change of source or selected streams needs another preview.
+   with the original. A change of source or selected streams needs a new build.
 
 Use `python tools/studio.py down` to stop the local project while retaining its volumes.
 A Docker named-pipe denial on Windows can prevent all local Compose commands. Check
@@ -88,11 +97,15 @@ work around access errors. The Vite-only editor has no authenticated queue backe
 [Migration 008](../packages/storage/migrations/008_prepare.sql) extends the existing
 dispatcher with restricted functions. No direct table grant or ML runtime in FastAPI.
 The paired browser uses GET and POST on `/monitor/experiments/{revision}/prepare`.
-A POST includes a UUID idempotency key, extraction job, sample ordinal, ordered plan
-and action. A build also supplies the successful preview job ID. Ordinary POSTs stay
+A POST includes a UUID idempotency key, extraction job, ordered plan and action.
+[Migration 013](../packages/storage/migrations/013_optional_prepare_preview.sql)
+allows a direct build with null sample and preview. A preview specifies a clip ordinal.
+A linked build supplies that ordinal and the latest successful preview job ID. Its
+signature must still match at build and publication time. Ordinary POSTs stay
 bounded to 4 KiB. This route allows 64 KiB. Private receipts are limited to 1 MiB.
-The browser receives aggregate counts, identifiers and channel descriptions, never
-raw arrays, paths, participant identities or worker tickets.
+The browser receives aggregate counts, identifiers and channel descriptions. For
+registered batches the dataset response includes sign names in clip order. Raw
+arrays, paths, participant identities and worker tickets stay private.
 
 | Record | Meaning |
 | --- | --- |

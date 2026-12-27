@@ -18,15 +18,15 @@ from signlab_api.prepare import router as prepare
 from signlab_api.studio import router as studio
 from signlab_api.training import router as training
 
+CATALOG_VERSION = 13
+
 
 def probe_database() -> bool:
     # Standard libpq environment. Keep connection and query failures out of responses.
     try:
         with psycopg.connect(connect_timeout=2, options="-c statement_timeout=2000") as db:
-            return db.execute("SELECT count(*),max(version) FROM catalog_migration").fetchone() == (
-                11,
-                11,
-            )
+            history = db.execute("SELECT count(*),max(version) FROM catalog_migration").fetchone()
+            return history == (CATALOG_VERSION, CATALOG_VERSION)
     except psycopg.Error:
         return False
 

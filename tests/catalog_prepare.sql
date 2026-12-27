@@ -12,6 +12,14 @@ BEGIN
     ASSERT (SELECT count(*) FROM preprocessing p JOIN preprocessing_input i ON i.preprocessing_id=p.id WHERE p.version_id=v)=40;
     ASSERT (SELECT count(DISTINCT i.extraction_id) FROM preprocessing p JOIN preprocessing_input i ON i.preprocessing_id=p.id WHERE p.version_id=v)=20;
     ASSERT (SELECT count(*) FROM prepare_result WHERE processed_id IS NOT NULL)=3;
+    ASSERT (SELECT count(*) FROM prepare_task t JOIN execution_job j ON j.id=t.job_id
+        WHERE j.request->>'handler'='preview')=1;
+    ASSERT EXISTS(SELECT FROM prepare_result r JOIN execution_job j ON j.id=r.job_id
+        JOIN prepare_result p ON p.job_id=(j.request->>'preview')::uuid
+        WHERE r.processed_id IS NOT NULL AND p.signature=j.request->>'expected' AND p.signature=r.signature);
+    ASSERT EXISTS(SELECT FROM prepare_result r JOIN execution_job j ON j.id=r.job_id
+        WHERE r.processed_id IS NOT NULL AND j.request->>'sample' IS NULL
+        AND j.request->>'preview' IS NULL AND j.request->>'expected' IS NULL);
     ASSERT (SELECT count(DISTINCT processed_id) FROM prepare_result r JOIN prepare_history h USING(job_id) WHERE h.revision_id=rid)=2;
     ASSERT NOT EXISTS(SELECT FROM prepare_task t JOIN execution_job j ON t.job_id=j.id LEFT JOIN prepare_result r ON t.job_id=r.job_id
         WHERE (j.status='succeeded')<>(r.receipt IS NOT NULL) OR (r.receipt IS NOT NULL AND j.output_id<>r.receipt));

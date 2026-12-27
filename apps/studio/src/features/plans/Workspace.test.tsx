@@ -1,7 +1,10 @@
 import { afterEach, expect, test } from "vitest";
+import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { Workspace } from "./Workspace";
 import { read } from "./history";
+import { baseline } from "./contract";
+import { Output } from "./Output";
 
 afterEach(() => {
   cleanup();
@@ -10,6 +13,14 @@ afterEach(() => {
 function click(name: string) {
   fireEvent.click(screen.getByRole("button", { name }));
 }
+
+test("training requires the exact Plan A settings even when dimensions match", () => {
+  const { rerender } = render(<Output plan={baseline} managed />);
+  expect(screen.getByText("Supported")).toBeVisible();
+  rerender(<Output plan={{ ...baseline, max_age_us: 100 }} managed />);
+  expect(screen.getByText("Currently unsupported")).toBeVisible();
+  expect(screen.getByText("126", { selector: "strong" })).toBeVisible();
+});
 
 test("saved versions survive cloning, edits, reordering and archiving", () => {
   render(<Workspace />);
@@ -36,7 +47,7 @@ test("an invalid plan cannot be saved or exported", () => {
   click("+ Add group");
   click("+ Add group");
   expect(screen.getByRole("alert").textContent).toContain("already exists");
-  expect(screen.queryByRole("link")).toBeNull();
+  expect(screen.queryByRole("link", { name: "Export plan JSON" })).toBeNull();
   click("Save version");
   expect(read()).toHaveLength(0);
 });

@@ -2,6 +2,33 @@
 
 Approved 2026-12-22. [GitHub Issues](https://github.com/peterbucci/signlab-platform/issues) hold scope, dependencies and acceptance criteria. The [private GitHub Project](https://github.com/users/peterbucci/projects/9) tracks delivery and workstreams. Keep participant data out of both.
 
+## Current priority · Desktop recovery
+
+[Recovery epic #139](https://github.com/peterbucci/signlab-platform/issues/139) is in progress. The approved interface landed in #138 at `a452bf7`. [#140 local startup](DESKTOP.md) is in progress in an isolated source worktree. Owner review and restart acceptance are required before completion. Keep the existing browser entry point and research storage. Dataset intake, broader workflow changes, integrated Camera Lab and real research stay deferred. #143 owns the offline installer and release qualification.
+
+The desktop usability correction stays inside [#140 / PR #144](https://github.com/peterbucci/signlab-platform/pull/144). Review the same React build in Electron across all seven stages, the resource lists, comparisons, job recovery, reference views and disconnected states. Check populated and incomplete generated experiments at four workspace sizes, including a service restart. Personal Windows review remains a release gate. Camera tools still run separately. No change to dataset authorization, training scope or sealed-test access.
+
+**Workflow boundary approved 2026-12-25.** Preserve the existing seven-stage generated
+workflow for #140 acceptance, but pause further Dataset/Extract-specific redesign.
+[#141](https://github.com/peterbucci/signlab-platform/issues/141) owns video intake,
+extraction and registration of reusable immutable landmark datasets, with quality,
+coverage, provenance and grouped splits in Datasets rather than inside experiments.
+After #153, experiments use Overview, Preprocessing, Models, Training, Evaluation
+and Results as peer tabs. #159 covers selecting a checkpoint and independent dataset
+for evaluation. #155 owns registration from Results. Present available observation streams separately
+from derived feature plans. Preserve historical revisions, drafts, outputs and job
+lineage; do not rerun extraction merely to select an existing dataset.
+[#142](https://github.com/peterbucci/signlab-platform/issues/142) owns the downstream
+integration. [#136](https://github.com/peterbucci/signlab-platform/issues/136) remains
+the separately authorized PopSign development pilot (3,182 examples, original reviewed
+split); no real-data access or training is authorized by this roadmap change.
+Schedule [#133](https://github.com/peterbucci/signlab-platform/issues/133) immediately
+after #142, before integrated Camera Lab and final packaging. Extend Studio training
+to compatible feature plans with timestamp alignment and validity masks. Verify
+the new inputs on generated fixtures first and preserve Plan A behavior. Limit
+#144 to stabilization and acceptance of the current desktop experience.
+
+
 ## Implementation order after design approval
 
 The [Version 2 design](DESIGN.md) and [workflow inventory](WORKFLOWS.md) govern implementation. The archive reconciliation for #8 covers public metadata only. #10 still owns private resolution and #11 independent backup. No retirement or bulk migration is authorized.
@@ -9,7 +36,7 @@ The [Version 2 design](DESIGN.md) and [workflow inventory](WORKFLOWS.md) govern 
 | Track | Start and dependencies | Completion evidence |
 | --- | --- | --- |
 | Private foundation | #18–#21 merged. The [workspace](INTAKE.md) consumes the durable queue in #23 and the first part of #110. | Independent builds, light API and synthetic CLI/consumer smoke first. Then migrations and idempotent import, leases with fenced commits, and resumable events. Keep production queue semantics in #20. |
-| Studio | #23, #24 and the corrected single-hand scope of [#26](MODEL_STAGE.md) merged. [#27 Train](TRAIN.md) merged in #134 for corrected single-hand inputs. [#111 Evaluate and Register](STUDIO_EVALUATION.md) is in review in #135. Keep #110 open for acceptance of the generated experiment and comparable fork. [#133](https://github.com/peterbucci/signlab-platform/issues/133) owns aligned, mask-aware richer inputs, compatibility checks and the second landmark-layout training and reuse test transferred from #27. | Registered dataset → hand stream → corrected features → Dense + Attention → independent test report. Prove restart, retry and immutable reuse before expanding. #110 coordinates implementation and is not a prerequisite for its own stages. |
+| Studio | #23, #24 and the corrected single-hand scope of [#26](MODEL_STAGE.md) merged. [#27 Train](TRAIN.md) merged in #134 for corrected single-hand inputs. [#111 Evaluate and Register](STUDIO_EVALUATION.md) merged in #135 for the generated single-hand lifecycle under #110. Real-data qualification remains separate. [#133](https://github.com/peterbucci/signlab-platform/issues/133) owns aligned, mask-aware richer inputs, compatibility checks and the second landmark-layout training and reuse test transferred from #27. | Registered dataset → hand stream → corrected features → Dense + Attention → independent test report. Prove restart, retry and immutable reuse before expanding. #110 coordinates implementation and is not a prerequisite for its own stages. |
 | Resources and analysis | #87 shell after #18 and #85. Add approved private selection and persistent session references as contracts land. #10 alongside foundation → #22 with #19. #28 after #27, #29 after #22/#27, #30 after #28/#29. #31 after #22/#15, then #32 with #30. Integrate #112 after #19/#20/#23/#24/#27. | Registration and distribution are distinct. Run camera sessions against eligible existing models. Keep comparison, feedback and release qualification separate. |
 | Model-free site | Start #86 and #89 independently. Join at #90 rehearsal → #113 portfolio deployment after publication approval. #88 can follow #86 independently. | Architecture, clearly labeled Studio media, illustrated example, reviewed aggregates, keyboard/mobile checks, static isolation and rollback. No dependency on the Studio stack, #77, #17 or #33 for the model-free site. |
 
@@ -18,7 +45,7 @@ The [Version 2 design](DESIGN.md) and [workflow inventory](WORKFLOWS.md) govern 
 Deliver **two user-facing applications**, with shared capabilities but independent deployment and runtime boundaries.
 
 - **Public SignLab website:** a resume-ready explanation of the research problem, architecture and products, approved video/screenshots, camera-free gesture walkthrough and curated evidence. It must work without the private services or access to private data. Optional live camera recognition is a distinct release decision for **one explicitly qualified bundle**, not a visitor-facing model playground.
-- **Private SignLab Studio:** one guided workspace where an operator chooses a versioned dataset, extracts landmarks, prepares inputs and grouped splits, configures and trains a model, evaluates independent test data, compares results and runs live recognition. Show prerequisites, progress, failures, persisted outputs and lineage between stages. A later stage selects registered outputs rather than requiring a download and upload. Explicit imports and exports remain available.
+- **Private SignLab Studio:** one guided workspace where an operator manages sources, extracts or registers reusable landmark datasets and reviews grouped splits in Datasets. An experiment selects a verified landmark dataset version, prepares features, configures and trains a model, evaluates independently authorized test data, compares results and runs live recognition. Show prerequisites, progress, failures, persisted outputs and lineage between stages. A later stage selects registered outputs rather than requiring a download and upload. Explicit imports and exports remain available.
 
 **Available today.** The [verified setup](DEVELOPMENT.md) has three entry points during transition. The visitor site and standalone camera tools share the demo project. Studio edits feature plans and reads reviewed comparisons. Local storage verifies private files. Python CLI commands perform extraction, training and offline evaluation. The [offline catalog](../experiments.html) preserves 464 historical runs.
 

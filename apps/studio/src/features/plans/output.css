@@ -1,0 +1,103 @@
+.plan-output .training-support,
+.input-details > dl > div {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 2px 10px;
+  font-size: 14px;
+}
+.plan-output .training-support {
+  margin: 10px 0 14px;
+  font-weight: 600;
+}
+.training-support > span:last-child,
+.input-details > dl dd {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.training-support .supported {
+  color: var(--green);
+}
+.training-support .unsupported {
+  color: #924805;
+}
+.plan-output button.plan-hint {
+  display: flex;
+  padding: 4px;
+  min-height: 24px;
+  width: 24px;
+  background: transparent;
+  color: inherit;
+  border: 0;
+  border-radius: 4px;
+}
+.plan-output .input-help {
+  position: absolute;
+  z-index: 6;
+  top: 100%;
+  inset-inline-end: 0;
+  width: min(100%, 290px);
+  padding: 10px 12px;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  box-shadow: 0 4px 16px #12312e20;
+  color: var(--ink);
+  font-weight: 400;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.input-details > dl {
+  margin: 6px 0 10px;
+}
+.input-details > dl > div {
+  padding: 5px 0;
+}
+.input-details > dl dd {
+  color: var(--muted);
+}
+.input-details > details {
+  padding: 12px 0;
+}
+.input-details > details:last-child {
+  padding-bottom: 0;
+}
+.feature-breakdown table {
+  table-layout: fixed;
+}
+.feature-breakdown th:last-child {
+  width: 86px;
+}
+.feature-breakdown :is(th, td):last-child {
+  text-align: right;
+}
+.feature-breakdown tbody th {
+  background: transparent;
+  font-weight: 600;
+}
+.feature-breakdown small {
+  display: block;
+  margin-top: 2px;
+  font-weight: 400;
+  font-size: 13px;
+  color: var(--muted);
+}
+.feature-breakdown tfoot td {
+  background: var(--paper);
+  font-weight: 700;
+}
+.input-technical code {
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.input-technical ol {
+  max-height: 240px;
+  overflow-y: auto;
+  padding-inline-start: 36px;
+}
+.input-technical .button {
+  width: fit-content;
+}

@@ -1,3 +1,4 @@
+import { Skeleton } from "../../app/Skeleton";
 import { lazy, Suspense, useState } from "react";
 import { LoadBoundary } from "../../app/LoadBoundary";
 import { Recall, SeedComparison, Performance, Replay } from "./Metrics";
@@ -177,7 +178,7 @@ export default function Results({ hash }: { hash: string }) {
           </nav>
           <div className="report" tabIndex={0} role="region" aria-label="Research report">
             <LoadBoundary key={selected.view}>
-              <Suspense fallback={<p role="status">Loading {panels[selected.view]}…</p>}>
+              <Suspense fallback={<Skeleton label={`Loading ${panels[selected.view]}…`} />}>
                 <Panel selected={selected} />
               </Suspense>
             </LoadBoundary>

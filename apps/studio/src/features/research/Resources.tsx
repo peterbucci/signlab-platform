@@ -1,18 +1,26 @@
+import { Skeleton } from "../../app/Skeleton";
+import { BrowserList, Identifier } from "../../app/Controls";
+import { StageHeading, Workflow } from "./Workflow";
 import { useEffect, useState } from "react";
 import { request, Unpaired } from "../../api/monitor";
 import { families } from "./models";
 import { type Evaluation, type Entry, Results } from "./Evaluate";
 import type { Study } from "./records";
 import type { History } from "./Train";
-import { Workflow, Lineage } from "./Workflow";
 import { comparable } from "./comparable";
 import { routeFor } from "./progress";
 
 type ModelRecord = { study: Study; run: History["runs"][number]; dataset?: string };
 type Collection = { models: ModelRecord[]; reports: Entry[] };
-type Props = { route: string; items: Study[]; item?: Study; denied: (missing: boolean) => void };
+type Props = {
+  route: string;
+  items: Study[];
+  current: Study[];
+  item?: Study;
+  denied: (missing: boolean) => void;
+};
 
-export function Resources({ route, item, items, denied }: Props) {
+export function Resources({ route, item, items, current, denied }: Props) {
   const library = route === "#library";
   const [data, set] = useState<Collection>();
   const [error, fail] = useState(false);
@@ -74,21 +82,7 @@ export function Resources({ route, item, items, denied }: Props) {
   }, [library, items, item, denied, version]);
   return (
     <>
-      <div className="heading between">
-        <div>
-          <div className="eyebrow">
-            {item ? item.name + " / Step 7 of 7" : library ? "Workspace resources" : "Workspace"}
-          </div>
-          <h1>{item ? "Registration" : library ? "Model registry" : "Compare experiments"}</h1>
-          <p className="lead">
-            {item
-              ? "Private registration is automatic. Inspect the checkpoint and linked report."
-              : library
-                ? "Private checkpoints from the latest saved experiment revisions. Browser inference requires separate qualification."
-                : "Choose two or three saved independent reports from current revisions. The first selection is the reference."}
-          </p>
-        </div>
-      </div>
+      {item && <StageHeading index={6} item={item} />}
       {item && <Workflow item={item} current={6} />}
       {error ? (
         <div role="alert" className="box">
@@ -104,9 +98,12 @@ export function Resources({ route, item, items, denied }: Props) {
           </button>
         </div>
       ) : !data ? (
-        <p role="status">Checking registered outputs…</p>
+        <Skeleton
+          layout={library ? "catalog" : item ? "panel" : "list"}
+          label="Checking registered outputs…"
+        />
       ) : library ? (
-        <Registry models={data.models} />
+        <Registry models={data.models} current={current} />
       ) : item ? (
         <Registration item={item} reports={data.reports} />
       ) : (
@@ -116,7 +113,7 @@ export function Resources({ route, item, items, denied }: Props) {
   );
 }
 
-function Registry({ models }: { models: ModelRecord[] }) {
+function Registry({ models, current }: { models: ModelRecord[]; current: Study[] }) {
   if (!models.length)
     return (
       <div className="box stack">
@@ -126,58 +123,78 @@ function Registry({ models }: { models: ModelRecord[] }) {
       </div>
     );
   return (
-    <div className="pair">
-      {models.map(({ study, run, dataset }) => (
-        <div className="box resource stack" key={run.model_id}>
-          <div className="between">
-            <span className="eyebrow">Model · {run.model_id?.slice(0, 8)}</span>
-            <span className="pill good">Registered</span>
-          </div>
-          <div>
-            <h2>
-              {families[run.architecture][0]} · Seed {run.seed}
-            </h2>
-            <p>
-              {study.name} · {dataset}
-            </p>
-          </div>
-          <div className="lines">
-            <p>
-              Feature plan <strong>{run.plan.slice(0, 12)}</strong>
-            </p>
-            <p>
-              Parameters <strong>{run.result?.parameters.toLocaleString()}</strong>
-            </p>
-            <p>
-              Origin <strong>{run.origin === "synthetic" ? "Generated" : "Development"}</strong>
-            </p>
-          </div>
-          <details>
-            <summary>Checkpoint &amp; lineage</summary>
-            <p>Model · {run.model_id}</p>
-            <p>Checkpoint · {run.checkpoint_id}</p>
-            <code>{run.result?.checkpoint}</code>
-            <p>Configuration · {run.configuration_id}</p>
-            <p>Processed version · {run.processed_id}</p>
-          </details>
-          <div className="vrow push">
-            <a className="btn primary" href={routeFor(study, 5) + "/" + run.model_id}>
-              Review evaluation
-            </a>
-            <a className="btn" href={"#jobs/" + run.job.job_id}>
-              View lineage
-            </a>
-            <a href={routeFor(study, 3)}>Configuration</a>
-          </div>
-        </div>
-      ))}
-    </div>
+    <BrowserList
+      label="models"
+      initial={new URLSearchParams(location.hash.split("?")[1]).get("model") ?? undefined}
+      rows={models.map(({ study, run, dataset }) => ({
+        key: run.model_id!,
+        title: study.name,
+        subtitle: families[run.architecture][0] + " · Seed " + run.seed,
+        meta:
+          "Configuration " +
+          run.ordinal +
+          " · " +
+          (dataset ?? "Private dataset") +
+          " · " +
+          run.model_id?.slice(0, 8),
+        detail: () => (
+          <>
+            <div>
+              <h2>
+                {families[run.architecture][0]} · Seed {run.seed}
+              </h2>
+              <p>
+                {study.name} · {dataset}
+              </p>
+            </div>
+            <div className="lines">
+              <p>
+                Parameters <strong>{run.result?.parameters.toLocaleString()}</strong>
+              </p>
+              <p>
+                Origin <strong>{run.origin === "synthetic" ? "Generated" : "Development"}</strong>
+              </p>
+            </div>
+            <details>
+              <summary>Checkpoint &amp; lineage</summary>
+              Model <Identifier>{run.model_id}</Identifier>
+              Checkpoint <Identifier>{run.checkpoint_id}</Identifier>
+              Checkpoint SHA-256 <Identifier>{run.result?.checkpoint}</Identifier>
+              Revision {study.revision} <Identifier>{study.id}</Identifier>
+              Configuration <Identifier>{run.configuration_id}</Identifier>
+              Processed version <Identifier>{run.processed_id}</Identifier>
+              Feature plan <Identifier>{run.plan}</Identifier>
+            </details>
+            <div className="vrow push">
+              {current.some((item) => item.id === study.id) ? (
+                <a className="btn primary" href={routeFor(study, 5) + "/" + run.model_id}>
+                  Review evaluation
+                </a>
+              ) : (
+                <a
+                  className="btn primary"
+                  href={"#experiments/" + study.experiment_id + "/history"}
+                >
+                  Revision history
+                </a>
+              )}
+              <a className="btn" href={"#jobs/" + run.job.job_id}>
+                View lineage
+              </a>
+              {current.some((item) => item.id === study.id) && (
+                <a href={routeFor(study, 3)}>Configuration</a>
+              )}
+            </div>
+          </>
+        ),
+      }))}
+    />
   );
 }
 
 function Registration({ item, reports }: { item: Study; reports: Entry[] }) {
   return (
-    <div className="cols">
+    <div className="registration">
       <div className="stack">
         {!reports.length && (
           <div className="box">
@@ -194,11 +211,34 @@ function Registration({ item, reports }: { item: Study; reports: Entry[] }) {
               <span className="pill good">Registered</span>
             </div>
             <p>Generated independent protocol · Infrastructure verification only.</p>
-            <p>Model · {e.selection.model_id}</p>
-            <p>Checkpoint · {e.selection.checkpoint_id}</p>
-            <p>Report · {e.evaluation_id}</p>
+            <div className="counts">
+              {e.report &&
+                Object.entries({
+                  Accuracy: e.report.metrics.accuracy,
+                  "Macro F1": e.report.metrics.macro.f1,
+                }).map(([k, v]) => (
+                  <div key={k}>
+                    <strong>{(100 * v).toFixed(1)}%</strong>
+                    <small>{k}</small>
+                  </div>
+                ))}
+            </div>
+            <details>
+              <summary>Registered identities</summary>
+              {Object.entries({
+                Model: e.selection.model_id,
+                Checkpoint: e.selection.checkpoint_id,
+                Report: e.evaluation_id,
+              }).map(([label, id]) => (
+                <div key={label}>
+                  <Identifier value={id ?? undefined}>
+                    {label} · {id}
+                  </Identifier>
+                </div>
+              ))}
+            </details>
             <div className="vrow">
-              <a className="btn primary" href="#library">
+              <a className="btn primary" href={"#library?model=" + e.selection.model_id}>
                 Model registry
               </a>
               <a className="btn" href="#compare">
@@ -213,7 +253,6 @@ function Registration({ item, reports }: { item: Study; reports: Entry[] }) {
           </div>
         ))}
       </div>
-      <Lineage item={item} />
     </div>
   );
 }
@@ -222,12 +261,6 @@ function Compare({ reports }: { reports: Entry[] }) {
   const reference = selection[0];
   return (
     <>
-      <div className="segment">
-        <a href="#compare" aria-current="page">
-          My experiments
-        </a>
-        <a href="#grid">Study #100</a>
-      </div>
       <div className="box space stack">
         <div className="between">
           <h2>Choose experiments</h2>
@@ -305,6 +338,14 @@ function Compare({ reports }: { reports: Entry[] }) {
                       const m = e.report?.metrics;
                       return (
                         <td key={e.evaluation_id}>
+                          {m && k !== "median_ms" && (
+                            <meter
+                              aria-label={k}
+                              min={0}
+                              max={1}
+                              value={k === "accuracy" ? m.accuracy : m.macro[k]}
+                            />
+                          )}
                           {m
                             ? k === "median_ms"
                               ? m.median_ms.toFixed(2) + " ms"

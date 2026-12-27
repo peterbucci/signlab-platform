@@ -75,6 +75,32 @@ class Interrupted(Exception):
     pass
 
 
+def test_direct_build(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("SIGNLAB_RESULTS", str(tmp_path))
+    job, recipe = setup_job(tmp_path)
+    direct = job.model_copy(
+        update={"request": job.request.model_copy(update={"handler": "build", "sample": None})}
+    )
+    progress: list[int] = []
+    built = Report.model_validate_json(execute(direct, recipe, lambda i, n: progress.append(i)))
+    assert built.preview is None and built.output and not built.output.cache_hit
+    assert built.pins.eligible == list(range(20)) and progress[-1] == 21
+    assert progress == sorted(progress)
+    preview = Report.model_validate_json(execute(job, recipe, lambda *_: None))
+    assert built.pins == preview.pins
+    linked = job.model_copy(
+        update={
+            "request": job.request.model_copy(
+                update={"handler": "build", "preview": job.job_id, "expected": "0" * 64}
+            )
+        }
+    )
+    with pytest.raises(ValueError, match="preview_changed"):
+        execute(linked, recipe, lambda *_: None)
+    with pytest.raises(ValueError, match="changed_recipe"):
+        execute(direct, recipe.model_copy(update={"plan": presets()["v1"]}), lambda *_: None)
+
+
 def test_features(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("SIGNLAB_RESULTS", str(tmp_path))
     job, recipe = setup_job(tmp_path)
@@ -148,6 +174,9 @@ def test_separation(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     job, recipe = setup_job(tmp_path, leak=True)
     with pytest.raises(ValueError, match="both partitions"):
         execute(job, recipe, lambda i, n: None)
+    with pytest.raises(ValueError, match="both partitions"):
+        request = job.request.model_copy(update={"handler": "build", "sample": None})
+        execute(job.model_copy(update={"request": request}), recipe, lambda *_: None)
     review = feature_fixture(tmp_path / "generated")
     for edit in ({"training_permission": None}, {"coordinates": None}):
         with pytest.raises((StorageError, ValueError)):

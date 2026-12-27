@@ -1,0 +1,58 @@
+:root:has(.startup) {
+  overflow-y: auto;
+}
+.startup {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  min-height: 100dvh;
+  max-width: none;
+  padding: 32px var(--gutter);
+  text-align: center;
+}
+.startup-content {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  width: min(100%, 440px);
+}
+.startup-mark {
+  color: var(--green);
+}
+.startup-content h1 {
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+}
+.startup-spinner {
+  width: 27px;
+  height: 27px;
+  margin-top: 5px;
+  border: 3px solid var(--line);
+  border-top-color: var(--green);
+  border-radius: 50%;
+  animation: startup-spin 0.85s linear infinite;
+}
+.startup .startup-status {
+  font-size: 14px;
+  line-height: 1.5;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+}
+.startup-content h2 {
+  margin-top: 6px;
+}
+.startup-actions {
+  justify-content: center;
+}
+@keyframes startup-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .startup-spinner {
+    animation: none;
+  }
+}

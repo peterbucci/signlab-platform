@@ -100,7 +100,7 @@ try {
   await page.getByLabel("Pairing code").fill(await next());
   await btn("Connect Studio").click();
   await title("Experiments").waitFor();
-  await page.locator("#pick").waitFor();
+  await page.getByRole("link", { name: "Model branch", exact: true }).waitFor();
   const items = await api("experiments");
   const branch = items.find((r) => r.name === "Model branch");
   const original = items.find((r) => r.name === "Desktop motion study");
@@ -121,7 +121,7 @@ try {
   );
   await outsider.close();
   await page.goto(root + "/#experiments/" + branch.experiment_id + "/model");
-  await page.getByRole("link", { name: "Open Train →" }).click();
+  await page.getByRole("link", { name: "Continue to Train →" }).click();
   await select(1);
   await shot("29-train-ready");
   const invalid = {
@@ -233,13 +233,12 @@ try {
   await signal("START");
   // The original is now historical v1. Explicitly return to the only approved compatible recipe.
   await page.goto(originalUrl + "/prepare");
-  const plan = page.getByRole("combobox", { name: "Ordered plan" });
+  const plan = page.getByRole("combobox", { name: "Feature plan" });
   await plan.selectOption(
     await plan.getByRole("option", { name: /Corrected desktop/ }).getAttribute("value"),
   );
-  await btn("Save plan and preview").click();
   await btn("Build features").click();
-  await title("Verified cache hit").waitFor();
+  await title("Dataset prepared").waitFor();
   const rebuilt = await api(originalPath + "/model");
   assert.equal(rebuilt.binding.processed_id, dense.processed_id);
   assert.notEqual(rebuilt.job, dense.build);

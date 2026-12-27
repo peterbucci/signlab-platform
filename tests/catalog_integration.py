@@ -4,10 +4,11 @@ import os
 import tempfile
 from collections import Counter
 from pathlib import Path
+from uuid import uuid4
 
 import psycopg
 from signlab_storage import Clip, DatasetSpec, LocalStore, Source, StorageError, publish
-from signlab_storage.catalog import MIGRATIONS, migrate
+from signlab_storage.catalog import MIGRATIONS, import_archive, migrate
 from signlab_storage.indexing import inspect_version
 from signlab_storage.lineage import index_version, observe
 from signlab_storage.records import digest
@@ -28,6 +29,41 @@ def history(db):
 
 def returning(db, query, *args):
     return db.execute(query, args).fetchone()[0]
+
+
+def check_upgrade():
+    # A separate database in the disposable check project, never the owner's catalog.
+    experiment = uuid4()
+    save = "SELECT studio_save(%s, %s, %s, NULL, ARRAY[]::text[], NULL, NULL)"
+    with tempfile.TemporaryDirectory() as legacy, psycopg.connect(dbname="catalog_upgrade") as db:
+        for script in sorted(MIGRATIONS.glob("*.sql"))[:11]:
+            (Path(legacy) / script.name).write_bytes(script.read_bytes())
+        assert migrate(db, Path(legacy)) == 11
+        assert import_archive(db, experiments.load(), experiments.PAYLOAD_HASH) == 464
+        original = history(db)
+        first = returning(db, save, experiment, None, "Original")["revision_id"]
+        last = returning(db, save, experiment, first, "Renamed")["revision_id"]
+        snapshots = db.execute("SELECT * FROM studio_revision ORDER BY id").fetchall()
+
+    with psycopg.connect(dbname="catalog_upgrade") as db:
+        assert migrate(db) >= 2
+        assert history(db) == original
+        assert db.execute("SELECT * FROM studio_revision ORDER BY id").fetchall() == snapshots
+        versions = returning(db, "SELECT studio_revisions()")["items"]
+        assert {v["id"] for v in versions} == {first, last}
+        assert not any(v["draft"] for v in versions)
+        assert returning(db, "SELECT studio_experiments()")["items"][0]["id"] == last
+        draft = returning(db, save, uuid4(), None, "Pending")["revision_id"]
+
+    with psycopg.connect(dbname="catalog_upgrade") as db:
+        assert migrate(db) == 0 and history(db) == original
+        current = returning(db, "SELECT studio_experiments()")["items"]
+        assert {v["id"] for v in current if v["draft"]} == {draft}
+        assert {v["id"] for v in current if not v["draft"]} == {last}
+    print("Upgraded 011, preserved two revisions and 464 archived runs, reopened a saved draft.")
+
+
+check_upgrade()
 
 
 with psycopg.connect() as db, tempfile.TemporaryDirectory() as scratch:

@@ -4,7 +4,7 @@ BEGIN
     SELECT version_id INTO STRICT v FROM studio_revision WHERE name='Independent duplicate';
     ASSERT (SELECT count(*) FROM execution_job j JOIN studio_revision s ON j.revision_id=s.id
         WHERE s.version_id=v AND j.stage='extraction')=1;
-    ASSERT (SELECT count(*) FROM prepare_task)=9;
+    ASSERT (SELECT count(*) FROM prepare_task)=7;
     ASSERT (SELECT count(*) FROM fit_result)=7;
     ASSERT (SELECT count(*) FROM score_selection)=4;
     ASSERT (SELECT count(*) FROM score_result)=2;
@@ -28,6 +28,6 @@ BEGIN
         AND e.protocol_sha256=s.protocol AND e.metrics=f.manifest->'metrics' AND e.model_id=s.model_id)=2;
     ASSERT NOT has_table_privilege('signlab_dispatch','score_result','INSERT');
     ASSERT NOT has_table_privilege('signlab_dispatch','evaluation','UPDATE');
-    RAISE NOTICE 'Independent reports verified. 1 extraction, 9 Prepare jobs, 9 training runs, 7 checkpoints, 4 evaluation jobs, 5 attempts, 2 reports.';
+    RAISE NOTICE 'Independent reports verified. 1 extraction, 7 Prepare jobs, 9 training runs, 7 checkpoints, 4 evaluation jobs, 5 attempts, 2 reports.';
 END
 $$;

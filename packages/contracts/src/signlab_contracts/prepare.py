@@ -30,10 +30,14 @@ class Request(Wire):
     manifest_id: Digest
     binding: Digest
     plan_sha256: Digest
-    sample: int = Field(ge=0, lt=63)
+    sample: int | None = Field(ge=0, lt=63)
     total: int = Field(ge=1, le=63)
     expected: Digest | None
     preview: Identifier | None
+
+    @property
+    def direct_build(self) -> bool:
+        return self.handler == "build" and self.preview is None
 
 
 class PrepareClaim(Ticket):

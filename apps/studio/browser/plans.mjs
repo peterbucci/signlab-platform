@@ -52,6 +52,7 @@ try {
   await page.getByRole("alert").waitFor();
   await upload("A");
   await page.getByText("positions", { exact: true }).waitFor();
+  await page.getByText("Technical details", { exact: true }).click();
   const download = page.waitForEvent("download");
   await page.getByText("Export plan JSON").click();
   const saved = await download;
@@ -59,7 +60,8 @@ try {
   await page.getByText("+ Add group").click();
   assert.equal(await page.getByRole("status").count(), 0);
   await page.getByLabel("Reference").selectOption("shoulders");
-  await page.getByText("hands + pose", { exact: true }).waitFor();
+  await page.getByText("Hands and body pose", { exact: true }).waitFor();
+  await page.getByText("Currently unsupported", { exact: true }).waitFor();
   await page.getByText("Save version").click();
   await page.getByText("Archive", { exact: true }).click();
   await page.reload();

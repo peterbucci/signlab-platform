@@ -1,9 +1,11 @@
 import sys
 from importlib.util import find_spec
+from unittest.mock import MagicMock
 
 import psycopg
 import pytest
 from fastapi.testclient import TestClient
+from signlab_storage.catalog import MIGRATIONS
 
 from signlab_api.app import create_app, probe_database
 
@@ -77,6 +79,22 @@ def test_boundaries_and_queue(monkeypatch: pytest.MonkeyPatch) -> None:
         for name in ("tensorflow", "keras", "mediapipe", "signlab_worker"):
             assert name not in sys.modules
             assert find_spec(name) is None
+
+
+def test_health_matches_migration_history(monkeypatch: pytest.MonkeyPatch) -> None:
+    versions = sorted(int(path.name.split("_")[0]) for path in MIGRATIONS.glob("*.sql"))
+    latest = len(versions)
+    assert versions and versions == list(range(1, latest + 1))
+    connect = MagicMock()
+    monkeypatch.setattr(psycopg, "connect", connect)
+    result = connect.return_value.__enter__.return_value.execute.return_value
+    result.fetchone.return_value = (latest, latest)
+    assert probe_database()
+    for version in (latest - 1, latest + 1):
+        result.fetchone.return_value = (version, version)
+        assert not probe_database()
+    result.fetchone.return_value = (latest - 1, latest)
+    assert not probe_database()
 
 
 def test_database_failure(monkeypatch: pytest.MonkeyPatch) -> None:

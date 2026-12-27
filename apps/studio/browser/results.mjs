@@ -32,7 +32,8 @@ try {
   await page.goto(url + "#plans");
   await page.getByLabel("Plan name").fill("Keep my draft");
   assert.ok(!hasChunk("Results"));
-  await link("Research · #100");
+  assert.equal(await page.locator("#nav a[href='#results']").count(), 0);
+  await page.goto(url + "#results");
   await heading("Recall by sign");
   assert.ok(!hasChunk("LandmarkResults"));
   assert.ok(hasChunk("Results") && !hasChunk("Curves") && !hasChunk("Confusion"));
@@ -106,8 +107,7 @@ try {
   await page.getByRole("button", { name: "Open menu" }).click();
   await link("Feature plans");
   await page.getByLabel("Plan name").fill("Keep this draft");
-  await page.getByRole("button", { name: "Open menu" }).click();
-  await link("Research · #100");
+  await page.goto(url + "#results");
   await heading("Recall by sign");
   await link("Landmark study");
   await heading("Change in accuracy");
