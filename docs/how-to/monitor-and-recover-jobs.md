@@ -5,7 +5,7 @@ event format, see [Jobs and events](../reference/jobs.md).
 
 ## Try a synthetic check
 
-Use the [private stack](../STACK.md) from the repository root with Linux containers.
+Use the [private stack](run-the-private-stack.md) from the repository root with Linux containers.
 The standalone Vite server supports plans and results without the monitoring proxy.
 
 ```powershell
@@ -47,7 +47,7 @@ Keep both existing named volumes and the external profile.
 
 ## Submit a job from Python
 
-[Start the stack](../STACK.md) first. From the repository root run this Python example as the local
+[Start the stack](run-the-private-stack.md) first. From the repository root run this Python example as the local
 operator. Repeating it returns the same job. Use a new key for an intentionally new run.
 Keep credentials out of logs, browser code, shell history and Git.
 

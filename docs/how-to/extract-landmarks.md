@@ -101,8 +101,8 @@ sources upstream. The following example illustrates a pending review and cannot 
 
 ## Process PopSign without keeping the videos
 
-The [five-sign report](../research/popsign-dataset.md) records the licensed replacement collection, quality
-review, retained coverage, costs and limitations. The selection reads only cached assets.
+The [five-sign report](../research/popsign-dataset.md) records the licensed replacement collection,
+quality review, retained coverage, costs and limitations. The selection reads only cached assets.
 
 The [PopSign runner](../../tools/popsign_landmarks.py) uses the official
 [PopSign ASL v1.0](https://signdata.cc.gatech.edu/view/datasets/popsign_v1_0/)
@@ -130,12 +130,12 @@ only after checking the archive fingerprint, expected count and retained streams
 It reads each MP4 in memory and keeps at least 4 GiB in reserve. Interrupted jobs
 can reuse complete streams. A damaged receipt or changed extraction settings block reuse.
 
-The [published split counts](https://papers.nips.cc/paper_files/paper/2023/file/00dada608b8db212ea7d9d92b24c68de-Supplemental-Datasets_and_Benchmarks.pdf)
-sum to 4,339 clips in 15 archives. The Georgia Tech game archives match every
-per-sign total. They contain 91 fewer training clips and 91 more test clips than
-the paper lists. Two TAR readers agreed on each differing count. The worker
-accepts these counts only with the corresponding archive SHA-256 in `popsign.py`.
-Check a changed release against its source before updating these values.
+The [published split
+counts](https://papers.nips.cc/paper_files/paper/2023/file/00dada608b8db212ea7d9d92b24c68de-Supplemental-Datasets_and_Benchmarks.pdf)
+sum to 4,339 clips in 15 archives. The Georgia Tech game archives match every per-sign total. They
+contain 91 fewer training clips and 91 more test clips than the paper lists. Two TAR readers agreed
+on each differing count. The worker accepts these counts only with the corresponding archive SHA-256
+in `popsign.py`. Check a changed release against its source before updating these values.
 
 | Sign | Training | Validation | Test | Total |
 | --- | ---: | ---: | ---: | ---: |
@@ -158,3 +158,31 @@ Each completed archive has a `<split>-<label>.receipt` and the complete run has
 Pass a version from its `clips` mapping to `popsign_clip.reopen(store, clip_version)`
 for source metadata and both verified streams, even after temporary media is gone.
 The archive URL, hash and opaque member key let a reviewer reacquire the same clip later.
+
+## Rehearse extraction in Studio
+
+The [private stack](run-the-private-stack.md) can run the same extraction as a tracked job. With the
+stack running, create the generated inputs, download the two [public task
+files](../../packages/contracts/landmarks/mediapipe-tasks-1.0.1.lock.json) and pair a browser. Skip
+`tasks` for raw hands alone.
+
+```powershell
+python tools/studio.py fixtures
+python tools/studio.py tasks
+python tools/studio.py pair
+```
+
+1. In [Datasets](http://127.0.0.1:5180/#datasets), open Motion study raw and Motion study video. Each has
+   eight distinct inputs and one repeated file. Review the approval, grouping coverage and class counts,
+   then register both. Repeating a registration uses the same version. No job starts here.
+2. Create an experiment, choose Motion study raw and **Save and continue**. Select **Hands** and choose
+   **Register landmarks**. **Pose** is unavailable for raw input. Each sequence contains 48 generated
+   frames with no measured timing, camera, signer performance or handedness.
+3. Use **Experiment actions → Duplicate**. In the copy, choose Motion study video, select **Hands** and
+   **Pose**, save and choose **Start extraction**. Follow the job on the page or in Jobs & lineage. To try
+   recovery, cancel, confirm and retry. Refreshing never submits a job.
+4. Inspect **Registered outputs** and expand a clip. Each MP4 contains twelve frames of
+   moving geometric shapes. Both real MediaPipe tasks run in VIDEO mode. Expect zero
+   human detections, missing shoulder anchors, native timestamps and valid missingness
+   masks. The fixture labels are protocol inputs only. Never infer recognition accuracy
+   or training suitability from a successful batch.

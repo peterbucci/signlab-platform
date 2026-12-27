@@ -1,7 +1,7 @@
 # Set up a development checkout
 
 This guide installs both apps and both Python packages. The commands are for PowerShell. To run only
-the private Studio stack, you need Python and Docker; follow the [stack guide](../STACK.md)
+the private Studio stack, you need Python and Docker; follow the [stack guide](run-the-private-stack.md)
 instead.
 
 ## Clone the repository

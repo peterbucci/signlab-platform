@@ -173,6 +173,22 @@ Set `SIGNLAB_REQUIRE_NATIVE=1` to require both pinned tasks. Without them the sy
 tracker tests still exercise crossings, swaps, missing pose, reappearance, time resets,
 permission failures, cache invalidation and atomic retries.
 
+### Check the API
+
+From `services/api`, set `PYTHONPATH` to `src`, `../../packages/contracts/src` and
+`../../packages/storage/src`, then run
+
+```powershell
+uv sync --locked
+uv run --locked pytest -q
+```
+
+For the worker side of the Studio stages, use the same paths from `services/worker` and run
+
+```powershell
+uv run --locked --extra extraction pytest -q tests/test_model_stage.py tests/test_prepare.py tests/test_registry.py tests/test_splits.py
+```
+
 ### Regenerate shared contracts
 
 From the worker directory with the Python path above, run `uv run --locked python -m
@@ -189,7 +205,10 @@ removes only its own test volumes. It does not upgrade your project.
 python tools/studio.py check
 ```
 
-It covers the areas below.
+It builds the worker and runs the command-line tool before starting anything else, then checks that the
+queue produces exactly the same output. The versioned
+[fixture](../../packages/contracts/synthetic/manifest.json) becomes
+`{"format":"signlab-deltas/1","deltas":[6,-4,0,1]}`. It also covers the areas below.
 
 - **Catalog.** Two imports, all 464 archive identities and fingerprints, no scheduled work, reader
   isolation, pagination, invalid remapping, unavailable and changed bytes, approval and immutable
@@ -205,6 +224,9 @@ It covers the areas below.
 - **Events.** [Database checks](../../tests/catalog_monitor.py) race and interrupt work, verify
   independent API processes, saturate retention, test bearer boundaries and exercise cursor
   recovery.
+- **Dataset.** [Raw version cardinality](../../tests/catalog_intake.sql). A test-only consumer injects one
+  missing read on raw clip three. The retry verifies seven cached results and registers the remaining
+  clip.
 
 ### Add the browser checks
 
@@ -221,6 +243,17 @@ the generated captures.
 - [Monitoring](../../apps/studio/browser/monitor.mjs) uses the shipped Studio build, including browser
   offline mode, reloads, API restart, forced polling and returning after completion. Its evidence
   contains only generated synthetic identifiers, counters, transition times and receipt digests.
+- [Datasets and extraction](../../apps/studio/browser/intake.mjs) registers generated raw and video inputs, then
+  cancels and retries a real MediaPipe job.
+- [Prepare](../../apps/studio/browser/prepare.mjs) pauses a job for a reload, API restart and cancellation, or
+  raises a write interruption. [Database assertions](../../tests/catalog_prepare.sql) check publication,
+  exclusion, lineage, cache identity and the absence of downstream jobs.
+- [Model](../../apps/studio/browser/model.mjs) checks a preview-only input, stale and duplicate submissions,
+  immutable copies, all seven architectures, invalid edits, historical incompatibility, accessibility and
+  390/320 pixel layouts. A [test-only bridge](../../tests/catalog_model.py) passes the saved settings to the
+  worker, which checks each seed without loading Keras or TensorFlow.
+- [Evaluation](../../apps/studio/browser/evaluate.mjs) crashes, cancels and fails scoring jobs, then compares a
+  duplicate that changes only the seed, with [database assertions](../../tests/catalog_score.sql).
 - [Training](../../apps/studio/browser/train.mjs) exercises actual fits, disconnection, a crash after
   epoch four, lease expiry, cancellation, a missing mount, an API restart and a fresh-process
   reload of registered checkpoints, with [database assertions](../../tests/catalog_train.sql).

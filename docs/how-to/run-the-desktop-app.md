@@ -43,6 +43,9 @@ Reopen Studio after a desktop update. Open **Camera lab** and choose **Start cam
 
 ## Try a sample without a terminal
 
+These steps match [your first Studio experiment](../tutorials/first-studio-experiment.md), which explains
+each stage in more detail. The app creates the dataset and signs in for you.
+
 1. From the native **Studio → Developer tools → Create sample experiment** menu, confirm the generated sample. The local worker offers the deterministic **Five signs development** raw fixture. Studio registers it if needed and opens a separate generated experiment. A pending creation ID survives a lost response. Each deliberate new sample gets a new experiment. No training starts on creation. Reopen the desktop app after native menu changes; reloading only updates the frontend.
 2. Click **Register landmarks**. Wait for 21 hand streams. Open Prepare, keep **A · Corrected desktop v2** and click **Build features**. Expect 15 training, 5 validation and one excluded short example. To inspect a clip first, expand **Preview transformations**, select a clip and click **Run preview**.
 3. Open Model. Keep Dense + Attention, seed 42 and the 30 epoch limit. Save the configuration. Open Train, select **Start training** once and watch the persisted run. Reconnect and confirm the job ID stays the same. Early stopping can end training before epoch 30.

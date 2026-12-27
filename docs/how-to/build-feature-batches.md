@@ -1,8 +1,8 @@
 # Build a feature batch
 
 A feature batch is one processed dataset version that several classifiers can share. [Studio
-Prepare](../PREPARE.md) builds one through the private queue. This guide uses the command line.
-See the [feature plan reference](../reference/feature-plans.md) to pick a preset.
+Prepare](../reference/studio-prepare.md) builds one through the private queue. This guide uses the
+command line. See the [feature plan reference](../reference/feature-plans.md) to pick a preset.
 
 Start with **A** to compare classifiers on the corrected single-hand desktop v2 input. Keep
 the reviewed split, processing code and recipe fixed. A different classifier can then consume
@@ -42,8 +42,29 @@ The second result should have the same version and `cache_hit` set to true. This
 the registered sources and published bytes. The first run registers reviewed references
 without copying or modifying the landmark files. Keep the source available for later checks.
 
-In the [standalone Studio editor](../../apps/studio/README.md#try-a-plan), plans keep local version
-history and can be exchanged as files.
+## Edit a plan in Studio
+
+Open [Feature plans](http://127.0.0.1:5180/#plans) under **Resources**. The editor also works
+without the private stack: from `apps/studio`, run `npm ci` and `npm run dev`. Unsaved edits are
+lost when you reload.
+
+1. Start with **A** for corrected desktop v2 or **v1** for live desktop v1. For a wrist trajectory
+   relative to the shoulders, choose **A-body**. Clone a preset or saved version and name the draft.
+2. Add, change or move groups. For a custom position group, append landmarks from the selector or
+   edit the comma-separated list. Open **Model input** to inspect streams, timing, channel order,
+   mask requirements and the SHA-256 fingerprint. Changing just the name preserves the digest.
+3. **Save version** appends a snapshot to this browser's local storage. Version numbers follow save
+   order across all plans. **Archive** and **Restore** change visibility in the picker. Edits only
+   affect the draft until saved. Clearing site data removes local history.
+4. **Export plan JSON** writes the expanded recipe without its local name or version number. Follow
+   the [feature plan guide](../reference/feature-plans.md) to run the worker on an
+   authorized sample. Save the preview JSON and choose it under **Worker preview** to check shapes,
+   counts, excluded clips and estimated storage. Run the batch from the worker after review.
+
+Studio compares each preview against the current plan digest, ordered channels, streams, shape,
+counts and size estimate. This checks consistency. Use output from your own trusted worker for the
+sample's provenance and permissions. Studio keeps preview data in memory and drops it when you
+change the recipe. The worker verifies input access, model requirements and cache identity.
 
 ## Use reviewed data
 
