@@ -1,8 +1,9 @@
 # Studio training
 
 What Studio's Train stage submits, checks and stores. For the steps, see
-[Train a saved Studio configuration](../TRAIN.md). The generated fixture measures no real
-sign recognition performance.
+[your first Studio experiment](../tutorials/first-studio-experiment.md) or
+[train several seeds](../how-to/change-an-experiment.md#train-several-seeds). The generated fixture
+measures no real sign recognition performance.
 
 ## Data and execution boundaries
 
@@ -60,7 +61,7 @@ These tolerances make no cross-platform guarantee.
 ## Independent evaluation
 
 Training-time validation stays attached to its seed run. [Evaluate and
-Register](../STUDIO_EVALUATION.md) use a frozen checkpoint and separate generated groups. A
+Register](studio-evaluate.md) use a frozen checkpoint and separate generated groups. A
 registered independent report has its own identity and does not authorize camera use or
 distribution. The second landmark-layout reuse case belongs to
 [#133](https://github.com/peterbucci/signlab-platform/issues/133).

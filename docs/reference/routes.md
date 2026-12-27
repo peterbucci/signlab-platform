@@ -45,6 +45,6 @@ Open existing local bookmarks at the local launcher's address. The public site s
 | Replay | Evaluation → Re-evaluate Saved Attempts | `/#/replay` with verified assets |
 | Sessions | Record & Annotate | `/#/sessions` |
 | Recognition Analysis | Error Analysis | Within guided test results when gesture review is enabled and scores are visible |
-| Experiments | Experiment Explorer (planned in Studio) | Open the [offline archive](../../README.md#open-an-old-experiment) today |
+| Experiments | Experiment Explorer (planned in Studio) | Open the [offline archive](../how-to/use-the-experiment-archive.md#browse-the-records) today |
 
 See the [visitor walkthrough](../tutorials/first-look.md) and [file guide](../how-to/replay-saved-gestures.md) for the steps to inspect a saved attempt or resume video annotation.

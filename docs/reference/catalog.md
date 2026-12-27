@@ -2,7 +2,7 @@
 
 The private Studio stack keeps experiment, dataset, model and artifact metadata in PostgreSQL.
 The one-shot `migrate` service prepares PostgreSQL 17 before the API starts, and the API checks
-the migration history before it reports ready. [Start the stack](../STACK.md) to use it.
+the migration history before it reports ready. [Start the stack](../how-to/run-the-private-stack.md) to use it.
 
 - [Index a reviewed artifact version](../how-to/use-reviewed-sources.md)
 - [Back up and restore the catalog](../how-to/back-up-the-catalog.md)

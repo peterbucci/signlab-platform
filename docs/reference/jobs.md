@@ -9,10 +9,10 @@ publish verified results. To run, watch, cancel or retry a job, see
 | Request format | Handler | Claimed by |
 | --- | --- | --- |
 | `signlab-job/1` | `synthetic`. A fixed check with five stage shapes. | `worker` |
-| `studio-extract/1` | `raw` or `video`. [Registered inputs](../INTAKE.md). | `worker` |
-| `studio-prepare/1` | `preview` or `build`. [Prepare](../PREPARE.md). | `worker` |
+| `studio-extract/1` | `raw` or `video`. [Registered inputs](studio-dataset.md). | `worker` |
+| `studio-prepare/1` | `preview` or `build`. [Prepare](studio-prepare.md). | `worker` |
 | `studio-train/1` | `fit`. [Training limits and data checks](studio-train.md). | `trainer` |
-| `studio-evaluate/1` | `score`. [Evaluation](../STUDIO_EVALUATION.md). | `trainer` |
+| `studio-evaluate/1` | `score`. [Evaluation](studio-evaluate.md). | `trainer` |
 
 Real handlers have no export stage yet. Export exists only as a synthetic contract.
 
@@ -50,6 +50,10 @@ one thread and one to three total attempts. The CLI accepts the same envelope or
 original standalone manifest. Receipt digests include the complete normalized request
 fingerprint, job and attempt. Synthetic reports cannot establish model quality or authorize
 a camera session.
+
+The versioned [fixture](../../packages/contracts/synthetic/manifest.json) contains 2–64 signed integer samples
+from −1000 to 1000. Invalid command-line input returns exit code 2 and a JSON error on stderr. API writes
+require a fixed Content-Length. Completion checks the result length against the submitted sample count.
 
 | Stage | Additional required values in the fixture namespace |
 | --- | --- |
