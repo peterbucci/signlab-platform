@@ -8,7 +8,7 @@ Check which frames reach the detector and which decisions reach the user.
 1. Read the [GitHub issue](https://github.com/peterbucci/signlab-platform/issues) for scope,
    dependencies and acceptance criteria. Track priority and status in the
    [private project](https://github.com/users/peterbucci/projects/9). Use the
-   [roadmap](docs/ROADMAP.md) for milestones and [architecture](docs/ARCHITECTURE.md) for boundaries.
+   [roadmap](docs/ROADMAP.md) for milestones and [architecture](docs/explanation/architecture.md) for boundaries.
 2. Check `git status --short --branch` and any instructions closer to the files you will change.
    Preserve unrelated edits. Identify the owning component, one failure case and the test that
    will demonstrate success.
@@ -17,7 +17,7 @@ Check which frames reach the detector and which decisions reach the user.
 
 ## Where code belongs
 
-The table below describes target responsibilities. See the [development baseline](docs/DEVELOPMENT.md), [private stack](docs/STACK.md) and [catalog](docs/CATALOG.md) for current commands. FastAPI serves persistent PostgreSQL metadata. The worker consumes [durable jobs](docs/JOBS.md). Studio [replays progress](docs/MONITOR.md) for [intake](docs/INTAKE.md) and [managed training](docs/TRAIN.md). Independent evaluation remains planned. Keep storage and research CLIs independent.
+The table below describes target responsibilities. See the [development baseline](docs/how-to/set-up-development.md), [private stack](docs/how-to/run-the-private-stack.md) and [catalog](docs/reference/catalog.md) for current commands. FastAPI serves persistent PostgreSQL metadata. The worker consumes [durable jobs](docs/reference/jobs.md). Studio [replays progress](docs/how-to/monitor-and-recover-jobs.md) for [intake](docs/reference/studio-dataset.md) and [managed training](docs/reference/studio-train.md). [Independent evaluation](docs/reference/studio-evaluate.md) is limited to generated groups. Keep the proposed [PopSign pilot](docs/research/popsign-pilot.md) separate. Keep storage and research CLIs independent.
 
 Build the two target user-facing applications (public SignLab website and private SignLab Studio) and services independently in one repository. Until #87 and #114 are accepted, preserve the existing standalone local tools as a transitional entry point. Add paths incrementally as needed.
 
@@ -78,7 +78,7 @@ view subscribes to session transitions. Algorithms must be testable without a ca
 - Keep raw frames and per-frame landmarks out of React state. Publish decisions immediately.
   Limit diagnostic renders to four per second. Keep HTTP, telemetry, base64 encoding and storage
   writes out of the recognition loop. Never transmit camera data or inference requests in the recognition loop. Explicit private recording or result registration must be separate, authorized and opt-in; the public site never uploads camera data.
-- Follow [the performance protocol](docs/PERFORMANCE.md) for budgets, hardware and replay.
+- Follow [the performance protocol](docs/reference/performance.md) for budgets, hardware and replay.
   Report frame gaps, time from gesture end to visible result, misses, duplicates and false
   activations under load. Compare the same input with and without training running.
   Treat the budgets as proposed release gates. Use synthetic fixtures to check runtime parity.
@@ -155,7 +155,7 @@ unless the metric affects a live decision.
 Keep `experiments.html`, `legacy/runs.js` and the [archive provenance](NOTICE.md) reproducible.
 Treat all 464 records as read-only development evidence. Preserve both record and source run IDs,
 including failures and the historical running row. Never enqueue archived work. Follow the
-[migration plan](docs/MIGRATION.md) for private artifact resolution and restore tests.
+[migration plan](docs/records/migration.md) for private artifact resolution and restore tests.
 
 - **Git** — Track source, model definitions, versioned preprocessing settings, schemas, migrations,
   lockfiles, tests and small synthetic fixtures. Review selected aggregate benchmarks, evaluation
@@ -198,5 +198,21 @@ Add checks with the component that introduces them. Record actual commands in it
 
 Use a focused branch for implementation work. Link the issue in the pull request. Include the
 behavior change, commands and observed results, failure cases, and any checks still unverified.
-Update the owning docs when a boundary or contract changes. Close a story only when its acceptance
-criteria have evidence.
+Update the owning docs when a boundary or contract changes. Follow [Where docs
+belong](#where-docs-belong). Close a story only when its acceptance criteria have evidence.
+
+### Where docs belong
+
+Give each page one job and add it to the [documentation index](docs/README.md).
+
+| Folder | Holds |
+| --- | --- |
+| `docs/tutorials/` | Lessons that work from start to finish on generated data |
+| `docs/how-to/` | Steps for one task |
+| `docs/reference/` | Limits, formats, routes and commands to look up |
+| `docs/explanation/` | Reasons behind the design |
+| `docs/research/` | Study protocols, plans and results |
+| `docs/records/` | Dated evidence. Fix links, but leave the findings as written |
+
+Keep the root and app READMEs short. Link to a guide instead of repeating its steps.
+`tests/test_docs.py` checks local links and heading anchors.

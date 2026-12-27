@@ -36,7 +36,7 @@ function StudyNotes() {
           Validation guided checkpoint selection and comparison. The live recognizer is unchanged.
         </p>
         <a
-          href="https://github.com/peterbucci/signlab-platform/blob/main/docs/CROSS_RESULTS.md"
+          href="https://github.com/peterbucci/signlab-platform/blob/main/docs/research/classifiers-by-inputs-results.md"
           target="_blank"
           rel="noreferrer"
         >

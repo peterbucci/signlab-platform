@@ -130,7 +130,7 @@ function Decision() {
         <p>A-body won the planned tiebreaker with the lower median model time.</p>
         <p>A-image needs no pose tracking and scored every clip. The live model is unchanged.</p>
         <a
-          href="https://github.com/peterbucci/signlab-platform/blob/main/docs/LANDMARK_RESULTS.md"
+          href="https://github.com/peterbucci/signlab-platform/blob/main/docs/research/landmarks-results.md"
           target="_blank"
           rel="noreferrer"
         >

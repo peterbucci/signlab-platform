@@ -6,7 +6,7 @@ to the exact `format` value in its plan. A change in transform semantics needs a
 | Plan | Wrist subtraction | Intended use |
 | --- | --- | --- |
 | [v1](desktop-pos-vel-30-v1.json) | Historical blockwise subtraction in both normalization steps | Live and replay inputs for Dense + Attention 459, TCN 439 and LSTM 417 |
-| [v2](desktop-pos-vel-30-v2.json) | Subtract the wrist vector once, matching X, Y and Z for every joint | Offline experiments and the [opt-in retrained Dense comparison](../../../docs/BROWSER_CANDIDATE.md) |
+| [v2](desktop-pos-vel-30-v2.json) | Subtract the wrist vector once, matching X, Y and Z for every joint | Offline experiments and the [opt-in retrained Dense comparison](../../../docs/research/browser-candidate.md) |
 
 ## Why two versions exist
 
