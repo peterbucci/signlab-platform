@@ -1,38 +1,29 @@
 # Set up a development checkout
 
-This guide installs both apps and both Python packages. The commands are for PowerShell. To run only
-the private Studio stack, you need Python and Docker; follow the [stack guide](run-the-private-stack.md)
-instead.
+Install both apps and both Python packages. The commands are for PowerShell 7. To run only the private
+Studio stack, follow the [stack guide](run-the-private-stack.md) instead. It needs just Python and Docker.
 
 ## Clone the repository
-
-Keep one writable clone as the daily checkout. Keep historical repositories and private stores
-separate. Use PowerShell 7 and a short path.
 
 ```powershell
 git clone https://github.com/peterbucci/signlab-platform.git
 Set-Location signlab-platform
 ```
 
-To reproduce the revision audited on 2026-12-22, follow the
-[stabilization record](https://github.com/peterbucci/signlab-research/blob/main/records/2026-12-22-stabilization.md#check-out-this-baseline).
+Use a short path, and keep private stores and older repositories outside it.
 
 ## Start a change in an existing checkout
 
-1. Inspect `git status`, `git worktree list`, `git branch -vv` and `git stash list`. Preserve
-   outstanding work first.
-2. Switch to a clean `main`. Run `git fetch origin` and `git merge --ff-only origin/main`. Stop on
-   divergence.
+1. Check `git status`, `git worktree list`, `git branch -vv` and `git stash list`. Save any outstanding
+   work first.
+2. Switch to a clean `main`. Run `git fetch origin` and `git merge --ff-only origin/main`. Stop if they
+   have diverged.
 3. Create one issue branch with `git switch -c <type>/<issue>-<topic>`.
-4. Push with `git push -u origin HEAD` and open a focused PR. Merges and retirement stay subject
-   to review.
+4. Push with `git push -u origin HEAD` and open a focused PR.
 
 ## Install the tools and dependencies
 
-Use Node **24.20.0**, npm **11.19.0**, uv **0.12.6** and CPython **3.12**
-(verified with **3.12.14** for both Python packages). The standalone archive reader needs only
-Python 3.10+. Check the active shell before installation. Each app has its own npm lockfile,
-each Python project its own uv lockfile. Use the public registries or a complete trusted cache.
+Use Node **24.20.0**, npm **11.19.0**, uv **0.12.6** and CPython **3.12** (checked with **3.12.14**).
 
 ```powershell
 node --version
@@ -58,18 +49,15 @@ uv sync --locked --python 3.12.14 --extra extraction
 Pop-Location
 ```
 
-Run clean installs in a fresh checkout. `npm ci` replaces that app's dependency directory.
-On Linux see the [workflow](../../.github/workflows/demo.yml) for runtime libraries and
-`npx playwright install --with-deps chromium`. Reinstall from locks if an existing virtual
-environment is incomplete. A directory named `.venv` alone does not establish readiness.
+`npm ci` replaces that app's `node_modules`. On Linux, install Chromium with
+`npx playwright install --with-deps chromium` and see the [workflow](../../.github/workflows/demo.yml) for
+other libraries.
 
 ## Get the public landmark tasks
 
-Native extraction and local recognition need two public MediaPipe files.
-
-The [task lock](../../packages/contracts/landmarks/mediapipe-tasks-1.0.1.lock.json) pins them. From
-the repository root, the following downloads only missing public files, checks size and SHA-256
-and refuses to replace an existing file. Never put research weights in a public release.
+Extraction and local recognition need two public MediaPipe files, pinned in the
+[task lock](../../packages/contracts/landmarks/mediapipe-tasks-1.0.1.lock.json). From the repository root,
+this downloads the missing ones, checks size and SHA-256 and never replaces an existing file.
 
 ```powershell
 $lock = Get-Content packages/contracts/landmarks/mediapipe-tasks-1.0.1.lock.json -Raw | ConvertFrom-Json

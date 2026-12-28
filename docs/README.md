@@ -14,7 +14,7 @@ behind a choice.
 **Set up and check**
 
 - [Set up a development checkout](how-to/set-up-development.md)
-- [Run the private Studio stack](how-to/run-the-private-stack.md)
+- [Run and back up the private Studio stack](how-to/run-the-private-stack.md)
 - [Run Studio as a Windows desktop app](how-to/run-the-desktop-app.md)
 - [Review the desktop interface](how-to/review-the-desktop-app.md)
 - [Run the checks](how-to/run-checks.md)
@@ -31,7 +31,6 @@ behind a choice.
 - [Build a feature batch](how-to/build-feature-batches.md)
 - [Train with the worker](how-to/train-with-the-worker.md)
 - [Use reviewed private sources](how-to/use-reviewed-sources.md)
-- [Back up and restore the catalog](how-to/back-up-the-catalog.md)
 - [Use the experiment archive](how-to/use-the-experiment-archive.md)
 
 **Test recognition**
