@@ -1,12 +1,13 @@
 # Train with the worker
 
-These commands run fits directly on one CPU, without Studio or Docker. For a first run on generated
-data, follow the [synthetic tutorial](../tutorials/train-a-synthetic-model.md). Use Python 3.12
-and uv 0.12.6 from `services/worker`.
+Run fits directly on one CPU, without Studio or Docker. For a first run, follow the
+[synthetic tutorial](../tutorials/train-a-synthetic-model.md). Use Python 3.12 and uv 0.12.6 from
+`services/worker`.
 
 ## Verify all seven architectures
 
-Choose a fresh private output outside Git. No downloads of recordings or pretrained models are required.
+This runs one optimizer step per model on generated data and checks that each one saves and reloads. Only
+a summary is kept.
 
 ```powershell
 uv sync --locked
@@ -16,53 +17,32 @@ uv run --locked python -m signlab_worker.training verify-architectures --output 
 Get-Content "$check\run.json" -Raw | ConvertFrom-Json | Select-Object status, scope, train_count, validation_count
 ```
 
-The [verification command](../../services/worker/src/signlab_worker/training/verification.py)
-audits one deterministic synthetic split, publishes one version through the feature cache
-and runs a single optimizer step on 15 examples per model with seed 42. It verifies changed
-weights, reloads each checkpoint in safe mode, checks the graph summary and tests five
-validation clips. Only a summary remains. The temporary features, checkpoints and exports
-are discarded. See [end-to-end tests](../../services/worker/tests/test_architecture_runs.py).
-
 ## Freeze a development split
 
-Run `compare --audit-only` on the reviewed projection before training. The
-[PopSign example](#prepare-popsign-clips)
-uses the same process as explicit-session imports. Keep the signed-off SHA-256 from
-`protocol.json` under `audit.receipt_sha256` separately from the files. The older
-`split_sha256` field covers source assignments only. All receipts and protocols stay private.
+Run `compare --audit-only` on the reviewed projection before you train, as in the
+[PopSign example](#prepare-popsign-clips). Save the SHA-256 in `protocol.json` under
+`audit.receipt_sha256` separately from the files. Keep receipts and protocols private.
 
-- Preserve a globally stable parent `recording_id` across crops, detector variants,
-  re-extractions, the #75 primary-hand route, hand imports and feature plans. Distinct
-  clips need distinct artifact IDs. Resolve signer aliases before review. Reusing a
-  parent with conflicting provenance or group membership invalidates the whole audit.
-- Put known non-training sources in the optional root `reservations` array of the reviewed
-  source manifest. Each row has `role` (`detector-tuning`, `confirmation`, `sealed` or
-  `quarantine`), `signer_id`, `session_id`, `recording_id` and `sha256` of the reserved
-  artifact, or the diagnostic for confirmation. Use explicit groups for these rows.
-  No labels, results or file paths are accepted here. The audit checks all declared links
-  before excluding short clips and opens only development samples. Quarantined feedback
-  cannot enter a fit or qualification. The worker offers no final-test reader or release switch.
-  Missing reservations provide no evidence of separation from records outside this review.
-- Inspect `inputs/split.json` for opaque clip and parent IDs, licensed versus participant
-  origin, partition counts, exclusions, grouping rule and unknown session count. Use
-  validation alone for model selection. Never derive a session ID from a PopSign clip.
-  Each arm must pass `SplitReceipt.require_arm` on the ordered source projection before
-  transforming it. Keep these same eligible rows across each comparison in #66, #99,
-  #76 and #100. If coverage changes, review a new shared subset and refit every arm.
-  A digest detects edits after review. It cannot establish identity or permission.
-- Desktop v1 and v2 scale each clip independently. For a future plan that fits dataset
-  statistics, [normalize_training](../../services/worker/src/signlab_worker/training/normalization.py) uses
-  only training frames for the mean and scale. Reuse those values on validation and
-  bind the private statistics digest to the dataset version.
+- **Stable IDs.** Keep the same `recording_id` for one source across crops, re-extractions, imports and
+  plans. Give each clip its own artifact ID and merge signer aliases first. Conflicts invalidate the audit.
+- **Reservations.** List known non-training sources in the manifest's `reservations` array. Each row has a
+  `role` (`detector-tuning`, `confirmation`, `sealed` or `quarantine`), `signer_id`, `session_id`,
+  `recording_id` and the `sha256` of the artifact, or of the
+  diagnostic for `confirmation`. The audit cannot detect overlap you leave out.
+- **Review.** Check `inputs/split.json` for the counts, exclusions, grouping rule and unknown sessions.
+  Never derive a session ID from a PopSign clip.
+- **Comparisons.** Select models on validation only and use the same clips in every arm. Each arm must pass
+  `SplitReceipt.require_arm`. If coverage changes, review a new shared subset and refit every arm.
+- **Fitted statistics.** If a plan needs them, compute the mean and scale from training frames only with
+  [normalize_training](../../services/worker/src/signlab_worker/training/normalization.py).
+
+A digest shows that files changed after review. It does not prove identity or permission.
 
 ## Prepare PopSign clips
 
-This turns the approved PopSign selection into training inputs. The clips come from
-[PopSign ASL v1.0](https://signdata.cc.gatech.edu/view/datasets/popsign_v1_0/) under
-[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Only hand observations enter training.
-
-From the repository root, set `$root` to the reviewed private PopSign root and `$study` to a new
-private directory outside Git. Confirm the selection version before passing its digest.
+This turns the approved [PopSign selection](extract-landmarks.md#process-popsign-without-keeping-the-videos)
+into training inputs, using hands only. From the repository root, set `$root` to the reviewed PopSign root
+and `$study` to a new private folder. Confirm the selection version before you use it.
 
 ```powershell
 $env:PYTHONPATH = "$(Resolve-Path packages/storage/src);$(Resolve-Path services/worker/src)"
@@ -73,9 +53,8 @@ $compare = @("compare", "--manifest", "$study\input\manifest.json", "--split", "
 uv @worker signlab_worker.training @compare --output "$study\audit" --audit-only
 ```
 
-The command reads the train and validation clips only and never opens a test stream. The audit
-checks signer and clip overlap, file digests and identical observations. Review the split receipt
-and save its digest separately before any fit.
+It reads the training and validation clips only. Review the split receipt and save its digest separately
+before any fit.
 
 ```powershell
 $receipt = "$study\audit\inputs\split.json"
@@ -85,34 +64,30 @@ uv @worker signlab_worker.training @compare --receipt $receipt --split-sha256 $p
 
 ## Train a desktop recipe
 
-For one approved v2 fit, set `$source` to the directory containing the observations,
-`$audit` to the audit output and `$pin` to the saved receipt digest. From `services/worker`
-use absolute paths, the approved `$split` ID and a fresh output directory.
+For one approved v2 fit, set `$source` to the observations folder, `$audit` to the audit output, `$pin` to
+the saved digest, `$split` to the approved split ID and `$out` to a new folder. Use absolute paths.
 
 ```powershell
 uv run --locked --directory src python -m signlab_worker.training train --manifest "$audit\inputs\v2.json" --artifacts $source --receipt "$audit\inputs\split.json" --split-sha256 $pin --plan v2 --split $split --preset dense-459 --seed 42 --output $out
 ```
 
-For an approved storage registry, invoke [`train`](../../services/worker/src/signlab_worker/training/runner.py)
-in a **fresh** job process with validated `Settings`, the private projection path, an output
-directory, a verified `receipt`, a cancellation callback and a `read(artifact_id) -> bytes` function. The caller
-can verify the landmark kind, permitted use and size in the registry and call its verified
-reader directly. This avoids copying or renaming the original files. The CLI invokes this same
-function. No fitted statistics or cached tensors are needed for these per-clip transforms.
+To read from a storage registry instead, call
+[`train`](../../services/worker/src/signlab_worker/training/runner.py) in a **fresh** process with validated
+`Settings`, the projection path, an output folder, a verified `receipt`, a cancellation callback and a
+`read(artifact_id) -> bytes` function.
 
 ## Train a versioned preset on a cached batch
 
-Follow the [synthetic feature walkthrough](build-feature-batches.md) to create `$root`, `$source`,
-`$pin` and `$job`. Use a separate output for every fit. The worker accepts a published v2
-cache and a verified split. Changing the model leaves the feature version untouched.
+Follow the [feature walkthrough](build-feature-batches.md) to create `$root`, `$source`, `$pin` and `$job`.
+Use a separate output for every fit.
 
 ```powershell
 $batch = uv run --locked python -m signlab_worker.features build @job | ConvertFrom-Json
 uv run --locked python -m signlab_worker.training train-cached --manifest $source --split groups-1 --receipt "$root\audit\inputs\split.json" --split-sha256 $pin --store "$root\store" --dataset-version $batch.version --preset cnn-transformer-v1 --seed 42 --epochs 1 --output "$root\cnn"
 ```
 
-To change supported dimensions, replace `--preset` with `--architecture` and a private settings
-file. See [architecture settings](../reference/classifiers.md#architecture-settings).
+To change dimensions, replace `--preset` with `--architecture` and a private settings file. See
+[architecture settings](../reference/classifiers.md#architecture-settings).
 
-A successful fit saves private `best.keras` and `run.json`. See the
-[worker README](../../services/worker/README.md#outputs-and-verification) before reusing either file.
+A successful fit saves `best.keras` and `run.json`. See
+[worker outputs](../../services/worker/README.md#outputs-and-verification) before you reuse either file.

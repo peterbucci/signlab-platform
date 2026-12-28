@@ -1,55 +1,33 @@
 # Catalog
 
-The private Studio stack keeps experiment, dataset, model and artifact metadata in PostgreSQL.
-The one-shot `migrate` service prepares PostgreSQL 17 before the API starts, and the API checks
-the migration history before it reports ready. [Start the stack](../how-to/run-the-private-stack.md) to use it.
+The private stack keeps experiment, dataset, model and artifact metadata in PostgreSQL 17. The files
+themselves live in the [artifact store](../../packages/storage/README.md).
 
-- [Index a reviewed artifact version](../how-to/use-reviewed-sources.md)
-- [Back up and restore the catalog](../how-to/back-up-the-catalog.md)
-- [Job tables, leases and events](jobs.md)
+- [Start the stack](../how-to/run-the-private-stack.md) and
+  [back it up](../how-to/run-the-private-stack.md#back-up-and-restore)
+- [Index a reviewed artifact version](../how-to/use-reviewed-sources.md#index-a-reviewed-artifact-version)
+- [Jobs, leases and events](jobs.md)
 
 ## Storage and credentials
 
 | Resource | Lifetime and access |
 | --- | --- |
-| `signlab-studio-dev_catalog-data` | Docker named volume for PostgreSQL. Survives `python tools/studio.py down` and container recreation. Keep it private. |
-| `SignLab/studio-dev.json` | Under Windows `%LOCALAPPDATA%` or `~/.local/share/` elsewhere. Contains independent random owner and reader passwords and a catalog bearer token. Keep it in the owner's private profile with restricted ACLs. POSIX mode 0600. |
-| `signlab` | Owner used for migrations, operator imports and recovery. PostgreSQL has no host port. |
-| `signlab_reader` | API login. SELECT on catalog projections, reviewed reports and migration history. No writes, raw configuration, source aliases or filesystem access. |
-| `signlab_dispatch` | Execute only the [queue functions](jobs.md). No direct table grants. |
-| Worker | A separate token rotates on launch. It can offer reviewed sources and exchange tasks. It cannot query the catalog. |
+| `signlab-studio-dev_catalog-data` | Private Docker volume. Survives `python tools/studio.py down`. |
+| `SignLab/studio-dev.json` | Random passwords and the catalog token, under `%LOCALAPPDATA%` on Windows or `~/.local/share/` elsewhere. Readable only by its owner. |
+| `signlab` | Database owner, used for migrations, imports and recovery. PostgreSQL has no host port. |
+| `signlab_reader` | API login. Reads catalog views only, with no writes, raw configuration or file access. |
+| `signlab_dispatch` | Runs the [queue functions](jobs.md) only, with no table access |
+| Worker | Has a token that changes at each launch and cannot query the catalog |
 
-Never publish the credential file, Compose environment dumps or database backups. If the
-named volume already exists and the file is absent, startup stops. Restore the matching
-secrets from the owner's protected copy. Do not initialize a second set against existing
-data. The #18 scratch database had no domain data. The named volume starts fresh.
-Use a dedicated local project and trusted Docker daemon. People with control of Docker can
-inspect container environments. This is a single-operator deployment.
+Never publish the credential file, Compose environment dumps or database backups. Anyone who controls
+Docker can read container settings, so use a trusted machine. If the volume exists but the file is missing,
+startup stops. Restore the file from your backup rather than creating a new one.
 
-## Schema and invariants
+## Schema and rules
 
-[Migrations](../../packages/storage/migrations) are numbered SQL files. The storage runner
-serializes migration attempts using a transaction advisory lock and records version,
-filename, LF-normalized SHA-256 and application time in `catalog_migration`.
-A missing, reordered or edited migration stops startup. Add a numbered migration for a change,
-update the API readiness version and test a fresh install and upgrade. Use a clean restore
-of the previous revision for rollback. Preserve the original volume during recovery.
-
-| Migration | Scope |
-| --- | --- |
-| [001](../../packages/storage/migrations/001_catalog.sql) | Immutable references, datasets, experiment revisions, configurations, model and session identities |
-| [002](../../packages/storage/migrations/002_evidence.sql) | Reviewed aggregate reports, artifact observations and run summaries |
-| [003](../../packages/storage/migrations/003_lineage.sql) | Metadata projections, job associations and camera approval check |
-| [004](../../packages/storage/migrations/004_identity_guards.sql) | Frozen historical evidence, model and artifact pins, source consistency and historical job rejection |
-| [005](../../packages/storage/migrations/005_durable_jobs.sql) | Durable jobs, bounded attempts, ordered events and fenced synthetic publication |
-| [006](../../packages/storage/migrations/006_job_progress.sql) | Bounded progress samples, pruning watermark and scoped event replay |
-| [007](../../packages/storage/migrations/007_workspace.sql) | Reviewed raw versions, Studio revisions, extraction batches and stream membership |
-| [008](../../packages/storage/migrations/008_prepare.sql) | Feature previews and builds pinned to their inputs, code and split |
-| [009](../../packages/storage/migrations/009_model_stage.sql) | Immutable model configurations saved against a prepared build |
-| [010](../../packages/storage/migrations/010_managed_training.sql) | Training schedules, seed runs, epoch evidence and the separate training queue |
-| [011](../../packages/storage/migrations/011_independent_evaluation.sql) | Frozen evaluation selections and results on generated datasets |
-| [012](../../packages/storage/migrations/012_studio_drafts.sql) | Editable drafts kept apart from published revisions, experiment renaming |
-| [013](../../packages/storage/migrations/013_optional_prepare_preview.sql) | Feature builds without a prior preview |
+[Migrations](../../packages/storage/migrations) are numbered SQL files. A missing, reordered or edited one
+stops startup. For a change, add a new migration, update the version the API expects and test both a fresh
+install and an upgrade.
 
 ```mermaid
 flowchart TD
@@ -68,49 +46,27 @@ flowchart TD
   K --> M["Camera session"]
 ```
 
-- A dataset and its versions have separate UUIDs. A #63 import derives an initial source
-  identity from the ordered clip descriptors and their pinned source IDs. It preserves the
-  full processed manifest fingerprint, recipe, split, statistics digest, code revision
-  and output ID. Reusing clips under another plan preserves the source snapshot.
-- The capture session carries only pseudonyms. Unknown labels, sessions, split metadata,
-  permission IDs and quality may be null. An unknown permission never grants use.
-  Keep identity mappings outside this catalog. Capture sessions describe source material.
-  Camera sessions identify individual recognition or guided accuracy tests.
-- A training run references a revision and configuration. Jobs and attempts have distinct
-  IDs. An archived run carries its original identifiers and status. It has no synthetic
-  job, attempt, approved bundle or inferred split. Historical timestamps preserve source
-  wall time without inventing a time zone.
-- A registered model pins an artifact and compatibility digest. A new camera session
-  requires a verified, privately approved model. Multiple sessions may reuse it without
-  another experiment. Live scores belong to accuracy sessions. Validation and independent
-  evaluations use distinct scopes and pin a dataset version and protocol. The caller must
-  check actual browser compatibility before use in #87.
-- The #63 store owns file bytes. PostgreSQL stores registration IDs, kinds, expected
-  SHA-256, byte counts, permitted uses, provenance and optional retention dates. Changes
-  in verification state append observations. A missing or incompatible artifact retains
-  its original identity. A historical availability label is evidence from the source,
-  never proof of current local availability.
+- Capture sessions hold pseudonyms only. Keep identity mappings elsewhere. An unknown permission never
+  allows use.
+- Published records never change. Verification results are added as new observations, and a missing file
+  keeps its original identity.
+- A camera session needs a verified, privately approved model. Several sessions can use the same one.
+- Validation and independent evaluations are separate and pin their dataset version and protocol.
+- Archived runs keep their original IDs, status and times. They have no job, attempt or approved model.
 
 ## Imports
 
-The [owner command](../../tools/catalog.py) reuses the checked archive projection and #8
-verifier. Replaying it reconciles all fields, including each source fingerprint, status
-and both source identifiers. A conflict aborts the transaction. Historical sweep IDs
-group runs when present. An ungrouped record has its own experiment. The 464 rows include
-457 succeeded, six failed and one historical running. No importer creates work.
+The [import command](../../tools/catalog.py) loads the 464 archive records (457 succeeded, six failed and
+one running) and three reviewed Studio reports. Running it again checks every field, and any conflict
+cancels the import. It never creates work. Changing a report needs a fingerprint review.
 
-The three pinned Studio reports cover architecture, landmarks and the model-by-input
-grid. They remain development evidence, including the [model comparison limitations](https://github.com/peterbucci/signlab-research/blob/main/studies/classifiers-by-inputs-results.md).
-The legacy `mamba` key identified a dense network. Historical data used a repeatedly
-inspected split. Neither the archive nor a reviewed validation report establishes
-independent or live accuracy. Changing a reviewed report requires explicit fingerprint
-review. A new digest receives its own report identity.
+These records are development evidence from a split that was inspected many times. They do not show
+independent or live accuracy. The old `mamba` key is a dense network, not Mamba.
 
 ## Read-only API
 
-Use `Authorization: Bearer <SIGNLAB_CATALOG_TOKEN>` from a local operator client.
-Browser origins are rejected. Responses use `Cache-Control: no-store`. For PowerShell
-on Windows, this example reads the token locally without printing it.
+Send `Authorization: Bearer <SIGNLAB_CATALOG_TOKEN>` from a local client. This reads the token without
+printing it.
 
 ```powershell
 $state = Get-Content -Raw (Join-Path $env:LOCALAPPDATA 'SignLab/studio-dev.json') | ConvertFrom-Json
@@ -119,16 +75,22 @@ $base = 'http://127.0.0.1:8000/catalog'
 Invoke-RestMethod -Headers $headers -Uri "$base/runs?status=failed&limit=10"
 ```
 
-| Collection | Detail key and contents |
+| Collection | Add an ID for |
 | --- | --- |
-| `GET /catalog/runs` | Append the run UUID for source fingerprint, metrics and validity. Filter by `status`, `model` and case-insensitive `q` on display name or source IDs. |
-| `GET /catalog/datasets` | Append the preprocessing UUID for source version, plan, split and output references. |
-| `GET /catalog/artifacts` | Append the opaque #63 ID for expected digest, size and last verification state. |
-| `GET /catalog/reports` | Append the report UUID for the reviewed aggregate. |
+| `GET /catalog/runs` | One run's fingerprint, metrics and validity. Filter with `status`, `model` or `q` (name or source ID). |
+| `GET /catalog/datasets` | One dataset's source version, plan, split and outputs |
+| `GET /catalog/artifacts` | One file's digest, size and last verification |
+| `GET /catalog/reports` | One reviewed report |
 
-Each collection returns `items` and `next_cursor`. Use `limit` from 1 to 100 (default 25).
-Pass the returned cursor as `after` with the same filters. Results use ascending immutable
-keys. A null cursor ends the traversal. Each request observes its own database snapshot.
-Identities and cursors are validated. Expect 401 for missing or incorrect credentials,
-403 for browser origins, 404 for absent rows, 422 for malformed requests and 503 if the
-database is unavailable. [OpenAPI](http://127.0.0.1:8000/openapi.json) describes the models.
+Each list returns `items` and `next_cursor`. Set `limit` from 1 to 100 (default 25) and pass the cursor as
+`after` with the same filters. A null cursor means the end.
+
+| Status | Meaning |
+| --- | --- |
+| 401 | Missing or wrong token |
+| 403 | Request from a browser origin |
+| 404 | No such record |
+| 422 | Malformed request |
+| 503 | Database unavailable |
+
+[OpenAPI](http://127.0.0.1:8000/openapi.json) describes the models.
