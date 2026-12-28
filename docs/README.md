@@ -42,6 +42,10 @@ behind a choice.
 - [Replay saved gestures and sessions](how-to/replay-saved-gestures.md)
 - [Measure browser performance](how-to/benchmark-the-browser.md)
 
+**Release the website**
+
+- [Rehearse the static release](how-to/rehearse-the-static-release.md)
+
 ## Reference
 
 - [Local commands](reference/commands.md) and [application routes](reference/routes.md)

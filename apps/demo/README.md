@@ -20,6 +20,12 @@ Before adding any video or image, review its permissions, the release allowlist 
 security policy. The charts use the reviewed
 [public study export](../../docs/reference/public-study-export.md).
 
+For a release rehearsal, use the
+[static release guide](../../docs/how-to/rehearse-the-static-release.md). With Playwright Chromium
+installed and OpenSSL on PATH, run `npm run release:check -- --output=../../../review-90` from this
+directory in a disposable checkout. Choose a fresh output folder outside the repository. Run
+`npm run release:verify -- ../../../review-90/site` before handoff. Neither command publishes.
+
 ## Local camera tools
 
 Run `npm run demo`, normally at `http://127.0.0.1:4176/`. Without private models it opens in
