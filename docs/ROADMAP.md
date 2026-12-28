@@ -1,6 +1,6 @@
 # SignLab product and delivery roadmap
 
-**Portfolio publication paused on 2026-12-22.** Review the [redesign and evidence plan](explanation/portfolio-redesign.md) before starting public implementation. [GitHub Issues](https://github.com/peterbucci/signlab-platform/issues) hold scope, dependencies and acceptance criteria. The [private GitHub Project](https://github.com/users/peterbucci/projects/9) tracks delivery and workstreams. Keep participant data out of both.
+**Portfolio publication paused on 2026-12-22.** Review the [website redesign plan](explanation/portfolio-redesign.md) before starting public implementation. [GitHub Issues](https://github.com/peterbucci/signlab-platform/issues) hold scope, dependencies and acceptance criteria. The [private GitHub Project](https://github.com/users/peterbucci/projects/9) tracks delivery and workstreams. Keep participant data out of both.
 
 ## Current priority · Desktop recovery
 
@@ -43,7 +43,7 @@ The [Version 2 design](explanation/product-design.md) and [workflow inventory](h
 
 Deliver **two user-facing applications**, with shared capabilities but independent deployment and runtime boundaries.
 
-- **Public SignLab website:** a short Overview with a genuine product recording, interactive Research and technical Engineering pages. It must work without the private services or access to private data. Optional live camera recognition is a distinct release decision for **one explicitly qualified bundle**.
+- **Public SignLab website:** an Overview that leads with the product and a real recording, a How it works page and a supporting Research page. It must work without the private services or access to private data. Optional live camera recognition is a distinct release decision for **one explicitly qualified bundle**.
 - **Private SignLab Studio:** one guided workspace where an operator manages sources, extracts or registers reusable landmark datasets and reviews grouped splits in Datasets. An experiment selects a verified landmark dataset version, prepares features, configures and trains a model, evaluates independently authorized test data, compares results and runs live recognition. Show prerequisites, progress, failures, persisted outputs and lineage between stages. A later stage selects registered outputs rather than requiring a download and upload. Explicit imports and exports remain available.
 
 **Available today.** The [verified setup](how-to/set-up-development.md) has three entry points during transition. The visitor site and standalone camera tools share the demo project. Studio guides a generated experiment from Dataset to Register, edits feature plans and reads reviewed comparisons. Local storage verifies private files. Python CLI commands perform extraction, training and offline evaluation. The [offline catalog](../experiments.html) preserves 464 historical runs.
@@ -70,7 +70,7 @@ This is a planning baseline, not a declaration that every issue or feature is co
 
 | Area | Build on | Still required |
 | --- | --- | --- |
-| Public | Six Version 2 pages and the reviewed #89 aggregate comparison. PR #123 documents an unmerged rehearsal. | Consolidate to Overview, Research and Engineering after approval. Replace the illustration and tour with cleared footage. Qualify live access separately. |
+| Public | Six Version 2 pages and the reviewed #89 aggregate comparison. PR #123 documents an unmerged rehearsal. | Reduce to Overview and How it works after approval, with Research as a supporting page. Replace the illustration and tour with cleared footage. Qualify live access separately. |
 | Recognition | Local camera loop, workers, guided evaluation, replay, recording and model-bundle safeguards. | Studio integration with persisted experiment context, transferable shared runtime, real detection under load and separately approved public assets. |
 | Services | Storage CLI, versioned contracts, offline extraction and training, FastAPI, PostgreSQL catalog, archive import, manifest indexing and bounded workers with durable leases, retries and browser progress recovery through generated independent evaluation. | Reviewed development intake at research scale, separate real evaluation approval and release qualification. |
 | Studio | Named experiments, versioned datasets, extraction, Prepare, Model, Train, generated Evaluate and Register, saved report comparison, standalone feature editor, studies, Jobs & lineage, the offline archive and a source build of the Windows app. | Owner review of #140. Keep #25 splits pinned for [#136](research/popsign-pilot.md). Real independent test access, camera approval and weight distribution each require a separate decision. |
