@@ -58,6 +58,7 @@ behind a choice.
 
 - [Architecture](explanation/architecture.md)
 - [Approved product design](explanation/product-design.md)
+- [Website redesign plan](explanation/portfolio-redesign.md)
 - [Roadmap](ROADMAP.md)
 
 ## Research
