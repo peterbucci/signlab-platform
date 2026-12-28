@@ -1,48 +1,48 @@
 # Recognition behavior
 
-How the local demo detects a gesture, prepares it for a classifier and copes with delays. To set it
-up, see [Turn on local recognition](../how-to/enable-local-recognition.md). For scoring and
-downloaded files, see [recognition reports](recognition-reports.md).
+How the camera tools detect a gesture, prepare it for a classifier and cope with delays. To set them
+up, see [Turn on local recognition](../how-to/enable-local-recognition.md).
 
 ## Detection
 
-The three original models request 30 FPS and track one hand without pose estimation. Motion uses x,
-y and z for all 21 hand landmarks. A clip starts on the third consecutive moving frame and ends
-after six quiet frames. Visible settling frames stay in the clip. Missing hands count toward
-settling without adding rows. After at least ten observations, the detector sends a completed clip
-for classification and enters a five-frame cooldown. Each model ranks five labels and returns the
-highest even if the motion is ambiguous. Browser MediaPipe Tasks and the original Python Hands
-tracker can produce different landmarks. The actual frame rate depends on the device.
+The three original models request 30 FPS and track one hand, without pose. Motion uses x, y and z for
+all 21 landmarks.
 
-## Preprocessing compatibility
+| Rule | Value |
+| --- | --- |
+| Start | Third consecutive moving frame |
+| End | Six quiet frames. Missing hands count as quiet but add no samples. |
+| Shortest clip | Ten observations |
+| Cooldown | Five frames |
+| Gap that resets tracking | Over 100 ms |
 
-The three installed models use the original v1 transform. The worker checks the required plan for
-every model before loading it, including peers in comparison mode. Each diagnostics download
-identifies the plan used for its clips. The experimental model has the same input shape but requires
-corrected v2 features. The worker computes both tensors separately from the raw frames.
+Each model ranks five labels and always returns the highest, even when the motion is ambiguous. The
+real frame rate depends on the device. The browser tracker and the original Python tracker can produce
+different landmarks. The exact thresholds are in the
+[resource notes](../../apps/demo/resources/README.md#desktop-detection-and-inference).
 
-See the [shared desktop plans](../../packages/contracts/desktop/README.md) for the transform order and
-Python checks.
+## Preprocessing
+
+The originals use the v1 transform. The experimental model needs corrected v2 features in the same
+shape. The worker checks the plan before loading a model and computes each version from the raw frames.
+See the [shared desktop plans](../../packages/contracts/desktop/README.md).
 
 ## Recognition under load
 
-Tracking continues while a sign is being classified. The landmark worker accepts one active frame
-and one replaceable pending frame. The classifier accepts one decision at a time. If a second event
-finishes before a response arrives, the demo asks you to repeat the sign and suppresses the
-superseded response. A gap over 100 ms interrupts active tracking. Normal hand withdrawal can still
-end a sign.
+Tracking continues while a sign is classified. The tracker holds one active frame and one replaceable
+pending frame, and the classifier takes one decision at a time.
 
-The [fallback policy](../../apps/demo/resources/live-overload-v1.json) leaves the camera rate,
-resolution, model and detector settings unchanged. It limits landmark history to the detector window
-and 528 frames. A reply older than 450 ms from submission on either the processing or media clock is
-withheld. This safety limit is separate from the stricter p95 presentation targets. After one second
-of steady input or a fresh classification the warning clears. If a classifier stalls for two
-seconds, the camera stops. Choose **Retry setup** and start the camera again.
+| Situation | Result |
+| --- | --- |
+| A second sign finishes before the first reply | The first reply is dropped and you are asked to repeat the sign |
+| A reply takes over 450 ms | It is withheld |
+| One second of steady input or a new classification | The warning clears |
+| The classifier stalls for two seconds | The camera stops. Choose **Retry setup**, then start it again. |
 
-Scripted delay results are in the
-[performance history](https://github.com/peterbucci/signlab-research/blob/main/records/performance-history.md#scripted-delays-and-stalls).
+The [fallback policy](../../apps/demo/resources/live-overload-v1.json) never changes the camera rate,
+resolution, model or detector. It keeps at most 528 frames of landmark history.
 
 ## Speech
 
-During recognition, **Speak recognized signs on this device** uses a local English voice when
-available. Speech starts off, skips uncertain signs and stops when the session ends.
+**Speak recognized signs on this device** uses a local English voice when one is available. It starts
+off, skips uncertain signs and stops when the session ends.
